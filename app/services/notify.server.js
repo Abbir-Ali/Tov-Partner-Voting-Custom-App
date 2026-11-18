@@ -5,7 +5,7 @@
  */
 
 import db from "../db.server.js";
-import { unauthenticated } from "../shopify.server.js";
+import { getAdminClient } from "./admin-token.server.js";
 import { decrypt } from "../utils/crypto.server.js";
 import { log } from "../utils/log.server.js";
 import { fetchVariants } from "./products.server.js";
@@ -287,7 +287,7 @@ export async function sendVotingCompleted(voterId, boardId, shop) {
   let lovedItems = [];
   if (lovedItemIds.length > 0) {
     try {
-      const { admin } = await unauthenticated.admin(shop);
+      const admin = await getAdminClient(shop);
       const variantMap = await fetchVariants(admin, lovedItemIds);
 
       for (const variantId of lovedItemIds.slice(0, MAX_LOVED_ITEMS)) {

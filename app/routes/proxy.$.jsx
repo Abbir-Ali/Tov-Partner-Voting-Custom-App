@@ -13,6 +13,7 @@
  */
 
 import { authenticate } from "../shopify.server.js";
+import { getAdminClient } from "../services/admin-token.server.js";
 import { getSettings } from "../models/settings.server.js";
 import { getActiveChips } from "../models/reasons.shared.js";
 import {
@@ -424,12 +425,22 @@ ${VOTE_CSS}
 }
 
 export const loader = async ({ request, params }) => {
-  const { liquid, admin, session } = await authenticate.public.appProxy(request);
+  const { liquid } = await authenticate.public.appProxy(request);
 
   const url = new URL(request.url);
-  const shop = session?.shop || url.searchParams.get("shop") || "";
+  const shop = url.searchParams.get("shop") || "";
   const pathPrefix = url.searchParams.get("path_prefix") || "/apps/board";
   const splat = params["*"] || "";
+
+  // Get admin client via client credentials token
+  let admin = null;
+  if (shop) {
+    try {
+      admin = await getAdminClient(shop);
+    } catch {
+      // Admin unavailable, degrade gracefully
+    }
+  }
 
   // Extract shop name from domain (remove .myshopify.com)
   const shopName = shop.replace(/\.myshopify\.com$/, "").replace(/-/g, " ");

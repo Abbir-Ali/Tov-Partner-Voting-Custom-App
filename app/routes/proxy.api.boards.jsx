@@ -1,4 +1,5 @@
 import { authenticate } from "../shopify.server.js";
+import { getAdminClient } from "../services/admin-token.server.js";
 import { getSettings } from "../models/settings.server.js";
 import {
   validateCreateInput,
@@ -27,17 +28,21 @@ export const action = async ({ request }) => {
     return json({ error: { code: "method_not_allowed" } }, 405, { Allow: "POST" });
   }
 
-  // Authenticate the Shopify-signed proxy request
-  const { admin } = await authenticate.public.appProxy(request);
-  if (!admin) {
-    return json({ error: { code: "setup" } }, 503);
-  }
+  // Authenticate the Shopify-signed proxy request (signature check only)
+  await authenticate.public.appProxy(request);
 
   const url        = new URL(request.url);
   const shop       = url.searchParams.get("shop") ?? "";
   const pathPrefix = url.searchParams.get("path_prefix") ?? "";
   const customerId = url.searchParams.get("logged_in_customer_id") || null;
   const isLoggedIn = !!customerId;
+
+  if (!shop) {
+    return json({ error: { code: "setup" } }, 503);
+  }
+
+  // Get admin client via client credentials token
+  const admin = await getAdminClient(shop);
 
   // Check feature flag
   const settings = await getSettings(shop);

@@ -1,4 +1,5 @@
 import { authenticate } from "../shopify.server.js";
+import { getAdminClient } from "../services/admin-token.server.js";
 import { getSettings } from "../models/settings.server.js";
 import { getBoardByShareToken } from "../models/board.server.js";
 import { fetchVariants } from "../services/products.server.js";
@@ -12,14 +13,18 @@ function json(body, status = 200) {
 
 // Loader only — GET /apps/board/api/boards/:token (via App Proxy → /proxy/api/boards/:token)
 export const loader = async ({ request, params }) => {
-  // Authenticate the Shopify-signed proxy request
-  const { admin } = await authenticate.public.appProxy(request);
-  if (!admin) {
-    return json({ error: { code: "setup" } }, 503);
-  }
+  // Authenticate the Shopify-signed proxy request (signature check only)
+  await authenticate.public.appProxy(request);
 
   const url  = new URL(request.url);
   const shop = url.searchParams.get("shop") ?? "";
+
+  if (!shop) {
+    return json({ error: { code: "setup" } }, 503);
+  }
+
+  // Get admin client via client credentials token
+  const admin = await getAdminClient(shop);
 
   // Check feature flag
   const settings = await getSettings(shop);

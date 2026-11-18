@@ -17,18 +17,11 @@ const CORS_HEADERS = {
 };
 
 /**
- * Verify shop is installed and key matches.
+ * Verify pixelKey matches for this shop.
  * @returns {Promise<boolean>}
  */
 async function verifyShopKey(shop, key) {
   if (!shop || !key) return false;
-
-  // Check for offline session (app installed)
-  const session = await db.session.findFirst({
-    where: { shop, isOnline: false },
-    select: { id: true },
-  });
-  if (!session) return false;
 
   // Check pixelKey matches
   const settings = await db.shopSettings.findUnique({
