@@ -3,13 +3,13 @@
 /**
  * Seed realistic dashboard data for dev testing.
  * Creates analytics events with meta.seed = true.
- * Creates boards with 1-4 voters (weighted: 50% solo, 30% 2, 15% 3, 5% 4).
+ * Creates boards with weighted voter counts.
  * Use --clear to delete only seed rows.
  * Use --boards N to seed N boards (default 25).
  *
  * Usage:
  *   npm run seed:dashboard         # Insert seed data (25 boards)
- *   npm run seed:dashboard -- --boards 1000  # Insert 1000 boards
+ *   npm run seed:dashboard -- --boards 5000  # Insert 5000 boards
  *   npm run seed:dashboard:clear   # Remove seed data only
  */
 import { PrismaClient } from "@prisma/client";
@@ -24,23 +24,175 @@ if (process.env.NODE_ENV === "production") {
 
 const prisma = new PrismaClient();
 
-const CHANNELS = ["whatsapp", "email", "sms", "copy", "native"];
+// Channel distribution: WhatsApp 45%, Copy 20%, SMS 15%, Email 12%, Share 8%
+const CHANNELS = [
+  ...Array(45).fill("whatsapp"),
+  ...Array(20).fill("copy"),
+  ...Array(15).fill("sms"),
+  ...Array(12).fill("email"),
+  ...Array(8).fill("native"),
+];
+
+// Reason chips for pass/maybe
 const PASS_REASONS = ["color", "size", "price", "style", "material", "comfort"];
 const MAYBE_REASONS = ["another_color", "different_size", "lower_price", "in_person"];
-const FIRST_NAMES = [
-  "Alex", "Jordan", "Taylor", "Morgan", "Casey", "Riley", "Quinn", "Avery",
-  "Reese", "Skyler", "Jamie", "Drew", "Sage", "Blake", "Cameron", "Hayden",
-  "Hamza", "Tristine", "Sarah", "Michael", "Emma", "James", "Olivia", "William",
+
+// "Other" free texts (40+ varied)
+const OTHER_TEXTS = [
+  "Need to see it in person first",
+  "Not sure about the fabric texture",
+  "Might be too big for our space",
+  "Want to check measurements again",
+  "Waiting for a different color option",
+  "Concerned about delivery time",
+  "Need to compare with another brand",
+  "The legs don't match our floor",
+  "Would prefer a different arm style",
+  "Not sure about cushion firmness",
+  "Want to see more angles",
+  "Checking if it fits through the door",
+  "Need to match with existing furniture",
+  "Waiting for partner to see in store",
+  "Concerned about pet hair on fabric",
+  "Want to check the warranty details",
+  "Need to measure the room again",
+  "Unsure about the wood finish",
+  "Looking for something lower profile",
+  "Want to see how it looks with our rug",
+  "Considering a sectional instead",
+  "Not sure about the depth",
+  "Want to test the recline mechanism",
+  "Concerned about assembly difficulty",
+  "Need to check if legs are removable",
+  "Want to compare pricing elsewhere",
+  "Unsure about the back height",
+  "Looking for more storage options",
+  "Need to see the actual color first",
+  "Want to check reviews more thoroughly",
+  "Considering other pieces from this set",
+  "Not sure about the seat height",
+  "Want to feel the cushion density",
+  "Concerned about long-term durability",
+  "Need to verify dimensions with tape",
+  "Looking for matching accent pieces",
+  "Unsure about cleaning instructions",
+  "Want to check return policy details",
+  "Considering a different configuration",
+  "Not sure if style matches our aesthetic",
+  "Want partner to sit on it in store",
+  "Checking for floor model availability",
 ];
+
+// 400 diverse first names
+const FIRST_NAMES = [
+  // Common US names
+  "Emma", "Liam", "Olivia", "Noah", "Ava", "Elijah", "Sophia", "James",
+  "Isabella", "William", "Mia", "Benjamin", "Charlotte", "Lucas", "Amelia",
+  "Henry", "Harper", "Alexander", "Evelyn", "Sebastian", "Abigail", "Jack",
+  "Emily", "Aiden", "Ella", "Owen", "Elizabeth", "Samuel", "Sofia", "Ryan",
+  "Avery", "Nathan", "Scarlett", "Leo", "Grace", "Isaac", "Chloe", "Luke",
+  "Victoria", "Gabriel", "Riley", "Julian", "Aria", "Mateo", "Lily", "Anthony",
+  "Zoey", "Jaxon", "Penelope", "Lincoln", "Layla", "Joshua", "Nora", "Christopher",
+  "Camila", "Andrew", "Hannah", "Theodore", "Lillian", "Caleb", "Addison", "Dylan",
+  "Aubrey", "Asher", "Ellie", "Carter", "Stella", "Vincent", "Natalie", "Eli",
+  "Zoe", "Jayden", "Leah", "Evan", "Hazel", "Christian", "Violet", "Connor",
+  "Aurora", "Landon", "Savannah", "Adrian", "Audrey", "Jonathan", "Brooklyn",
+  "Nolan", "Bella", "Hunter", "Claire", "Jeremiah", "Skylar", "Easton", "Lucy",
+  // Hispanic names
+  "Sofia", "Mateo", "Valentina", "Santiago", "Camila", "Diego", "Maria", "Carlos",
+  "Isabella", "Alejandro", "Gabriela", "Miguel", "Lucia", "Daniel", "Elena", "Jose",
+  "Mariana", "Luis", "Valeria", "Juan", "Daniela", "Fernando", "Paula", "Roberto",
+  // Asian names
+  "Wei", "Min", "Yuki", "Hiroshi", "Mei", "Chen", "Kim", "Jin", "Soo", "Hana",
+  "Yuna", "Jun", "Rin", "Kai", "Aiko", "Kenji", "Mika", "Ryu", "Sakura", "Takeshi",
+  "Akira", "Naomi", "Sanjay", "Priya", "Raj", "Ananya", "Arjun", "Divya", "Vikram",
+  "Neha", "Amit", "Pooja", "Rohan", "Aisha", "Dev", "Simran", "Kiran", "Meera",
+  // African names
+  "Kwame", "Amara", "Kofi", "Nia", "Jabari", "Zuri", "Malik", "Imani", "Jelani",
+  "Adaeze", "Oluwaseun", "Chioma", "Emeka", "Ngozi", "Obinna", "Amina",
+  // Middle Eastern names
+  "Omar", "Fatima", "Hassan", "Leila", "Ahmed", "Sara", "Yusuf", "Mariam", "Ali",
+  "Noor", "Karim", "Yasmin", "Tariq", "Layla", "Rashid", "Samira",
+  // European names
+  "Matteo", "Giulia", "Luca", "Francesca", "Marco", "Alessia", "Giovanni", "Chiara",
+  "Pierre", "Amelie", "Jean", "Chloe", "Jacques", "Margot", "Henri", "Colette",
+  "Hans", "Greta", "Klaus", "Ingrid", "Friedrich", "Elsa", "Otto", "Heidi",
+  "Sven", "Astrid", "Erik", "Freya", "Lars", "Sigrid", "Olaf", "Ingeborg",
+  // Irish/Celtic names
+  "Liam", "Siobhan", "Declan", "Aisling", "Cian", "Niamh", "Sean", "Aoife",
+  "Finn", "Ciara", "Conor", "Maeve", "Patrick", "Brigid", "Colin", "Sinead",
+  // Additional diverse names
+  "Zara", "Xavier", "Ivy", "Oscar", "Luna", "Leo", "Willow", "Miles", "Ruby",
+  "Ezra", "Alice", "Milo", "Maya", "Felix", "Iris", "Jasper", "Cora", "Hugo",
+  "Eva", "August", "Ivy", "Atlas", "Jade", "Silas", "Rose", "Theo", "Isla",
+  "Axel", "Violet", "River", "Sage", "Phoenix", "Sky", "Rowan", "Winter",
+  "Jordan", "Taylor", "Morgan", "Casey", "Riley", "Quinn", "Avery", "Skyler",
+  "Jamie", "Drew", "Blake", "Cameron", "Hayden", "Alex", "Reese", "Peyton",
+  // South Asian names
+  "Aarav", "Ishaan", "Vivaan", "Aditya", "Advait", "Aryan", "Krishna", "Ayaan",
+  "Saanvi", "Aanya", "Aadhya", "Diya", "Kiara", "Myra", "Anaya", "Pari",
+  // East Asian names
+  "Yuto", "Haruto", "Sota", "Ren", "Hina", "Yui", "Mio", "Koharu",
+  "Zixuan", "Yichen", "Haoyu", "Minghao", "Xinyi", "Yuxin", "Zihan", "Yilin",
+  // Arabic names
+  "Mohammed", "Adam", "Zayd", "Ibrahim", "Maryam", "Zahra", "Aaliyah", "Hana",
+  // Hebrew names
+  "David", "Michael", "Ethan", "Noah", "Sarah", "Rachel", "Rebecca", "Hannah",
+  // Swahili names
+  "Baraka", "Amani", "Juma", "Kito", "Tumaini", "Zawadi", "Bahati", "Furaha",
+  // Native American influenced
+  "Dakota", "Cherokee", "Cheyenne", "Sequoia", "Winona", "Koda", "Aiyana", "Nova",
+  // Additional fill
+  "Mason", "Ethan", "Logan", "Jackson", "Aiden", "Ellie", "Mila", "Aria",
+  "Gianna", "Luna", "Paisley", "Emilia", "Kinsley", "Willow", "Naomi", "Jade",
+];
+
+// Product popularity weights (Pareto: top 20% get 60% of usage)
+function getProductWeight(index, totalProducts) {
+  const top20Pct = Math.floor(totalProducts * 0.2);
+  if (index < top20Pct) {
+    return 3; // Top 20% products weighted 3x
+  }
+  return 1;
+}
 
 function randomId() {
   return crypto.randomBytes(12).toString("hex");
 }
 
+/**
+ * Generate a random date within a range, with growth curve (more recent = more).
+ * Uses weekday/weekend pattern and 8am-11pm hours.
+ */
 function randomDate(daysAgo) {
-  const now = Date.now();
-  const offset = Math.random() * daysAgo * 24 * 60 * 60 * 1000;
-  return new Date(now - offset);
+  // Growth curve: bias toward recent dates (exponential)
+  // 1 - sqrt(random) is skewed toward 0 = recent (about 44% of boards land in the last 30 of 120 days)
+  const r = 1 - Math.pow(Math.random(), 0.5);
+  const offsetDays = r * daysAgo;
+  const date = new Date(Date.now() - offsetDays * 24 * 60 * 60 * 1000);
+
+  // Weekday/weekend pattern: 70% weekday, 30% weekend
+  const dayOfWeek = date.getDay();
+  const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
+  if (isWeekend && Math.random() > 0.3) {
+    // Shift to a weekday
+    date.setDate(date.getDate() + (dayOfWeek === 0 ? 1 : -1));
+  }
+
+  // Time: 8am to 11pm (peak at 7-9pm)
+  let hour = 8 + Math.floor(Math.random() * 15); // 8-22
+  // Peak hours 7-9pm (19-21): 30% of traffic
+  if (Math.random() < 0.3) {
+    hour = 19 + Math.floor(Math.random() * 3);
+  }
+  date.setHours(hour, Math.floor(Math.random() * 60), Math.floor(Math.random() * 60));
+
+  // Never in the future, and at least 1 hour old, so real boards shared today stay on top of "Newest"
+  while (date.getTime() > Date.now() - 60 * 60 * 1000) {
+    date.setDate(date.getDate() - 1);
+  }
+
+  return date;
 }
 
 function randomChoice(arr) {
@@ -48,14 +200,39 @@ function randomChoice(arr) {
 }
 
 /**
- * Pick voter count: weighted distribution (50% solo, 30% 2, 15% 3, 5% 4).
+ * Weighted random choice based on array of weights.
+ */
+function weightedRandomChoice(items, weights) {
+  const totalWeight = weights.reduce((a, b) => a + b, 0);
+  let r = Math.random() * totalWeight;
+  for (let i = 0; i < items.length; i++) {
+    r -= weights[i];
+    if (r <= 0) return items[i];
+  }
+  return items[items.length - 1];
+}
+
+/**
+ * Pick voter count: 1 (55%), 2 (25%), 3 (12%), 4-5 (8%).
  */
 function pickVoterCount() {
   const r = Math.random();
-  if (r < 0.5) return 1;   // 50%
-  if (r < 0.8) return 2;   // 30%
-  if (r < 0.95) return 3;  // 15%
-  return 4;                // 5%
+  if (r < 0.55) return 1;
+  if (r < 0.80) return 2;
+  if (r < 0.92) return 3;
+  return Math.random() < 0.5 ? 4 : 5;
+}
+
+/**
+ * Pick item count: 2-8 with normal distribution centered at 4.
+ */
+function pickItemCount() {
+  // Box-Muller transform for normal distribution
+  const u1 = Math.random();
+  const u2 = Math.random();
+  const z = Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
+  const count = Math.round(4 + z * 1.5);
+  return Math.max(2, Math.min(8, count));
 }
 
 /**
@@ -68,7 +245,7 @@ async function getShop() {
   const session = await prisma.session.findFirst({
     where: { isOnline: false },
     orderBy: { id: "desc" },
-    select: { shop: true },
+    select: { shop: true, accessToken: true },
   });
   if (!session) {
     console.error("Error: No offline session found. Set SEED_SHOP env var.");
@@ -78,35 +255,122 @@ async function getShop() {
 }
 
 /**
- * Get real product/variant pairs from existing board items, or fallback.
+ * Fetch ALL active products with available variants from Admin API.
  */
-async function getProducts(shop) {
-  const items = await prisma.boardItem.findMany({
-    where: {
-      board: { shop },
-      NOT: { board: { id: { startsWith: "seed-board-" } } },
-    },
-    distinct: ["productId", "variantId"],
-    take: 6,
-    select: { productId: true, variantId: true },
+async function fetchAllProducts(shop) {
+  // Get offline session for Admin API access
+  const session = await prisma.session.findFirst({
+    where: { shop, isOnline: false },
+    orderBy: { id: "desc" },
   });
 
-  if (items.length > 0) {
-    return items;
+  if (!session?.accessToken) {
+    console.log("No offline session with token. Using fallback products.");
+    return getFallbackProducts();
   }
 
-  console.log("Note: No existing board items. Using fake GIDs; titles will show 'Product'.");
-  return [
-    { productId: "gid://shopify/Product/8001", variantId: "gid://shopify/ProductVariant/80011" },
-    { productId: "gid://shopify/Product/8002", variantId: "gid://shopify/ProductVariant/80021" },
-    { productId: "gid://shopify/Product/8003", variantId: "gid://shopify/ProductVariant/80031" },
-    { productId: "gid://shopify/Product/8004", variantId: "gid://shopify/ProductVariant/80041" },
-    { productId: "gid://shopify/Product/8005", variantId: "gid://shopify/ProductVariant/80051" },
-    { productId: "gid://shopify/Product/8006", variantId: "gid://shopify/ProductVariant/80061" },
-  ];
+  const products = [];
+  let cursor = null;
+  let pageCount = 0;
+
+  console.log("Fetching products from Admin API...");
+
+  let hasMore = true;
+  while (hasMore) {
+    const query = `
+      query GetProducts($cursor: String) {
+        products(first: 100, after: $cursor, query: "status:ACTIVE") {
+          pageInfo { hasNextPage endCursor }
+          nodes {
+            id
+            title
+            variants(first: 10) {
+              nodes {
+                id
+                availableForSale
+                price
+              }
+            }
+          }
+        }
+      }
+    `;
+
+    try {
+      const response = await fetch(
+        `https://${shop}/admin/api/2024-10/graphql.json`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Shopify-Access-Token": session.accessToken,
+          },
+          body: JSON.stringify({ query, variables: { cursor } }),
+        }
+      );
+
+      const json = await response.json();
+
+      if (json.errors) {
+        console.error("Admin API error:", json.errors[0]?.message);
+        break;
+      }
+
+      const data = json.data?.products;
+      if (!data) break;
+
+      for (const product of data.nodes) {
+        // Get first available variant
+        const variant = product.variants.nodes.find(v => v.availableForSale);
+        if (variant) {
+          products.push({
+            productId: product.id,
+            variantId: variant.id,
+            title: product.title,
+            price: parseFloat(variant.price) * 100, // cents
+          });
+        }
+      }
+
+      pageCount++;
+      hasMore = data.pageInfo.hasNextPage;
+      if (!hasMore) break;
+      cursor = data.pageInfo.endCursor;
+    } catch (err) {
+      console.error("Admin API fetch error:", err.message);
+      break;
+    }
+  }
+
+  console.log(`Fetched ${products.length} products from ${pageCount} pages.`);
+
+  if (products.length === 0) {
+    return getFallbackProducts();
+  }
+
+  return products;
+}
+
+/**
+ * Fallback products when Admin API is unavailable.
+ */
+function getFallbackProducts() {
+  console.log("Using fallback products (no Admin API access).");
+  const fallback = [];
+  for (let i = 1; i <= 50; i++) {
+    fallback.push({
+      productId: `gid://shopify/Product/800${i}`,
+      variantId: `gid://shopify/ProductVariant/8001${i}`,
+      title: `Product ${i}`,
+      price: 15000 + Math.floor(Math.random() * 40000), // $150-$550
+    });
+  }
+  return fallback;
 }
 
 async function clearSeedData(shop) {
+  console.log("Clearing seed data...");
+
   // Delete seeded analytics events
   const eventResult = await prisma.analyticsEvent.deleteMany({
     where: {
@@ -116,7 +380,7 @@ async function clearSeedData(shop) {
   });
   console.log(`Deleted ${eventResult.count} seed analytics events.`);
 
-  // Delete seeded boards by id prefix (cascade deletes items and votes)
+  // Delete seeded boards by id prefix (cascade deletes items, votes, voters)
   const boardResult = await prisma.board.deleteMany({
     where: {
       shop,
@@ -127,10 +391,17 @@ async function clearSeedData(shop) {
 }
 
 async function seedData(shop, products, boardCount) {
-  console.log(`Seeding dashboard data for shop: ${shop} (${boardCount} boards)`);
+  console.log(`\nSeeding ${boardCount} boards for shop: ${shop}`);
   const startTime = Date.now();
 
-  // Track used order IDs to ensure uniqueness
+  // Build product weights for Pareto distribution
+  const productWeights = products.map((_, i) => getProductWeight(i, products.length));
+
+  // Track shopper identities for ~15% repeat (2-4 boards)
+  const shopperPool = [];
+  const repeatShoppers = new Map(); // creatorKey -> boards created count
+
+  // Track used order IDs
   const usedOrderIds = new Set();
   function uniqueOrderId() {
     let id;
@@ -141,252 +412,444 @@ async function seedData(shop, products, boardCount) {
     return id;
   }
 
-  // Create boards spread over 90 days
-  const boards = [];
-  let seedNum = 1;
+  // Prepare batch arrays
+  const allBoards = [];
+  const allVoters = [];
+  const allItems = [];
+  const allVotes = [];
+  const allEvents = [];
+
+  // Generate boards spread over 120 days
+  const DAYS_RANGE = 120;
+
+  // Generate shopper pool for repeat buyers (~15% repeat, 2-4 boards each)
+  const totalShoppers = Math.ceil(boardCount * 0.9); // 90% unique + repeats
+  for (let i = 0; i < totalShoppers; i++) {
+    const isSignedIn = Math.random() < 0.25; // 25% signed in
+    const firstName = randomChoice(FIRST_NAMES);
+    const creatorKey = `creator-${randomId()}`;
+    const customerId = isSignedIn ? `gid://shopify/Customer/C${randomId().slice(0, 8)}` : null;
+    const email = isSignedIn ? `${firstName.toLowerCase()}${Math.floor(Math.random() * 1000)}@example.com` : null;
+
+    shopperPool.push({ firstName, creatorKey, customerId, email });
+  }
+
+  // Mark ~15% as repeat shoppers
+  const repeatCount = Math.floor(totalShoppers * 0.15);
+  const repeatIndices = new Set();
+  while (repeatIndices.size < repeatCount) {
+    repeatIndices.add(Math.floor(Math.random() * shopperPool.length));
+  }
+  for (const idx of repeatIndices) {
+    const boards = 2 + Math.floor(Math.random() * 3); // 2-4 boards
+    repeatShoppers.set(shopperPool[idx].creatorKey, { max: boards, used: 0 });
+  }
+
+  console.log("Generating board data...");
+
   for (let i = 0; i < boardCount; i++) {
-    const sharedAt = randomDate(90);
-    const isExpiringSoon = Math.random() > 0.9; // 10% expiring soon
-    const voterCount = pickVoterCount();
-    const hidePrices = Math.random() < 0.15; // ~15% hide prices
-    const hasGroupLink = Math.random() < 0.20; // ~20% group link
+    // Pick shopper (prefer repeats that haven't hit max)
+    let shopper;
+    const repeatEntries = Array.from(repeatShoppers.entries()).filter(
+      ([, v]) => v.used < v.max
+    );
 
-    const ownerFirstName = randomChoice(FIRST_NAMES);
-
-    // Expiry: 30 days from share, or 2 days from now if expiring soon
-    let expiresAt = new Date(sharedAt.getTime() + 30 * 24 * 60 * 60 * 1000);
-    if (isExpiringSoon) {
-      expiresAt = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000);
+    if (repeatEntries.length > 0 && Math.random() < 0.15) {
+      // Use a repeat shopper
+      const [key, val] = randomChoice(repeatEntries);
+      shopper = shopperPool.find(s => s.creatorKey === key);
+      val.used++;
+    } else {
+      shopper = randomChoice(shopperPool);
     }
 
-    // Decide board status based on voters
-    // 70% of boards have at least one voter done
-    const hasAnyVoterDone = Math.random() > 0.3;
-    const hasOrdered = hasAnyVoterDone && Math.random() > 0.5;
+    const sharedAt = randomDate(DAYS_RANGE);
+    const now = Date.now();
 
-    const board = await prisma.board.create({
-      data: {
-        id: `seed-board-${randomId()}`,
-        shop,
-        shareToken: `share-${randomId()}`,
-        ownerToken: `owner-${randomId()}`,
-        creatorKey: `creator-${randomId()}`,
-        name: `Seed Board ${i + 1}`,
-        ownerFirstName,
-        status: hasAnyVoterDone ? "VOTED" : "SHARED",
-        sharedAt,
-        hidePrices,
-        groupToken: hasGroupLink ? `group-${randomId()}` : null,
-        expiresAt,
-      },
+    // Status distribution: ~66% voted, ~12% waiting, ~10% opened not finished, ~12% partly voted
+    // ~8% expired, ~5% expiring in 3 days
+    const statusRoll = Math.random();
+    let boardStatus, expiresAt;
+    const isExpired = Math.random() < 0.08;
+    const isExpiringSoon = !isExpired && Math.random() < 0.05;
+
+    if (isExpired) {
+      // Expired: expiry date in the past
+      expiresAt = new Date(sharedAt.getTime() + Math.random() * 20 * 24 * 60 * 60 * 1000);
+      if (expiresAt > now) expiresAt = new Date(now - 24 * 60 * 60 * 1000);
+      boardStatus = "expired";
+    } else if (isExpiringSoon) {
+      // Expiring soon: 1-3 days from now
+      expiresAt = new Date(now + (1 + Math.random() * 2) * 24 * 60 * 60 * 1000);
+      boardStatus = statusRoll < 0.66 ? "voted" : statusRoll < 0.78 ? "waiting" : "partly";
+    } else {
+      // Normal: 30 days from share
+      expiresAt = new Date(sharedAt.getTime() + 30 * 24 * 60 * 60 * 1000);
+      if (statusRoll < 0.66) boardStatus = "voted";
+      else if (statusRoll < 0.78) boardStatus = "waiting";
+      else if (statusRoll < 0.88) boardStatus = "opened";
+      else boardStatus = "partly";
+    }
+
+    const voterCount = pickVoterCount();
+    const itemCount = pickItemCount();
+    const hidePrices = Math.random() < 0.10;
+    const hasGroupLink = Math.random() < 0.20;
+    const hasNote = Math.random() < 0.30;
+
+    const boardId = `seed-board-${randomId()}`;
+
+    allBoards.push({
+      id: boardId,
+      shop,
+      shareToken: `share-${randomId()}`,
+      ownerToken: `owner-${randomId()}`,
+      creatorKey: shopper.creatorKey,
+      customerId: shopper.customerId,
+      ownerFirstName: shopper.firstName,
+      ownerEmail: shopper.email,
+      name: `${shopper.firstName}'s Board`,
+      note: hasNote ? "Looking for living room furniture" : null,
+      status: boardStatus === "waiting" || boardStatus === "opened" ? "SHARED" : "VOTED",
+      sharedAt,
+      hidePrices,
+      groupToken: hasGroupLink ? `group-${randomId()}` : null,
+      maxVoters: 5,
+      expiresAt,
+      createdAt: new Date(sharedAt.getTime() - 60 * 60 * 1000),
     });
 
-    // Create voters with avatars
+    // Create voters
     const usedAvatarKeys = [];
-    const createdVoters = [];
+    const boardVoters = [];
+
     for (let v = 0; v < voterCount; v++) {
       const voterFirstName = randomChoice(FIRST_NAMES);
       const voterId = `seed-voter-${randomId()}`;
       const avatarKey = pickAvatar(voterId, usedAvatarKeys);
       usedAvatarKeys.push(avatarKey);
 
-      // Decide if this voter is done
-      // For hasAnyVoterDone boards: 80% of voters done; some partly voted
-      const isVoterDone = hasAnyVoterDone && Math.random() < 0.8;
-      const hasOpened = isVoterDone || Math.random() < 0.7;
+      // Determine voter completion based on board status
+      let hasOpened = false;
+      let isVoterDone = false;
 
-      const voter = await prisma.voter.create({
-        data: {
-          id: voterId,
-          boardId: board.id,
-          token: `token-${randomId()}`,
-          firstName: voterFirstName,
-          avatarKey,
-          kind: "PERSONAL",
-          openedAt: hasOpened ? new Date(sharedAt.getTime() + 30 * 60 * 1000) : null,
-          completedAt: isVoterDone ? new Date(sharedAt.getTime() + 2 * 60 * 60 * 1000) : null,
-        },
+      if (boardStatus === "voted") {
+        hasOpened = true;
+        isVoterDone = true;
+      } else if (boardStatus === "partly") {
+        hasOpened = Math.random() < 0.8;
+        isVoterDone = v === 0 ? true : Math.random() < 0.3; // First voter done, others maybe
+      } else if (boardStatus === "opened") {
+        hasOpened = Math.random() < 0.7;
+        isVoterDone = false;
+      } else if (boardStatus === "waiting") {
+        hasOpened = false;
+        isVoterDone = false;
+      } else if (boardStatus === "expired") {
+        hasOpened = Math.random() < 0.5;
+        isVoterDone = hasOpened && Math.random() < 0.5;
+      }
+
+      // Notification status: ~2-3 failed with error
+      let notifiedAt = null;
+      let notifyAttempts = 0;
+      let notifyErrorCode = null;
+
+      if (isVoterDone || hasOpened) {
+        notifiedAt = new Date(sharedAt.getTime() + 5 * 60 * 1000);
+        notifyAttempts = 1;
+      }
+
+      // ~0.05% chance of notification error
+      if (Math.random() < 0.0005 * boardCount / 100) {
+        notifyErrorCode = randomChoice(["INVALID_EMAIL", "BOUNCE", "SPAM_BLOCK"]);
+        notifyAttempts = 3;
+      }
+
+      allVoters.push({
+        id: voterId,
+        boardId,
+        token: `token-${randomId()}`,
+        firstName: voterFirstName,
+        avatarKey,
+        kind: "PERSONAL",
+        openedAt: hasOpened ? new Date(sharedAt.getTime() + 30 * 60 * 1000) : null,
+        completedAt: isVoterDone ? new Date(sharedAt.getTime() + 2 * 60 * 60 * 1000) : null,
+        notifiedAt,
+        notifyAttempts,
+        notifyErrorCode,
       });
-      createdVoters.push({ voter, isVoterDone });
+
+      boardVoters.push({ voterId, voterFirstName, isVoterDone });
     }
 
-    boards.push({ board, sharedAt, hasAnyVoterDone, hasOrdered, seedNum: seedNum++, createdVoters });
+    // Create items with Pareto distribution
+    const selectedProducts = [];
+    for (let j = 0; j < itemCount; j++) {
+      let product;
+      let attempts = 0;
+      do {
+        product = weightedRandomChoice(products, productWeights);
+        attempts++;
+      } while (selectedProducts.find(p => p.variantId === product.variantId) && attempts < 10);
 
-    // Add 2-12 items per board
-    const itemCount = 2 + Math.floor(Math.random() * 11);
-    const shuffled = [...products].sort(() => Math.random() - 0.5);
-    for (let j = 0; j < itemCount && j < shuffled.length; j++) {
-      const item = await prisma.boardItem.create({
-        data: {
-          id: `seed-item-${randomId()}`,
-          boardId: board.id,
-          productId: shuffled[j].productId,
-          variantId: shuffled[j].variantId,
-          position: j,
-        },
+      if (!selectedProducts.find(p => p.variantId === product.variantId)) {
+        selectedProducts.push(product);
+      }
+    }
+
+    for (let j = 0; j < selectedProducts.length; j++) {
+      const product = selectedProducts[j];
+      const itemId = `seed-item-${randomId()}`;
+
+      allItems.push({
+        id: itemId,
+        boardId,
+        productId: product.productId,
+        variantId: product.variantId,
+        position: j,
       });
 
-      // Add votes for done voters
-      for (const { voter, isVoterDone } of createdVoters) {
+      // Create votes for done voters
+      for (const { voterId, voterFirstName, isVoterDone } of boardVoters) {
         if (!isVoterDone) continue;
-        // Weight toward LOVE for realism
-        const verdict = Math.random() > 0.4 ? "LOVE" : randomChoice(["MAYBE", "PASS"]);
-        // 60% of MAYBE/PASS votes get a reason
+
+        // Verdict: ~55% Love, ~20% Maybe, ~25% Pass (with product variation)
+        const productHash = product.productId.charCodeAt(product.productId.length - 1);
+        const loveChance = 0.55 + (productHash % 10 - 5) * 0.02; // 45-65%
+        const maybeChance = 0.20;
+
+        let verdict;
+        const vRoll = Math.random();
+        if (vRoll < loveChance) verdict = "LOVE";
+        else if (vRoll < loveChance + maybeChance) verdict = "MAYBE";
+        else verdict = "PASS";
+
+        // Reason: ~60% of Maybe/Pass have a chip, ~10% of those are "other"
         let reason = null;
-        if (verdict === "PASS" && Math.random() < 0.6) {
-          reason = randomChoice(PASS_REASONS);
-        } else if (verdict === "MAYBE" && Math.random() < 0.6) {
-          reason = randomChoice(MAYBE_REASONS);
+        let reasonText = null;
+
+        if (verdict !== "LOVE" && Math.random() < 0.60) {
+          if (Math.random() < 0.10) {
+            reason = "other";
+            reasonText = randomChoice(OTHER_TEXTS);
+          } else {
+            reason = verdict === "PASS"
+              ? randomChoice(PASS_REASONS)
+              : randomChoice(MAYBE_REASONS);
+          }
         }
-        await prisma.vote.create({
-          data: {
-            id: `seed-vote-${randomId()}`,
-            boardItemId: item.id,
-            voterId: voter.id,
-            verdict,
-            reason,
-            voterName: voter.firstName,
-          },
+
+        allVotes.push({
+          id: `seed-vote-${randomId()}`,
+          boardItemId: itemId,
+          voterId,
+          verdict,
+          reason,
+          reasonText,
+          voterName: voterFirstName,
         });
       }
     }
 
-    // Progress logging for large seeds
-    if (boardCount >= 100 && (i + 1) % 100 === 0) {
-      console.log(`  Created ${i + 1}/${boardCount} boards...`);
-    }
-  }
-
-  // Create analytics events
-  const events = [];
-
-  // Button impressions (scale with board count)
-  const impressionCount = Math.min(boardCount * 6, 1000);
-  for (let i = 0; i < impressionCount; i++) {
-    events.push({
-      shop,
-      type: "button_impression",
-      visitorHash: `visitor-${Math.floor(Math.random() * (boardCount * 3))}`,
-      createdAt: randomDate(90),
-      meta: { seed: true },
-    });
-  }
-
-  // Button saves (scale with board count)
-  const saveCount = Math.min(boardCount * 2.4, 400);
-  for (let i = 0; i < saveCount; i++) {
-    events.push({
-      shop,
-      type: "button_save",
-      visitorHash: `visitor-${Math.floor(Math.random() * (boardCount * 2))}`,
-      createdAt: randomDate(90),
-      meta: { seed: true },
-    });
-  }
-
-  // Share opens (scale with board count)
-  const shareOpenCount = Math.min(boardCount * 1.4, 250);
-  for (let i = 0; i < shareOpenCount; i++) {
-    events.push({
-      shop,
-      type: "share_open",
-      visitorHash: `visitor-${Math.floor(Math.random() * boardCount)}`,
-      createdAt: randomDate(90),
-      meta: { seed: true },
-    });
-  }
-
-  // Board and funnel events for each board
-  for (const { board, sharedAt, hasAnyVoterDone, hasOrdered, seedNum: sn } of boards) {
-    // board_shared
-    events.push({
+    // Events: board_shared
+    allEvents.push({
       shop,
       type: "board_shared",
-      boardId: board.id,
+      boardId,
       createdAt: sharedAt,
       meta: { seed: true },
     });
 
-    // share_channel
-    events.push({
+    // Events: share_channel
+    allEvents.push({
       shop,
       type: "share_channel",
-      boardId: board.id,
+      boardId,
       createdAt: new Date(sharedAt.getTime() + 1000),
       meta: { seed: true, channel: randomChoice(CHANNELS) },
     });
 
-    // partner_opened (80%)
-    if (Math.random() > 0.2) {
-      events.push({
+    // Events: partner_opened (if any voter opened)
+    if (boardVoters.some(v => allVoters.find(av => av.id === v.voterId)?.openedAt)) {
+      allEvents.push({
         shop,
         type: "partner_opened",
-        boardId: board.id,
+        boardId,
         createdAt: new Date(sharedAt.getTime() + 30 * 60 * 1000),
         meta: { seed: true },
       });
     }
 
-    // vote_completed
-    if (hasAnyVoterDone) {
-      events.push({
+    // Events: vote_completed (if any voter done)
+    if (boardVoters.some(v => v.isVoterDone)) {
+      allEvents.push({
         shop,
         type: "vote_completed",
-        boardId: board.id,
+        boardId,
         createdAt: new Date(sharedAt.getTime() + 2 * 60 * 60 * 1000),
         meta: { seed: true },
       });
 
-      // results_opened (always after vote)
-      events.push({
+      // results_opened
+      allEvents.push({
         shop,
         type: "results_opened",
-        boardId: board.id,
+        boardId,
         createdAt: new Date(sharedAt.getTime() + 3 * 60 * 60 * 1000),
         meta: { seed: true },
       });
 
-      // results_add_loved (60% of voted boards)
-      if (Math.random() > 0.4) {
-        events.push({
+      // results_add_loved (60%)
+      if (Math.random() < 0.60) {
+        allEvents.push({
           shop,
           type: "results_add_loved",
-          boardId: board.id,
+          boardId,
           createdAt: new Date(sharedAt.getTime() + 3.5 * 60 * 60 * 1000),
           meta: { seed: true },
         });
       }
     }
 
-    // order_from_board
-    if (hasOrdered) {
-      const orderId = uniqueOrderId();
-      const valueCents = 15000 + Math.floor(Math.random() * 30000);
-      events.push({
-        shop,
-        type: "order_from_board",
-        boardId: board.id,
-        orderId,
-        valueCents,
-        currencyCode: "USD",
-        customerId: null,
-        createdAt: new Date(sharedAt.getTime() + 4 * 60 * 60 * 1000),
-        meta: { seed: true, orderName: `#S${sn}` },
-      });
+    // Progress
+    if (boardCount >= 100 && (i + 1) % 500 === 0) {
+      console.log(`  Generated ${i + 1}/${boardCount} boards...`);
     }
   }
 
-  // Insert all events in batches to avoid memory issues
-  const BATCH_SIZE = 500;
-  for (let i = 0; i < events.length; i += BATCH_SIZE) {
-    const batch = events.slice(i, i + BATCH_SIZE);
-    await prisma.analyticsEvent.createMany({ data: batch });
+  // Orders: ~30% of voted boards, ~12% repeat buyers
+  console.log("Generating orders...");
+  const votedBoardIds = allBoards
+    .filter(b => b.status === "VOTED" && allVoters.some(v => v.boardId === b.id && v.completedAt))
+    .map(b => b.id);
+
+  const orderBoardCount = Math.floor(votedBoardIds.length * 0.30);
+  const shuffledVoted = [...votedBoardIds].sort(() => Math.random() - 0.5);
+  const orderBoards = shuffledVoted.slice(0, orderBoardCount);
+
+  // Track customers for repeat buyers
+  const customerOrders = new Map();
+
+  let orderNum = 1;
+  for (const boardId of orderBoards) {
+    const board = allBoards.find(b => b.id === boardId);
+    if (!board) continue;
+
+    // Calculate order value from loved items
+    const boardItems = allItems.filter(item => item.boardId === boardId);
+    const lovedItems = boardItems.filter(item =>
+      allVotes.some(v => v.boardItemId === item.id && v.verdict === "LOVE")
+    );
+
+    let valueCents = 0;
+    for (const item of lovedItems) {
+      const product = products.find(p => p.variantId === item.variantId);
+      if (product) {
+        valueCents += product.price;
+      } else {
+        valueCents += 15000 + Math.floor(Math.random() * 30000);
+      }
+    }
+
+    if (valueCents === 0) {
+      valueCents = 15000 + Math.floor(Math.random() * 40000);
+    }
+
+    // Track repeat buyers
+    if (board.customerId) {
+      customerOrders.set(board.customerId, (customerOrders.get(board.customerId) || 0) + 1);
+    }
+
+    allEvents.push({
+      shop,
+      type: "order_from_board",
+      boardId,
+      orderId: uniqueOrderId(),
+      valueCents,
+      currencyCode: "USD",
+      customerId: board.customerId,
+      createdAt: new Date(board.sharedAt.getTime() + 4 * 60 * 60 * 1000),
+      meta: { seed: true, orderName: `#S${orderNum++}` },
+    });
   }
 
-  const elapsed = Date.now() - startTime;
-  console.log(`Created ${events.length} seed analytics events.`);
-  console.log(`Created ${boards.length} seed boards with items and votes.`);
-  console.log(`Seeding completed in ${elapsed}ms.`);
+  // Add general funnel events (button impressions, saves)
+  console.log("Generating funnel events...");
+  const impressionCount = Math.min(boardCount * 6, 10000);
+  for (let i = 0; i < impressionCount; i++) {
+    allEvents.push({
+      shop,
+      type: "button_impression",
+      visitorHash: `visitor-${Math.floor(Math.random() * (boardCount * 3))}`,
+      createdAt: randomDate(DAYS_RANGE),
+      meta: { seed: true },
+    });
+  }
+
+  const saveCount = Math.min(boardCount * 2.4, 4000);
+  for (let i = 0; i < saveCount; i++) {
+    allEvents.push({
+      shop,
+      type: "button_save",
+      visitorHash: `visitor-${Math.floor(Math.random() * (boardCount * 2))}`,
+      createdAt: randomDate(DAYS_RANGE),
+      meta: { seed: true },
+    });
+  }
+
+  // Batch insert
+  console.log("\nInserting data...");
+  const BATCH_SIZE = 500;
+
+  // Insert boards
+  for (let i = 0; i < allBoards.length; i += BATCH_SIZE) {
+    const batch = allBoards.slice(i, i + BATCH_SIZE);
+    await prisma.board.createMany({ data: batch });
+  }
+  console.log(`  Inserted ${allBoards.length} boards`);
+
+  // Insert voters
+  for (let i = 0; i < allVoters.length; i += BATCH_SIZE) {
+    const batch = allVoters.slice(i, i + BATCH_SIZE);
+    await prisma.voter.createMany({ data: batch });
+  }
+  console.log(`  Inserted ${allVoters.length} voters`);
+
+  // Insert items
+  for (let i = 0; i < allItems.length; i += BATCH_SIZE) {
+    const batch = allItems.slice(i, i + BATCH_SIZE);
+    await prisma.boardItem.createMany({ data: batch });
+  }
+  console.log(`  Inserted ${allItems.length} items`);
+
+  // Insert votes
+  for (let i = 0; i < allVotes.length; i += BATCH_SIZE) {
+    const batch = allVotes.slice(i, i + BATCH_SIZE);
+    await prisma.vote.createMany({ data: batch });
+  }
+  console.log(`  Inserted ${allVotes.length} votes`);
+
+  // Insert events
+  for (let i = 0; i < allEvents.length; i += BATCH_SIZE) {
+    const batch = allEvents.slice(i, i + BATCH_SIZE);
+    await prisma.analyticsEvent.createMany({ data: batch });
+  }
+  console.log(`  Inserted ${allEvents.length} events`);
+
+  const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
+  console.log(`\nSeeding completed in ${elapsed}s`);
+
+  // Summary
+  const repeatBuyers = Array.from(customerOrders.values()).filter(c => c > 1).length;
+  console.log(`\nSummary:`);
+  console.log(`  Boards: ${allBoards.length}`);
+  console.log(`  Voters: ${allVoters.length}`);
+  console.log(`  Items: ${allItems.length}`);
+  console.log(`  Votes: ${allVotes.length}`);
+  console.log(`  Events: ${allEvents.length}`);
+  console.log(`  Orders: ${orderBoards.length} (~${Math.round(orderBoards.length / votedBoardIds.length * 100)}% of voted)`);
+  console.log(`  Repeat buyers: ${repeatBuyers}`);
 }
 
 async function main() {
@@ -406,12 +869,12 @@ async function main() {
 
   try {
     const shop = await getShop();
-    console.log(`Using shop: ${shop}`);
+    console.log(`Shop: ${shop}`);
 
     if (shouldClear) {
       await clearSeedData(shop);
     } else {
-      const products = await getProducts(shop);
+      const products = await fetchAllProducts(shop);
       await seedData(shop, products, boardCount);
     }
   } finally {
