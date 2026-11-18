@@ -14,9 +14,11 @@ export const action = async ({ request }) => {
     return new Response(null, { status: 405 });
   }
 
-  // Authenticate the Shopify-signed proxy request
-  const { session } = await authenticate.public.appProxy(request);
-  const shop = session?.shop;
+  // Authenticate the Shopify-signed proxy request (signature check only)
+  await authenticate.public.appProxy(request);
+
+  const url = new URL(request.url);
+  const shop = url.searchParams.get("shop") || "";
   if (!shop) {
     return new Response(null, { status: 204 });
   }

@@ -20,8 +20,11 @@ export async function action({ request, params }) {
     return json({ error: { code: "method_not_allowed" } }, 405);
   }
 
-  const { session } = await authenticate.public.appProxy(request);
-  const shop = session?.shop;
+  // Authenticate via App Proxy (signature check only)
+  await authenticate.public.appProxy(request);
+
+  const url = new URL(request.url);
+  const shop = url.searchParams.get("shop") || "";
 
   if (!shop) {
     return json({ error: { code: VOTE_ERRORS.NOT_FOUND } }, 404);
