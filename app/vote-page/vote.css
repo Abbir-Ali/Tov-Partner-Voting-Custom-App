@@ -89,7 +89,7 @@ html,body{margin:0;padding:0;background:var(--s);min-height:100dvh;font-family:M
 .pvb-recap-tag.maybe{color:var(--t);border:1px solid var(--t);background:transparent}
 .pvb-recap-tag.pass{color:var(--r);border:1px solid var(--r);background:transparent}
 .pvb-recap-tag.split{color:var(--t);border:1px solid var(--bc);background:var(--s)}
-.pvb-done .pvb-btn-primary{min-height:52px;flex-shrink:0;margin-top:auto;padding:0 24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-bottom:max(16px,env(safe-area-inset-bottom))}
+.pvb-done .pvb-btn-primary{min-height:52px;flex-shrink:0;margin-top:auto;padding:0 24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;justify-content:center;text-align:center;margin-bottom:max(16px,env(safe-area-inset-bottom))}
 
 /* ERROR */
 .pvb-error-page{display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1;text-align:center;padding:24px 16px}
