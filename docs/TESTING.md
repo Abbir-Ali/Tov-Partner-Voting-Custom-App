@@ -405,6 +405,27 @@ If a note was added:
 
 Threshold: ~80px of movement required to register a vote.
 
+### Undo test
+
+| Step | Action | Expected |
+|------|--------|----------|
+| 1 | Vote Pass on item 1 | Reason sheet appears, Undo button shows for 4s |
+| 2 | Click Undo (or Backspace) while reason sheet open | Sheet closes, card returns, vote cleared |
+| 3 | Vote Pass again, pick a reason, click Next | Card animates, Undo button shows |
+| 4 | Open DevTools Network tab, click Undo pill | Previous card returns, **DELETE /votes/:itemId** with 200 in Network |
+| 5 | Vote to second-to-last card, click Undo | Works normally, DELETE request sent |
+| 6 | Vote Pass on last card, reason sheet shows | Escape key closes sheet (vote kept, no reason) |
+| 7 | Swipe-down or tap handle on reason sheet | Sheet closes AND vote is undone |
+
+### Last card + reason: single POST check
+
+1. Open DevTools Network tab, filter by "votes"
+2. Navigate to the **last** item in the deck
+3. Vote Pass or Maybe (triggers reason sheet)
+4. Pick a reason and tap "Finish"
+5. Expected: Exactly **one** POST to `/votes` in Network tab (not two)
+6. Check payload includes both `verdict` and `reason` fields
+
 ### Resume test
 
 1. Vote on 1-2 items
@@ -421,6 +442,28 @@ Object.keys(localStorage).filter(k => k.startsWith('pvb:vote:v1:'))
 JSON.parse(localStorage.getItem('pvb:vote:v1:<hash>'))
 // Expected: { votes: { "<itemId>": "LOVE", ... } }
 ```
+
+### Thank-you screen (single voter)
+
+1. Open a board with only ONE voter (no group invite)
+2. Vote on all items, complete voting
+3. Expected:
+   - Header: "Your votes are in." (not "1 of 1 has voted")
+   - Loved items: tag "Loved", line "You loved it"
+   - Maybe items: tag "Maybe", line "You said Maybe"
+   - Passed items: tag "Not for you", line "Not for you"
+   - Shop button: full-width pill at bottom, min 52px height, not clipped
+4. Test at 390px width (iPhone) and 1536px width
+5. Test with 2 items and 12 items (scroll behavior)
+
+### Thank-you screen (group)
+
+1. Open a group board, join as second voter
+2. Complete voting
+3. Expected:
+   - Header: "2 of 3 have voted." (correct grammar)
+   - Passed items: "Not for anyone" if all passed, else shows group summary
+4. First voter to finish: "You're the first to finish..."
 
 ### Lock after completion
 
@@ -507,6 +550,24 @@ from boards where "shareToken" = '<token>';
 | Rate limited (429) | Toast "Too many votes. Try again in a minute." |
 | Board locked elsewhere | Redirect to done screen |
 
+### Undo test (vote page)
+
+Requires: "Ask for reason" ON in Settings, a board with 3+ items.
+
+| Step | Action | Expected |
+|------|--------|----------|
+| 1 | Vote Pass or Maybe on card 1 | Reason sheet appears |
+| 2 | Tap the handle (chevron button) or swipe down | Sheet closes, card resets to deck, vote deleted server-side |
+| 3 | Vote again, select a reason chip, click Next Piece | Card animates out, next card appears |
+| 4 | Click Undo button (appears for ~4s) | Previous card returns with no server vote |
+| 5 | Go to the last card, vote Pass | Reason sheet appears |
+| 6 | Press Escape | Sheet closes with vote kept (no reason), done screen shows |
+| 7 | With voter already completed (has `completedAt`): attempt DELETE via F12 | Returns 409 with code "locked" |
+
+Escape acts as Skip (closes sheet, keeps vote, no reason, per WCAG 2.1.4).
+Handle button and swipe-down act as undo (closes sheet, deletes vote).
+Aria-label on handle says "Close and undo vote".
+
 ### Escaping test (security)
 
 Create a board with malicious note via API:
@@ -531,7 +592,7 @@ Open the vote page. Expected: The note displays as plain text, no alert, no Liqu
 
 ### Test order attribution without results page
 
-Orders placed from the results page automatically include `pvb_board` cart attributes. To test tracking when someone bypasses the results page (e.g., adds items to cart manually or shops after voting):
+Orders placed from the results page automatically include `_pvb_board` cart attributes. To test tracking when someone bypasses the results page (e.g., adds items to cart manually or shops after voting):
 
 1. Complete voting on a board
 2. Note the board ID from psql:
@@ -545,11 +606,12 @@ Orders placed from the results page automatically include `pvb_board` cart attri
      headers: { 'Content-Type': 'application/json' },
      body: JSON.stringify({
        attributes: {
-         pvb_board: '<board-id>'
+         _pvb_board: '<board-id>'
        }
      })
    }).then(r => r.json()).then(console.log);
    ```
+   Board ID comes from step 2 (the psql query).
 4. Complete checkout with a test order
 5. Check the events table after webhook processes:
    ```sql
@@ -791,3 +853,70 @@ while later funnel (shared, opened, voted) comes from every board.
 | All other tools | aggregates, product titles/IDs, order numbers | any customer info |
 
 Partner names (voter) and shopper first names from share form are never returned.
+
+
+## Playwright Layout Tests (tests/)
+
+Automated screenshot and layout-metric tests for the vote page.
+
+### Prerequisites
+
+1. `shopify app dev` running with a live tunnel
+2. A valid board share token (get one from psql: `select "shareToken" from boards where status = 'SHARED' limit 1`)
+3. Set the token: `$env:VOTE_URL = "https://abbir-official-dev-store.myshopify.com/apps/board/<token>"`
+4. Screenshots are saved to `.kiro/handoff/screens/` (gitignored via .kiro/handoff/)
+
+### Running
+
+```powershell
+# Full suite (7 tests: 6 viewport screenshots + 1 drag test)
+npx playwright test tests/vote-layout.spec.js --reporter=list
+
+# Specific viewport
+npx playwright test tests/vote-layout.spec.js -g "iPhone-13"
+```
+
+**Note:** Tests time out if the dev server is not running or VOTE_URL is not set to an active board.
+
+### What is checked
+
+| Test | Check |
+|------|-------|
+| 6 viewport screenshots | No page scroll, card-to-buttons gap 10–30px |
+| Drag does not cause layout shift | CLS = 0 during pointer drag |
+
+Screenshots output: `.kiro/handoff/screens/<viewport>.png` (never committed).
+`test-results/` and `playwright-report/` are in .gitignore.
+
+
+## Utility Scripts
+
+### Order attribution backfill
+
+Re-attributes recent orders with `_pvb_board` cart attribute. Run after a webhook miss (e.g. stale tunnel).
+
+```powershell
+npm run orders:backfill                # last 7 days
+npm run orders:backfill -- --days 2   # last 2 days
+```
+
+Idempotent. Skips orders already attributed. Requires offline session in DB.
+
+### Clear board data (demo prep)
+
+Deletes all board rows (votes, voters, board_items, boards, analytics events). Keeps sessions and shop settings.
+
+```powershell
+npm run data:clear-boards -- --yes
+```
+
+Refuses to run in production (NODE_ENV=production). Prints before/after row counts.
+
+### Seed dashboard (demo data)
+
+Creates realistic board data for admin demos. The DB must be cleared first.
+
+```powershell
+npm run seed:dashboard -- --boards 5000
+npm run seed:dashboard:clear    # remove seed rows only (keeps real boards)
+```

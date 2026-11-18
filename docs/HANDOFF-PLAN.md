@@ -1,0 +1,73 @@
+# Handoff Plan: Metaobjects Migration + Swym Replacement
+
+18 Nov 2026 · Owner: Abbir · Builder: PVB Lead (Kiro Crew) · Reviewer: Claude
+Related docs: `docs/SWYM-PARITY-PLAN.md` (what to build), `docs/METAOBJECTS-PLAN.md` (storage details).
+
+## How we run this
+
+- One handoff at a time. Claude writes `.kiro/handoff/prompt.md`, Abbir sends "run the handoff" to PVB Lead, Kiro writes `.kiro/handoff/report.md`, and Claude reviews the code (not just the report).
+- Commits happen only after Abbir's browser test passes. One branch per phase.
+- Each prompt is finalized only after the previous handoff is reviewed, because the code changes between steps. This file holds the scope, files and checks for every handoff, so nothing gets lost.
+- Rules from `.kiro/steering/project.md` still apply: build limits, `*.shared.js` for client code, Admin-first settings, `docs/TESTING.md` kept current.
+
+## What the code looks like today (18 Nov 2026)
+
+**Branch:** `task-14a` has uncommitted work. The vote page, share sheet, board drawer CSS, orders webhook and seed script are modified. New files: `order-attribution.server.js`, three scripts, and Playwright tests. **This must be finished and committed first (H00)**, before any migration work.
+
+**Storage today (Prisma/Postgres):** 7 tables. These are `Session`, `ShopSettings`, `Board`, `BoardItem`, `Voter`, `Vote` and `AnalyticsEvent`.
+
+**Who uses the database:**
+
+| Layer | Files | DB use |
+|---|---|---|
+| Models (keep their exported function names) | `board.server.js` (6 exports), `voter.server.js` (11), `vote.server.js` (3), `settings.server.js` (15), `events.server.js` (6) | All reads and writes. 3 transactions (create board, submit vote, voter update). |
+| Admin services | `audit.server.js` (1,208 lines), `dashboard.server.js` (853), `sidekick.server.js` (810) | Heavy reads, `groupBy` and `aggregate` on boards, items, votes and `AnalyticsEvent` |
+| Other services | `notify.server.js`, `pixel.server.js`, `storefront-config.server.js`, `order-attribution.server.js` | Settings, voters, events |
+| Routes using `db` directly | `app._index.jsx`, `pixel.e.jsx`, `proxy.api.boards.$token.join.jsx`, `webhooks.app.*` | Mixed |
+| Auth | `shopify.server.js` (Prisma session storage), 8× `authenticate.public.appProxy`, 3× `authenticate.webhook`, `pixel.e.jsx` checks the session table | Sessions |
+
+**Already Shopify-native (keep):**
+- The storefront config is stored in an app metafield that the theme reads (`app.metafields.pvb.config`).
+- Guest saves are kept in `localStorage` (`pvb:board:v1`).
+- Order attribution reads the `_pvb_board` cart attribute.
+- The Web Pixel extension and the theme app extension (`save-to-board`, `board-drawer` blocks).
+
+**Scripts that use Prisma:** `seed-dashboard`, `seed-group`, `clear-board-data`, `backfill-board-orders`, `time-boards`, `show-events`, `check-webhooks`. Each one is rewritten or removed in H09.
+
+## Phase A: Move the existing app off Postgres
+
+| # | Handoff | Scope | Main files | Done when |
+|---|---|---|---|---|
+| **H00** | Close Task 14a | Finish the uncommitted work, then lint, builds and the Playwright test. Abbir runs the browser test, then commit and merge `task-14a` into `main`. | Current changes only | `main` is clean and has 14a |
+| **H01** | M0 spike (go/no-go) | Prove the risky parts on the dev store, with no changes to models: the client-credentials token; a test metaobject read by handle and by filterable field (with timings); the size and write time of a customer metafield holding 200 items; Liquid reading that metafield; the pixel `checkout_completed` event showing line-item properties and cart attributes. | `scripts/m0/*`, `shopify.app.toml` (test definition), temporary debug block, pixel console log, `docs/M0-RESULTS.md` | `docs/M0-RESULTS.md` shows numbers and a go/no-go per item |
+| **H02** | Auth without a database | Get tokens with the client-credentials helper (cached per shop), use in-memory session storage for the embedded admin, and give proxy and webhook routes an admin client per shop. Fix the `pixel.e.jsx` session check and the uninstall webhook. | `app/services/admin-token.server.js` (new), `shopify.server.js`, proxy routes, webhooks, `pixel.e.jsx` | Admin, vote page and webhooks work after a server restart, with the session table unused |
+| **H03** | Definitions + data layer | All definitions in `shopify.app.toml`: `pvb_settings`, `pvb_board`, `pvb_voter`, `pvb_list`, `pvb_product_savers` and the customer metafield `$app:pvb.wishlist`. Shared GraphQL helper: throttle retry, metaobject CRUD, JSON field mapping, query by handle and by filter. | `app/lib/store.server.js` (new), `shopify.app.toml` | The helper's unit script creates, reads, updates and deletes each type |
+| **H04** | Settings on metaobjects | Rewrite `settings.server.js` on `pvb_settings`, with the same 15 exports. The Klaviyo key stays encrypted. | `settings.server.js` | Every Settings page saves and reloads |
+| **H05** | Boards, voters, votes on metaobjects | Rewrite `board`, `voter` and `vote` models with the same exports. Votes go into each voter's entry. Board status is worked out from voters. Rate limits move to the voter entry and to share counts by creator key. Expired boards are refused on read. | 3 models, `proxy.api.boards.$token.join.jsx` | Share, vote (personal and group), results page and cart all work end to end |
+| **H06** | Analytics layer | Replace `events.server.js` with an analytics layer that has two drivers: `log` (dev, now) and `pipeline` (BigQuery, set when the backend sends details). The pixel and proxy event endpoints and order attribution send through it. | `app/lib/analytics.server.js` (new), `services/events.server.js`, `order-attribution.server.js` | Events reach the log driver; nothing writes to Postgres |
+| **H07a** | Admin: Boards, board detail, Customers | Rewrite `audit.server.js` reads on metaobjects: list, filters, search by voter name, summary counts with a 10-minute cache. | `audit.server.js`, `app.boards*.jsx`, `app.customers.jsx` | Boards list, filters and detail match the data |
+| **H07b** | Admin: Home, Analytics, Sidekick | Board and vote numbers come from metaobjects. Event numbers come from the analytics read side: an empty state that says "Connect BigQuery" until H14. | `dashboard.server.js`, `sidekick.server.js`, `app._index.jsx`, `app.analytics.jsx` | Pages load with no database; event cards show the empty state |
+| **H08** | Jobs | `POST /jobs/cleanup` (secret header) deletes expired boards and voters; also retries pending notifications, which today run on admin load. Uninstall cleanup. | `app/routes/jobs.cleanup.jsx` (new), `notify.server.js` | Cleanup removes expired test boards |
+| **H09** | Remove Prisma | Delete `prisma/`, `db.server.js` and the Prisma packages. Rewrite the seed and clear scripts on metaobjects; remove scripts that are no longer needed. Update the Dockerfile, the `setup` script, `.env.example`, the README, `docs/TESTING.md` and the steering file's Architecture section. | Many | `npm run build` and lint pass with no Prisma anywhere |
+| **H10** | Regression + merge | Full `docs/TESTING.md` run on the dev store, then merge into `main`. | — | All tests pass |
+
+## Phase B: Swym parity
+
+| # | Handoff | Scope | Needs |
+|---|---|---|---|
+| **H11** | Wishlist storage | Logged-in customer: saves go to the customer metafield through proxy endpoints (add, remove, list); hearts render from Liquid; guest list moves into the account on login; saver index updated on each save. Limits (200 items, 10 lists) set in Settings. | H03 |
+| **H12** | Wishlist UI | Heart on collection cards, header link and floating button, wishlist page with named lists (create, rename, delete, move), public/private lists, share a list and send it to partner voting. | H11 |
+| **H13** | Smart Save | Off by default. Admin toggle and threshold (default 3 visits). Theme counts product page visits and saves with `save_type: smart`. | H11 |
+| **H14** | BigQuery events | Pipeline driver: browser events through TOV's tracking, server events through the backend endpoint, using the event schema in the parity plan. `checkout_completed` from the pixel. Read side for the admin. | Backend details |
+| **H15** | Klaviyo wishlist alerts | `Added to Wishlist`, `Wishlist Shared`. Webhooks `products/update` and `inventory_levels/update` (adds the `read_inventory` scope) → price drop, back in stock and low stock events to savers. Thresholds in Settings. | H11, H03 |
+| **H16** | Reports | Analytics, Reports tabs (Product, Activity, Shared, Alerts, Purchases) with CSV export, Customers page, Sidekick wishlist tools, all from BigQuery. | H14 |
+| **H17** | Swym import | Script reads Swym's export: dry run first, then writes customer metafields and the saver index, with a report of skipped rows. | Swym export |
+| **H18** | Switch-over | Runbook and setting to switch on the live store: theme swap, Klaviyo flows swap, then uninstall Swym. | Everything above |
+
+## Waiting on others
+
+| Item | From | Blocks |
+|---|---|---|
+| BigQuery service account, dataset/table names, retention, server endpoint and auth | Backend team | H14, H16 |
+| Swym full export | Swym support, requested when the app is nearly ready | H17 |
+| Production app created in TOV's organization (Dev Dashboard) | Backend team | Live install only |

@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Smart Suggestions</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/tov/colors_and_type.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.eb{font-size:12px;font-weight:700;letter-spacing:0.045em;text-transform:uppercase}
+.serif{font-family:'GT Ultra Fine',Georgia,serif}
+.note{font-size:12px;line-height:18px;color:#82736C}
+.ph{width:390px;background:#F1ECE5;border-radius:32px;box-shadow:0 20px 50px -20px rgba(63,61,62,0.45);padding:24px 20px;box-sizing:border-box;display:flex;flex-direction:column;gap:12px}
+.row{display:flex;align-items:center;gap:12px;background:#FFFFFF;border-radius:14px;padding:8px 12px 8px 8px}
+.thumb{width:56px;height:56px;border-radius:10px;background:#FEFBF6;padding:6px;box-sizing:border-box;flex-shrink:0}
+.thumb img{width:100%;height:100%;object-fit:contain;mix-blend-mode:multiply;display:block}
+.name{font-size:13px;font-weight:600;line-height:17px}
+.sub{font-size:12px;color:#82736C;line-height:16px}
+.tag{font-size:10px;font-weight:700;letter-spacing:0.045em;text-transform:uppercase;padding:4px 9px;border-radius:999px;flex-shrink:0}
+.sugg{background:#FEFBF6;border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:10px;box-shadow:inset 0 0 0 1px #E5DCDC}
+.why{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:700;letter-spacing:0.045em;text-transform:uppercase;color:#485B59}
+.sw{width:28px;height:28px;border-radius:999px;box-shadow:inset 0 0 0 1px rgba(63,61,62,.15)}
+.mini{display:flex;flex-direction:column;gap:6px;width:104px}
+.mini .im{width:104px;height:88px;border-radius:12px;background:#FFFFFF;padding:8px;box-sizing:border-box}
+.mini .im img{width:100%;height:100%;object-fit:contain;mix-blend-mode:multiply}
+.pill{height:34px;padding:0 14px;border-radius:999px;border:1px solid #3F3D3E;background:transparent;display:inline-flex;align-items:center;font-family:Montserrat,Helvetica,Arial,sans-serif;font-size:10px;font-weight:700;letter-spacing:0.045em;text-transform:uppercase;color:#3F3D3E}
+.pill.dark{background:#3F3D3E;color:#FEFBF6}
+.ui{font-family:-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",Helvetica,Arial,sans-serif;color:#303030}
+.adm{background:#F1F1F1;border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:12px}
+.card{background:#FFFFFF;border-radius:12px;box-shadow:0 1px 0 rgba(26,26,26,.07),0 1px 3px rgba(26,26,26,.08);padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.h{font-size:14px;font-weight:650}
+.lbl{font-size:12px;color:#616161}
+.ins{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid #F1F1F1;font-size:13px;line-height:19px}
+.dot{width:8px;height:8px;border-radius:999px;margin-top:6px;flex-shrink:0}
+.btn{display:inline-flex;align-items:center;height:28px;padding:0 12px;border-radius:8px;font-size:12px;font-weight:600;background:#FFFFFF;border:1px solid #D4D4D4;color:#303030;flex-shrink:0}
+.badge{font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px}
+.tier{display:flex;gap:12px;align-items:flex-start;background:#FFFFFF;border-radius:14px;padding:14px 16px}
+.tnum{width:28px;height:28px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex-shrink:0}
+.kv{display:flex;justify-content:space-between;font-size:13px;padding:7px 0;border-bottom:1px solid #F1F1F1}
+.tog{width:32px;height:18px;border-radius:999px;background:#303030;display:inline-block;position:relative;flex-shrink:0}
+.tog i{position:absolute;right:2px;top:2px;width:14px;height:14px;border-radius:999px;background:#FFFFFF}
+</style>
+</helmet>
+<div style="width:1840px;height:1680px;box-sizing:border-box;background:#FEFBF6;color:#3F3D3E;font-family:Montserrat,Helvetica,Arial,sans-serif;padding:44px 60px;display:flex;flex-direction:column;gap:30px">
+  <div style="display:flex;justify-content:space-between;align-items:flex-end">
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <div class="eb" style="color:#82736C">Smart suggestions · Proposal</div>
+      <div class="serif" style="font-size:40px;line-height:44px">Turn every "not quite" into a next step</div>
+    </div>
+    <div style="font-size:13px;line-height:20px;color:#606060;max-width:620px;text-align:right">Suggestions are built from the partner's reason + TOV's own Shopify data. Facts are checked live (in stock, other color exists, price really lower). "Similar" comes from Shopify's own recommendations and TOV's curated lists, then filtered by the reason. If nothing passes the checks, we show nothing. Names, prices and products are sample data.</div>
+  </div>
+
+  <!-- How we keep it correct -->
+  <div style="display:flex;flex-direction:column;gap:12px">
+    <div class="eb">0 · How the app keeps suggestions correct (three tiers, strongest first)</div>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:14px">
+      <div class="tier" style="background:#F1ECE5"><span class="tnum" style="background:#485B59;color:#FFFFFF">1</span><div style="display:flex;flex-direction:column;gap:4px"><span style="font-size:14px;font-weight:700">Same piece, other option</span><span class="sub">Other color / size of the SAME product, read from its variants. Shown only if in stock. Always factually right.</span><span class="eb" style="color:#485B59;font-size:10px">Exact match</span></div></div>
+      <div class="tier" style="background:#F1ECE5"><span class="tnum" style="background:#82736C;color:#FFFFFF">2</span><div style="display:flex;flex-direction:column;gap:4px"><span style="font-size:14px;font-weight:700">TOV's curated picks</span><span class="sub">Related / complementary products TOV sets in Shopify Search &amp; Discovery, or a "pvb.alternatives" product metafield. Merchandisers stay in control.</span><span class="eb" style="color:#82736C;font-size:10px">Curated</span></div></div>
+      <div class="tier" style="background:#F1ECE5"><span class="tnum" style="background:#CFC3C3;color:#3F3D3E">3</span><div style="display:flex;flex-direction:column;gap:4px"><span style="font-size:14px;font-weight:700">Shopify recommendations</span><span class="sub">Shopify's Related products (sales, descriptions, collections), then filtered: same product type, in stock, and it must fix the reason (lower price, other material…).</span><span class="eb" style="color:#606060;font-size:10px">Similar</span></div></div>
+      <div class="tier" style="background:#3F3D3E;color:#FEFBF6"><span class="tnum" style="background:#F9D2D2;color:#3F3D3E">!</span><div style="display:flex;flex-direction:column;gap:4px"><span style="font-size:14px;font-weight:700">Hard rules, every time</span><span style="font-size:12px;line-height:16px;color:#E5DCDC">In stock now · not excluded (tag) · not already on the board · price checked live · reason actually fixed · max 3 shown · nothing passes → no suggestion. Every suggestion says WHY.</span></div></div>
+    </div>
+  </div>
+
+  <!-- Shopper -->
+  <div style="display:flex;flex-direction:column;gap:12px">
+    <div class="eb">1 · Shopper results page (only the shopper sees partner reasons)</div>
+    <div style="display:flex;gap:40px;align-items:flex-start">
+
+      <div class="ph">
+        <span class="eb" style="color:#82736C;text-align:center">Another Color</span>
+        <div class="row"><div class="thumb"><img src="/_blob/93d858188eaf4fa2506571eb25b733eb" alt=""></div><div style="flex-grow:1;display:flex;flex-direction:column;gap:2px"><span class="name">Cognac Swivel Club Chair</span><span class="sub">Maybe: Alex · Would be a yes with: Another Color</span></div><span class="tag" style="border:1px solid #82736C;color:#82736C">Maybe</span></div>
+        <div class="sugg">
+          <span class="why"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#485B59" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 12.5l4 4 8-9"/></svg>Same chair · 3 other colors in stock</span>
+          <div style="display:flex;gap:10px;align-items:center">
+            <span class="sw" style="background:#E7DCCB"></span><span class="sw" style="background:#5E6B57"></span><span class="sw" style="background:#3F3D3E"></span>
+            <span class="sub" style="margin-left:4px">Sand · Olive · Charcoal</span>
+          </div>
+          <div style="display:flex;gap:8px"><button class="pill dark">Add Olive to Cart</button><button class="pill">Ask Alex Again</button></div>
+        </div>
+        <div class="note">Tier 1. Read from the product's color option. Out-of-stock colors are hidden.</div>
+      </div>
+
+      <div class="ph">
+        <span class="eb" style="color:#82736C;text-align:center">Lower Price</span>
+        <div class="row" style="opacity:.75"><div class="thumb"><img src="/_blob/65d474934b6b7626d1e7b059efca837e" alt=""></div><div style="flex-grow:1;display:flex;flex-direction:column;gap:2px"><span class="name">Rattan Sideboard</span><span class="sub">Not For Us: Zaid · Not right: Price · $1,299</span></div><span class="tag" style="border:1px solid #A40713;color:#A40713">Not For Us</span></div>
+        <div class="sugg">
+          <span class="why"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#485B59" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 12.5l4 4 8-9"/></svg>Similar sideboards under $1,299</span>
+          <div style="display:flex;gap:10px">
+            <div class="mini"><div class="im"><img src="/_blob/65d474934b6b7626d1e7b059efca837e" alt=""></div><span class="name" style="font-size:12px">Oak Slat Sideboard</span><span class="sub">$899 · TOV pick</span></div>
+            <div class="mini"><div class="im"><img src="/_blob/65d474934b6b7626d1e7b059efca837e" alt=""></div><span class="name" style="font-size:12px">Cane Media Console</span><span class="sub">$749 · Similar</span></div>
+            <div class="mini"><div class="im"><img src="/_blob/65d474934b6b7626d1e7b059efca837e" alt=""></div><span class="name" style="font-size:12px">Walnut Low Credenza</span><span class="sub">$1,049 · Similar</span></div>
+          </div>
+          <div style="display:flex;gap:8px"><button class="pill">Tell Me If It Drops</button></div>
+        </div>
+        <div class="note">Tier 2 first, then tier 3. Same product type, in stock, priced lower right now.</div>
+      </div>
+
+      <div class="ph">
+        <span class="eb" style="color:#82736C;text-align:center">Split vote → middle ground</span>
+        <div class="row"><div class="thumb"><img src="/_blob/86c22272f5363293e173eb00649913d7" alt=""></div><div style="flex-grow:1;display:flex;flex-direction:column;gap:2px"><span class="name">Sage Oval Coffee Table</span><span class="sub">Loved: Alex · Not For Us: Zaid (Size)</span></div><span class="tag" style="background:#F1ECE5;color:#3F3D3E;border:1px solid #CFC3C3">Split</span></div>
+        <div class="sugg">
+          <span class="why"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#485B59" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 12.5l4 4 8-9"/></svg>Same table · smaller size in stock</span>
+          <div class="row" style="padding:6px 10px 6px 6px"><div class="thumb" style="width:44px;height:44px"><img src="/_blob/86c22272f5363293e173eb00649913d7" alt=""></div><div style="flex-grow:1;display:flex;flex-direction:column"><span class="name" style="font-size:12px">Sage Oval Coffee Table · Small</span><span class="sub">40" instead of 52" · $499</span></div></div>
+          <button class="pill dark" style="justify-content:center">Send a Middle-Ground Board</button>
+          <span class="note">Creates a mini board with these options and sends it to Alex and Zaid with their links.</span>
+        </div>
+        <div class="row"><div class="thumb"><img src="/_blob/f1acbac330843cb4d4d661f03e47d046" alt=""></div><div style="flex-grow:1;display:flex;flex-direction:column;gap:2px"><span class="name">Ceramic Table Lamp</span><span class="sub">Maybe · Would be a yes with: See It in Person</span></div></div>
+        <div class="sugg" style="flex-direction:row;align-items:center;gap:10px"><span style="flex-grow:1" class="sub">Order a free swatch or visit the NYC showroom.</span><button class="pill">Order Swatch</button></div>
+      </div>
+
+      <div style="flex:1;display:flex;flex-direction:column;gap:12px;min-width:0">
+        <div class="eb">Reason → rule</div>
+        <div class="ui card" style="padding:6px 16px">
+          <div class="kv"><b style="font-weight:600">Another Color / Color</b><span class="lbl">Tier 1 colors → else tier 2/3 with a different color option</span></div>
+          <div class="kv"><b style="font-weight:600">Different Size / Size</b><span class="lbl">Tier 1 sizes → else same type, size metafield differs</span></div>
+          <div class="kv"><b style="font-weight:600">Lower Price / Price</b><span class="lbl">Tier 2/3, same type, price &lt; this piece · price-drop alert</span></div>
+          <div class="kv"><b style="font-weight:600">Style · Material · Comfort</b><span class="lbl">Tier 2/3, same type, different style/material metafield or tag</span></div>
+          <div class="kv"><b style="font-weight:600">See It in Person</b><span class="lbl">Swatch product (if linked) · showroom link (setting)</span></div>
+          <div class="kv"><b style="font-weight:600">Other (free text)</b><span class="lbl">No product guess. Shown to the shopper as written.</span></div>
+          <div class="kv" style="border:none"><b style="font-weight:600">Split vote</b><span class="lbl">Fix the "no" reason; offer a middle-ground board</span></div>
+        </div>
+        <div class="note">"Ask Alex Again" re-sends just that piece to that voter. Partners never see suggestions or other people's reasons unless they finish voting (group rule).</div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Admin -->
+  <div style="display:flex;flex-direction:column;gap:12px">
+    <div class="eb">2 · Admin (Polaris) — insights, rules and proof it works</div>
+    <div style="display:flex;gap:20px;align-items:flex-start">
+
+      <div class="ui adm" style="flex:1.15">
+        <div style="display:flex;justify-content:space-between;align-items:center"><span style="font-size:16px;font-weight:650">What partners are telling you</span><span class="lbl">Last 30 days · min 5 votes per insight</span></div>
+        <div class="card" style="padding:4px 16px">
+          <div class="ins"><span class="dot" style="background:#B98900"></span><div style="flex-grow:1"><b style="font-weight:600">Rattan Sideboard:</b> 6 of 9 passes say Price. <span class="lbl">Based on 9 votes</span></div><span class="btn">See Product</span></div>
+          <div class="ins"><span class="dot" style="background:#2C6ECB"></span><div style="flex-grow:1"><b style="font-weight:600">Tristine Sofa:</b> most Maybes ask for another color; Olive is loved 2× more than Cream. <span class="lbl">Based on 14 votes</span></div><span class="btn">See Colors</span></div>
+          <div class="ins"><span class="dot" style="background:#2C6ECB"></span><div style="flex-grow:1"><b style="font-weight:600">Sofas:</b> "See It in Person" is the top Maybe reason. Swatch suggestions were opened 31 times. <span class="lbl">Based on 22 votes</span></div><span class="btn">Swatch Settings</span></div>
+          <div class="ins" style="border:none"><span class="dot" style="background:#616161"></span><div style="flex-grow:1"><b style="font-weight:600">"Other" themes:</b> delivery time (8), too big for apartment (5). <span class="lbl">Grouped from free text, no names</span></div><span class="btn">Make a Chip</span></div>
+        </div>
+        <div class="lbl">Sidekick tool: "What should I change based on partner feedback?" returns these same insights.</div>
+      </div>
+
+      <div class="ui adm" style="flex:1">
+        <div style="display:flex;justify-content:space-between;align-items:center"><span style="font-size:16px;font-weight:650">Settings · Suggestions</span><span class="badge" style="background:#E3F1DF;color:#2E6B33">On</span></div>
+        <div class="card" style="gap:8px">
+          <span class="h">Where suggestions come from</span>
+          <div class="kv"><span>Same product's other colors and sizes</span><span class="tog"><i></i></span></div>
+          <div class="kv"><span>TOV curated picks (Search &amp; Discovery / metafield)</span><span class="tog"><i></i></span></div>
+          <div class="kv" style="border:none"><span>Shopify related products (filtered)</span><span class="tog"><i></i></span></div>
+        </div>
+        <div class="card" style="gap:8px">
+          <span class="h">Match your catalog</span>
+          <div class="kv"><span>Color option name</span><span class="lbl">Color, Colour, Fabric</span></div>
+          <div class="kv"><span>Size option / metafield</span><span class="lbl">Size · custom.dimensions</span></div>
+          <div class="kv"><span>Material / style metafields</span><span class="lbl">custom.material · custom.style</span></div>
+          <div class="kv"><span>Never suggest products tagged</span><span class="lbl">pvb-exclude, final-sale</span></div>
+          <div class="kv" style="border:none"><span>Showroom link · swatch product</span><span class="lbl">/pages/showroom · Swatch Kit</span></div>
+        </div>
+        <div class="card" style="flex-direction:row;align-items:center;gap:10px"><span style="flex-grow:1" class="lbl">Preview: pick a product + reason to see exactly what shoppers would get.</span><span class="btn">Preview</span></div>
+      </div>
+
+      <div class="ui adm" style="flex:.9">
+        <span style="font-size:16px;font-weight:650">Are suggestions working?</span>
+        <div style="display:flex;gap:10px">
+          <div class="card" style="flex:1;gap:4px"><span class="lbl">Shown</span><b style="font-size:20px;font-weight:650">412</b></div>
+          <div class="card" style="flex:1;gap:4px"><span class="lbl">Clicked</span><b style="font-size:20px;font-weight:650">96</b></div>
+          <div class="card" style="flex:1;gap:4px"><span class="lbl">Ordered</span><b style="font-size:20px;font-weight:650">14</b></div>
+        </div>
+        <div class="card" style="padding:4px 16px">
+          <div class="kv"><span>Other color (tier 1)</span><span class="lbl">31% click · 9 orders</span></div>
+          <div class="kv"><span>TOV picks (tier 2)</span><span class="lbl">22% click · 4 orders</span></div>
+          <div class="kv" style="border:none"><span>Similar (tier 3)</span><span class="lbl">11% click · 1 order</span></div>
+        </div>
+        <div class="lbl" style="line-height:18px">Revenue counts only orders where the cart came from a suggestion. Low performers can be switched off per tier.</div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Email -->
+  <div style="display:flex;flex-direction:column;gap:12px">
+    <div class="eb">3 · Follow-ups in Klaviyo (shopper only, with consent)</div>
+    <div style="display:flex;gap:20px">
+      <div class="tier" style="flex:1;background:#F1ECE5"><div style="display:flex;flex-direction:column;gap:4px"><span style="font-size:14px;font-weight:700">Price dropped</span><span class="sub">"The Rattan Sideboard Zaid passed on for price is now $1,049." Sent when a tapped "Tell Me If It Drops" variant goes down in price (checked daily).</span></div></div>
+      <div class="tier" style="flex:1;background:#F1ECE5"><div style="display:flex;flex-direction:column;gap:4px"><span style="font-size:14px;font-weight:700">Color is back</span><span class="sub">"Olive is back in stock." For pieces where a partner asked for another color and that color was sold out.</span></div></div>
+      <div class="tier" style="flex:1;background:#F1ECE5"><div style="display:flex;flex-direction:column;gap:4px"><span style="font-size:14px;font-weight:700">Still on your board</span><span class="sub">3 days after voting, one reminder about Maybes with their suggestions. Never to partners.</span></div></div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1840,"height":1680}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
