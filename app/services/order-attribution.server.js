@@ -1,0 +1,90 @@
+/**
+ * Order attribution service: shared logic for webhook and backfill.
+ * Extracts PVB board from order attributes, records event.
+ */
+import { recordEvent } from "../models/events.server.js";
+import { getSettings } from "../models/settings.server.js";
+import { addBuyerTag } from "./customer-tag.server.js";
+import { log } from "../utils/log.server.js";
+
+/**
+ * Attribute an order to a board if it has _pvb_board attribute.
+ * Used by both webhook and backfill script.
+ * @param {string} shop - Shop domain
+ * @param {object} order - Order payload (webhook or API response)
+ * @param {object|null} admin - Admin API client (optional, for tagging)
+ * @returns {Promise<{ok: boolean, boardId?: string, skipped?: boolean}>}
+ */
+export async function attributeOrder(shop, order, admin = null) {
+  // Look for _pvb_board in note_attributes (cart attributes)
+  const noteAttributes = order.note_attributes || order.noteAttributes || [];
+  const pvbAttr = noteAttributes.find(
+    (attr) => attr.name === "_pvb_board" || attr.key === "_pvb_board"
+  );
+
+  if (!pvbAttr || !pvbAttr.value) {
+    // Not a PVB order
+    return { ok: true, skipped: true };
+  }
+
+  const boardId = pvbAttr.value;
+
+  // Order ID in GID format
+  const orderId =
+    order.admin_graphql_api_id ||
+    order.id ||
+    (order.legacyResourceId
+      ? `gid://shopify/Order/${order.legacyResourceId}`
+      : null);
+
+  if (!orderId) {
+    log.warn("order.attribution_no_id", { shop, boardId });
+    return { ok: false };
+  }
+
+  // Customer GID (null for guest checkouts)
+  const customerId =
+    order.customer?.admin_graphql_api_id || order.customer?.id || null;
+
+  // Convert subtotal to cents
+  const subtotalStr =
+    order.current_subtotal_price ||
+    order.currentSubtotalPriceSet?.shopMoney?.amount ||
+    "0";
+  const subtotal = parseFloat(subtotalStr);
+  const valueCents = Math.round(subtotal * 100);
+
+  const currencyCode =
+    order.currency ||
+    order.currentSubtotalPriceSet?.shopMoney?.currencyCode ||
+    "USD";
+
+  // Order name like "#1001", truncate to 20 chars max
+  const orderName = (order.name || "").slice(0, 20);
+
+  const result = await recordEvent(shop, "order_from_board", {
+    boardId,
+    orderId,
+    customerId,
+    valueCents,
+    currencyCode,
+    meta: { orderName },
+  });
+
+  if (result.ok) {
+    log.info("order.attributed", { shop, boardId, orderName });
+  }
+
+  // Tag the customer if admin is provided and configured
+  if (customerId && admin) {
+    const settings = await getSettings(shop);
+    if (settings.buyerTag) {
+      const tagResult = await addBuyerTag(admin, customerId, settings.buyerTag);
+      if (!tagResult.ok) {
+        log.warn("order.tag_failed", { shop, code: tagResult.code });
+      }
+    }
+  }
+
+  return { ok: result.ok, boardId };
+}

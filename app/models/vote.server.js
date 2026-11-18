@@ -286,6 +286,44 @@ function triggerVoterNotification(voterId, boardId, shop) {
 }
 
 /**
+ * Delete a single vote for a voter + item (undo).
+ * Returns { ok: true } if deleted or not found (idempotent).
+ * Returns { ok: false, error } on auth/validation failure.
+ * Returns LOCKED if voter already completed (email already sent).
+ *
+ * @param {{ shop: string, voterToken: string, itemId: string }}
+ */
+export async function deleteVote({ shop, voterToken, itemId }) {
+  if (!voterToken || !itemId) {
+    return { ok: false, error: { code: VOTE_ERRORS.INVALID, status: 400 } };
+  }
+
+  const voter = await db.voter.findUnique({
+    where: { token: voterToken },
+    select: { id: true, completedAt: true, board: { select: { shop: true, expiresAt: true } } },
+  });
+
+  if (!voter || voter.board.shop !== shop) {
+    return { ok: false, error: { code: VOTE_ERRORS.NOT_FOUND, status: 404 } };
+  }
+
+  if (voter.board.expiresAt < new Date()) {
+    return { ok: false, error: { code: VOTE_ERRORS.EXPIRED, status: 410 } };
+  }
+
+  // Voter marked complete means notification was sent; do not allow undo
+  if (voter.completedAt) {
+    return { ok: false, error: { code: VOTE_ERRORS.LOCKED, status: 409 } };
+  }
+
+  await db.vote.deleteMany({
+    where: { boardItemId: itemId, voterId: voter.id },
+  });
+
+  return { ok: true };
+}
+
+/**
  * Get all votes for a board (for the loader).
  */
 export async function getVotesForBoard(boardId) {
