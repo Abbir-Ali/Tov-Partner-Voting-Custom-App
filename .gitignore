@@ -17,6 +17,9 @@ database.sqlite
 .env.*
 !.env.example
 
+# M0 spike token (contains access token)
+scripts/m0/.token
+
 # App logs (dev only)
 logs/
 dev_*.txt

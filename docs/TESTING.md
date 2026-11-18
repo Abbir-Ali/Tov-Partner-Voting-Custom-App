@@ -22,6 +22,20 @@
 - "There was an error in the third-party application" on the storefront means the app is unreachable or crashed: check the dev terminal first.
 - The feature must be ON in Settings, or the API returns code `"disabled"`.
 
+## Web pixel changes
+
+**Important:** `shopify app dev` does NOT hot-push Web Pixel code changes to the store. The pixel runs from Shopify's CDN with a cached build. To get new pixel code onto the store, run:
+
+```bash
+shopify app deploy --allow-updates
+```
+
+**Dev store behavior:** A dev store runs the *released* pixel version, not a dev preview. There is no `--dev-preview` flag for pixels. Each deploy creates a new version (e.g., `partner-voting-board-6`) and the store picks it up within seconds.
+
+**Verifying pixel requests:** Console logs from Web Pixel workers may not appear reliably. Use the ngrok inspector (http://127.0.0.1:4040) to see actual HTTP requests the pixel makes.
+
+Theme app extension Liquid changes are hot-pushed by `shopify app dev`.
+
 ## Dev tunnel
 
 Default: plain `shopify app dev` uses a Cloudflare quick tunnel. After each start, open the app Home once in admin to register the new tunnel URL.
@@ -50,6 +64,34 @@ This bundles `theme-src/*.js` into:
 
 Button and drawer are eager (loaded by schema). Panel and share are lazy (loaded on demand).
 All share state via `window.__pvb`. Built assets are committed, so no build step is needed to test.
+
+## M0 Spike Scripts
+
+Test scripts for the metaobjects migration spike. Run from the project root.
+
+**Prerequisites:**
+- `.env` must have `SHOPIFY_SHOP`, `SHOPIFY_API_KEY`, `SHOPIFY_API_SECRET`
+- `SHOPIFY_SHOP` is the myshopify.com subdomain (e.g., `abbir-official-dev-store`)
+- Run `shopify app dev` at least once to push the definitions in `shopify.app.toml`
+
+**Scripts:**
+
+```bash
+# 1. Get a client credentials token (required before other scripts)
+node scripts/m0/token.mjs
+
+# 2. Test metaobject CRUD timing (20 runs each operation)
+node scripts/m0/metaobject.mjs
+
+# 3. Test customer metafield size (needs a customer ID)
+node scripts/m0/metafield.mjs <customer_id>
+```
+
+**Manual tests (see docs/M0-RESULTS.md for full steps):**
+
+4. **Liquid read:** Add the "M0 Debug (TEMP)" block to any page in the theme editor. Log in as a customer with the wishlist metafield and verify the item count shows.
+
+5. **Pixel checkout data:** Add a product to cart, set `_pvb_board` attribute, complete checkout with Bogus Gateway, check console for the M0 spike log.
 
 **ID normalization:** The API returns GID format (`gid://shopify/ProductVariant/123`) while
 localStorage stores numeric IDs (`"123"`). The `toNumericId()` helper in core.js extracts

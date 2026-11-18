@@ -7,7 +7,7 @@ name = "Partner Voting Board"
 
 [access_scopes]
 # Learn more at https://shopify.dev/docs/apps/tools/cli/configuration#access_scopes
-scopes = "read_products,write_app_proxy,write_pixels,read_customer_events,read_orders,read_customers,write_customers"
+scopes = "read_products,write_app_proxy,write_pixels,read_customer_events,read_orders,read_customers,write_customers,read_metaobject_definitions,write_metaobject_definitions,read_metaobjects,write_metaobjects"
 
 [app_proxy]
 url = "/proxy"
@@ -33,8 +33,14 @@ api_version = "2026-10"
 redirect_urls = [ "https://example.com/api/auth" ]
 
 [build]
-include_config_on_deploy = true
 automatically_update_urls_on_dev = true
 
 [sidekick]
 extensions_summary = "Analyze partner voting boards: board revenue and orders, partner votes per product, most shared products, share channels, notification health, and group voting statistics"
+
+# Customer wishlist (shape finalised in H03)
+[customer.metafields.app.wishlist]
+name = "Wishlist"
+type = "json"
+access.admin = "merchant_read"
+access.storefront = "public_read"
