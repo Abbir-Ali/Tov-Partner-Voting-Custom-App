@@ -298,6 +298,8 @@ export async function buildGroupSummary(boardId, currentVoterId, items, shopperF
     getCompletedVotes(boardId),
   ]);
 
+  const isSingleVoter = stats.total === 1;
+
   // Build per-item summary
   const summaryItems = [];
   for (const item of items) {
@@ -315,7 +317,19 @@ export async function buildGroupSummary(boardId, currentVoterId, items, shopperF
     let line = "";
     let tag = "";
 
-    if (loves.length === votes.length) {
+    // Single voter: simple tags without counts
+    if (isSingleVoter) {
+      if (loves.length === 1) {
+        line = "You loved it";
+        tag = "Loved";
+      } else if (maybes.length === 1) {
+        line = "You said Maybe";
+        tag = "Maybe";
+      } else {
+        line = "Not for you";
+        tag = "Not for you";
+      }
+    } else if (loves.length === votes.length) {
       // All loved
       if (votes.length === 1) {
         line = "You loved it";
