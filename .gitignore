@@ -38,3 +38,7 @@ dev_*.txt
 
 # Local reviewer output (never commit)
 semantic-review/
+
+# Playwright test artifacts (screenshots, traces, reports)
+test-results/
+playwright-report/

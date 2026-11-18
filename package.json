@@ -21,7 +21,9 @@
     "seed:dashboard:clear": "node scripts/seed-dashboard.js --clear",
     "seed:group": "node scripts/seed-group.js",
     "seed:group:clear": "node scripts/seed-group.js --clear",
+    "data:clear-boards": "node scripts/clear-board-data.js",
     "time:boards": "node scripts/time-boards.js",
+    "orders:backfill": "node scripts/backfill-board-orders.js",
     "shopify": "shopify",
     "prisma": "prisma",
     "graphql-codegen": "graphql-codegen",
@@ -49,6 +51,7 @@
     "vite-tsconfig-paths": "^5.1.4"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.1",
     "@shopify/api-codegen-preset": "^1.2.0",
     "@shopify/polaris-types": "^2.0.0",
     "@types/eslint": "^9.6.1",
@@ -65,6 +68,7 @@
     "eslint-plugin-react": "^7.37.5",
     "eslint-plugin-react-hooks": "^4.6.2",
     "graphql-config": "^5.1.1",
+    "playwright": "^1.65.1",
     "prettier": "^3.6.2",
     "typescript": "^5.9.3",
     "vite": "^6.3.6"

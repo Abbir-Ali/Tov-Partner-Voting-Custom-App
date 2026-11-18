@@ -2051,3 +2051,364 @@
 .pvb-email-back:hover {
   color: var(--pvb-not-black);
 }
+
+
+/* ─── Share Sheet Redesign (canvas 16) ────────────────────────────────────── */
+
+/* Header with back button */
+.pvb-share-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 22px 24px 16px;
+  border-bottom: 1px solid #EDE6DE;
+}
+
+.pvb-share-title {
+  font-family: var(--pvb-font-heading);
+  font-size: 24px;
+  font-weight: 400;
+  margin: 0;
+  flex: 1;
+}
+
+.pvb-share-close {
+  width: 32px;
+  height: 32px;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 999px;
+  border: 0;
+  background: var(--pvb-taupe);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  flex-shrink: 0;
+}
+
+.pvb-share-close:hover {
+  background: var(--pvb-blush);
+}
+
+.pvb-sh-back {
+  margin-right: 10px;
+}
+
+/* Icon tiles grid (phone 1) */
+.pvb-sh-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.pvb-sh-tile {
+  border: 0;
+  background: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--pvb-font-body);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--pvb-not-black);
+  padding: 0;
+  cursor: pointer;
+}
+
+.pvb-sh-tile:focus-visible {
+  outline: 2px solid var(--pvb-not-black);
+  outline-offset: 2px;
+}
+
+.pvb-sh-ic {
+  width: 56px;
+  height: 56px;
+  border-radius: 18px;
+  background: #FFFFFF;
+  box-shadow: inset 0 0 0 1px #E5DCDC;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pvb-sh-ic-wa {
+  background: #25D366;
+  box-shadow: none;
+}
+
+.pvb-sh-tilelbl {
+  font-family: var(--pvb-font-body);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--pvb-not-black);
+}
+
+/* Link box */
+.pvb-sh-linkbox {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--pvb-taupe);
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+}
+
+.pvb-sh-linkurl {
+  flex-grow: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-family: var(--pvb-font-body);
+  font-size: 12px;
+  color: #606060;
+}
+
+.pvb-sh-copybtn {
+  border: 0;
+  background: var(--pvb-not-black);
+  color: var(--pvb-cream);
+  border-radius: 999px;
+  height: 30px;
+  padding: 0 14px;
+  font-family: var(--pvb-font-body);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.045em;
+  text-transform: uppercase;
+  cursor: pointer;
+  flex-shrink: 0;
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.pvb-sh-copybtn:focus-visible {
+  outline: 2px solid var(--pvb-forest);
+  outline-offset: 2px;
+}
+
+/* Note text */
+.pvb-sh-note {
+  font-family: var(--pvb-font-body);
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--pvb-truffle);
+  text-align: center;
+  margin: 0 0 18px;
+}
+
+/* Done buttons */
+.pvb-sh-doneghost {
+  height: 52px;
+  width: 100%;
+  border-radius: 999px;
+  border: 1px solid var(--pvb-not-black);
+  background: transparent;
+  color: var(--pvb-not-black);
+  font-family: var(--pvb-font-body);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.045em;
+  text-transform: uppercase;
+  cursor: pointer;
+  min-height: 44px;
+}
+
+.pvb-sh-doneghost:hover {
+  background: var(--pvb-taupe);
+}
+
+.pvb-sh-doneghost:focus-visible {
+  outline: 2px solid var(--pvb-not-black);
+  outline-offset: 2px;
+}
+
+.pvb-sh-donefill {
+  height: 52px;
+  width: 100%;
+  border-radius: 999px;
+  border: 0;
+  background: var(--pvb-not-black);
+  color: var(--pvb-cream);
+  font-family: var(--pvb-font-body);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.045em;
+  text-transform: uppercase;
+  cursor: pointer;
+  margin-top: 10px;
+  min-height: 44px;
+}
+
+.pvb-sh-donefill:hover {
+  opacity: 0.9;
+}
+
+.pvb-sh-donefill:focus-visible {
+  outline: 2px solid var(--pvb-forest);
+  outline-offset: 2px;
+}
+
+/* Email step rows (phone 2) */
+.pvb-sh-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: #FFFFFF;
+  border: 0;
+  border-radius: 14px;
+  padding: 14px 16px;
+  box-shadow: inset 0 0 0 1px #EDE6DE;
+  font-family: var(--pvb-font-body);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--pvb-not-black);
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+  margin-bottom: 10px;
+  min-height: 44px;
+}
+
+.pvb-sh-row:hover {
+  background: var(--pvb-taupe);
+}
+
+.pvb-sh-row:focus-visible {
+  outline: 2px solid var(--pvb-not-black);
+  outline-offset: 2px;
+}
+
+.pvb-sh-rowic {
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  background: var(--pvb-taupe);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.pvb-sh-rowlbl {
+  flex-grow: 1;
+}
+
+.pvb-sh-rowhint {
+  font-family: var(--pvb-font-body);
+  font-size: 12px;
+  color: var(--pvb-truffle);
+}
+
+.pvb-sh-row-copy {
+  padding-right: 16px;
+}
+
+/* Person row (phone 3) */
+.pvb-sh-prow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: #FFFFFF;
+  border-radius: 14px;
+  padding: 10px 12px;
+  box-shadow: inset 0 0 0 1px #EDE6DE;
+  margin-bottom: 10px;
+}
+
+.pvb-sh-av {
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  overflow: hidden;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.pvb-sh-pname {
+  flex-grow: 1;
+  font-family: var(--pvb-font-body);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--pvb-not-black);
+}
+
+/* Mini icon buttons */
+.pvb-sh-mini {
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  border: 0;
+  background: #FFFFFF;
+  box-shadow: inset 0 0 0 1px #E5DCDC;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.pvb-sh-mini:hover {
+  background: var(--pvb-taupe);
+}
+
+.pvb-sh-mini:focus-visible {
+  outline: 2px solid var(--pvb-not-black);
+  outline-offset: 2px;
+}
+
+/* Group link row (phone 3) */
+.pvb-sh-grow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--pvb-taupe);
+  border-radius: 14px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+}
+
+.pvb-sh-gav {
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.pvb-sh-gtxt {
+  flex-grow: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.pvb-sh-glbl {
+  font-family: var(--pvb-font-body);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--pvb-not-black);
+}
+
+.pvb-sh-ghint {
+  font-family: var(--pvb-font-body);
+  font-size: 12px;
+  color: var(--pvb-truffle);
+}
+
+/* Adjust sent screen header style */
+.pvb-share-sent .pvb-sent-icon svg {
+  stroke: var(--pvb-forest);
+  stroke-width: 2.5;
+  fill: none;
+}

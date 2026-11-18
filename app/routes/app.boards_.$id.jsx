@@ -177,22 +177,23 @@ export default function BoardDetailPage() {
         .pvb-pieces-counts { display: flex; gap: 16px; font-size: 13px; }
         .pvb-pieces-count { display: flex; align-items: center; gap: 4px; }
         .pvb-count-dot { width: 8px; height: 8px; border-radius: 2px; }
-        .pvb-pieces-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+        .pvb-pieces-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
         .pvb-piece-card { border: 1px solid #e1e3e5; border-radius: 8px; padding: 12px; display: flex; gap: 12px; }
         .pvb-piece-image { width: 60px; height: 60px; border-radius: 4px; object-fit: cover; background: #f6f6f7; flex-shrink: 0; }
         .pvb-piece-info { flex: 1; min-width: 0; }
         .pvb-piece-title { font-size: 13px; font-weight: 500; color: #202223; margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .pvb-piece-variant { font-size: 12px; color: #6d7175; margin-bottom: 6px; }
         .pvb-piece-verdict { display: inline-block; padding: 2px 6px; border-radius: 4px; font-size: 11px; }
-        .pvb-piece-votes { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; }
-        .pvb-piece-vote-row { display: flex; align-items: center; gap: 4px; }
+        .pvb-piece-votes { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+        .pvb-piece-vote-row { display: flex; flex-direction: column; gap: 2px; }
+        .pvb-piece-vote-line { display: flex; align-items: center; gap: 4px; white-space: nowrap; flex-shrink: 0; }
         .pvb-piece-vote-face { width: 16px; height: 16px; border-radius: 50%; overflow: hidden; flex-shrink: 0; }
         .pvb-piece-vote-badge { display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 10px; font-weight: 500; }
         .pvb-piece-vote-badge--success { background: #E3F5E1; color: #1F6B2C; }
         .pvb-piece-vote-badge--info { background: #E0F1FF; color: #0B6CBF; }
         .pvb-piece-vote-badge--critical { background: #FFF0F0; color: #A40713; }
         .pvb-piece-vote-badge--neutral { background: #F1F1F1; color: #6D7175; }
-        .pvb-piece-vote-reason { font-size: 10px; color: #6d7175; }
+        .pvb-piece-vote-reason { font-size: 12px; color: #6d7175; padding-left: 22px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
         .pvb-piece-reason { font-size: 11px; color: #6d7175; margin-top: 4px; font-style: italic; }
         .pvb-timeline { }
         .pvb-timeline-item { display: flex; gap: 12px; padding: 12px 0; border-bottom: 1px solid #f1f1f1; }
@@ -366,19 +367,24 @@ export default function BoardDetailPage() {
                           : null;
                         return (
                           <div key={vi} className="pvb-piece-vote-row">
-                            <span
-                              className="pvb-piece-vote-face"
-                              style={{ backgroundColor: bg }}
-                            >
-                              <svg viewBox="0 0 96 96" style={{ width: "100%", height: "100%" }}>
-                                <use href={`#pvb-av-${vote.voterAvatarKey || "sam"}`} />
-                              </svg>
-                            </span>
-                            <span className={`pvb-piece-vote-badge pvb-piece-vote-badge--${badgeTone}`}>
-                              {verdictLabel}
-                            </span>
+                            <div className="pvb-piece-vote-line">
+                              <span
+                                className="pvb-piece-vote-face"
+                                style={{ backgroundColor: bg }}
+                              >
+                                <svg viewBox="0 0 96 96" style={{ width: "100%", height: "100%" }}>
+                                  <use href={`#pvb-av-${vote.voterAvatarKey || "sam"}`} />
+                                </svg>
+                              </span>
+                              <span className={`pvb-piece-vote-badge pvb-piece-vote-badge--${badgeTone}`}>
+                                {verdictLabel}
+                              </span>
+                            </div>
                             {reasonLabel && (
-                              <span className="pvb-piece-vote-reason">
+                              <span
+                                className="pvb-piece-vote-reason"
+                                title={reasonTextDisplay ? `${reasonLabel}: ${reasonTextDisplay}` : reasonLabel}
+                              >
                                 {reasonLabel}{reasonTextDisplay ? `: ${reasonTextDisplay}` : ""}
                               </span>
                             )}
