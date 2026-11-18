@@ -498,6 +498,31 @@ Then refresh vote page. Expected: "This board has closed" message with "Shop {Sh
 1. Open the results URL (with owner token, not share token)
 2. Expected: "Results are on the way" message, "{Partner} finishes voting" text, "Shop {Shop}" button
 
+### Results page Maybe row test
+
+1. Complete voting on a board with at least one Maybe vote
+2. Open the results page as the shopper
+3. Find the Maybe section, look at a Maybe item with a reason
+4. Expected:
+   - Item title: max 2 lines, ellipsis if longer
+   - Reason: 1-2 lines, 12px Truffle (#82736C), no italics
+   - "Add to Cart" button on its own row below the item info, right-aligned
+5. Click "Add to Cart" on a Maybe item
+6. Expected:
+   - Button changes to "✓ Added" (Forest #485B59 fill, white text, check icon)
+   - Bottom button updates count/price to include the added item
+7. **Reload the page** → Maybe item still shows "✓ Added" (persisted from cart)
+8. Test at 390px and 1536px widths
+
+### Results page bottom button test
+
+1. Open results page with loved pieces already in cart
+2. Expected: Bottom button says "View Cart · N Pieces · $X" (all loved in cart)
+3. Reload the page → same state preserved
+4. Add a Maybe piece
+5. Expected: Button updates count and price to include the Maybe piece
+6. Test: last row scrolls above the sticky bar at 390px and 1536px widths
+
 ### Not found test
 
 1. Visit `/apps/board/invalid-token-123`

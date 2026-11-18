@@ -101,7 +101,20 @@
   // Cart state
   let adding = false;
   const addedItems = new Set();
+  let cartVariants = new Set(); // Variants currently in cart
   let toastEl = null, toastTimer = null;
+
+  // Format price from cents (matches server Intl.NumberFormat)
+  function formatPrice(cents) {
+    try {
+      return new Intl.NumberFormat("en-US", {
+        style: "currency",
+        currency: "USD",
+      }).format(cents / 100);
+    } catch {
+      return "$" + (cents / 100).toFixed(2);
+    }
+  }
 
   // Analytics event
   function sendEvent(type, meta) {
@@ -221,13 +234,26 @@
     const unavailClass = !item.available && verdict === "LOVE" ? " unavailable" : "";
     const waitClass = !verdict ? " waiting" : "";
     let rightHtml = "";
+    let actionsHtml = "";
     if (!item.available && verdict === "LOVE") {
       rightHtml = `<span class="pvb-tag pvb-tag-sold">Sold Out</span>`;
     } else if (showTag) {
       rightHtml = `<span class="pvb-tag ${tagClass}">${tagText}</span>`;
     }
-    if (showAddBtn && item.available) {
-      rightHtml += `<button class="pvb-btn-ghost pvb-add-single" data-variant="${item.variantId}">Add to Cart</button>`;
+    // For Maybe items, show Add button or Added state (no View Cart pill)
+    const inCart = cartVariants.has(String(item.variantId));
+    if (showAddBtn && item.available && verdict === "MAYBE") {
+      if (inCart) {
+        actionsHtml = `<div class="pvb-item-actions"><span class="pvb-btn-ghost added">Added</span></div>`;
+      } else {
+        actionsHtml = `<div class="pvb-item-actions"><button class="pvb-btn-ghost pvb-add-single" data-variant="${item.variantId}">Add to Cart</button></div>`;
+      }
+    } else if (showAddBtn && item.available) {
+      if (inCart) {
+        rightHtml += `<span class="pvb-btn-ghost added">Added</span>`;
+      } else {
+        rightHtml += `<button class="pvb-btn-ghost pvb-add-single" data-variant="${item.variantId}">Add to Cart</button>`;
+      }
     }
     const reasonDisplay = vote ? getReasonDisplay(vote.reason, vote.reasonText, verdict) : null;
     const reasonHtml = reasonDisplay ? `<p class="pvb-item-reason">${esc(reasonDisplay)}</p>` : "";
@@ -241,6 +267,7 @@
         ${reasonHtml}
       </div>
       ${rightHtml}
+      ${actionsHtml}
     </div>`;
   }
 
@@ -287,11 +314,24 @@
     }
 
     let rightHtml = "";
+    let actionsHtml = "";
     if (!item.available && section === "lovedByMost") {
       rightHtml = `<span class="pvb-tag pvb-tag-sold">Sold Out</span>`;
     }
-    if (showAddBtn && item.available) {
-      rightHtml += `<button class="pvb-btn-ghost pvb-add-single" data-variant="${item.variantId}">Add to Cart</button>`;
+    // For split/maybe sections, show Add button or Added state (no View Cart pill)
+    const inCart = cartVariants.has(String(item.variantId));
+    if (showAddBtn && item.available && (section === "split" || section === "maybe")) {
+      if (inCart) {
+        actionsHtml = `<div class="pvb-item-actions"><span class="pvb-btn-ghost added">Added</span></div>`;
+      } else {
+        actionsHtml = `<div class="pvb-item-actions"><button class="pvb-btn-ghost pvb-add-single" data-variant="${item.variantId}">Add to Cart</button></div>`;
+      }
+    } else if (showAddBtn && item.available) {
+      if (inCart) {
+        rightHtml += `<span class="pvb-btn-ghost added">Added</span>`;
+      } else {
+        rightHtml += `<button class="pvb-btn-ghost pvb-add-single" data-variant="${item.variantId}">Add to Cart</button>`;
+      }
     }
 
     return `<div class="pvb-item${unavailClass}${passClass}" data-id="${item.variantId}">
@@ -302,6 +342,7 @@
         ${reasonsHtml}
       </div>
       ${rightHtml}
+      ${actionsHtml}
     </div>`;
   }
 
@@ -386,10 +427,10 @@
         .reduce((sum, i) => sum + (i.priceCents || 0), 0);
       sendEvent("results_add_loved", { valueCents: addedValue, added: added.length, failed: failed.length });
       if (failed.length > 0) {
+        // Update cartVariants with what was added
+        for (const vid of added) cartVariants.add(String(vid));
         showToast(`${failed.length} ${failed.length === 1 ? "piece" : "pieces"} couldn't be added.`, 5000);
-        btn.textContent = "View Cart";
-        btn.disabled = false;
-        btn.onclick = () => { window.location.href = routes.cartPage; };
+        updateStickyButton();
         adding = false;
       } else {
         window.location.href = routes.cartPage;
@@ -410,8 +451,9 @@
     btn.disabled = true;
     btn.textContent = "Adding...";
     try {
-      const cart = await getCart();
-      const inCart = cart.items.some((i) => String(i.variant_id) === String(item.variantId));
+      // Check if already in cart
+      let cart = await getCart();
+      let inCart = cart.items.some((i) => String(i.variant_id) === String(item.variantId));
       if (!inCart) {
         const ok = await addOneToCart(item.variantId);
         if (!ok) {
@@ -420,19 +462,26 @@
           showToast(`${item.title} couldn't be added, it may have just sold out.`);
           return;
         }
+        // Verify it actually got added
+        cart = await getCart();
+        inCart = cart.items.some((i) => String(i.variant_id) === String(item.variantId));
+        if (!inCart) {
+          btn.disabled = false;
+          btn.textContent = origText;
+          showToast(`${item.title} couldn't be added, it may have just sold out.`);
+          return;
+        }
       }
       await setCartAttributes({ _pvb_board: String(boardId), _pvb_source: "results" });
       addedItems.add(item.variantId);
+      cartVariants.add(String(item.variantId));
       sendEvent("results_add_maybe", { valueCents: item.priceCents || 0 });
       btn.textContent = "Added";
       btn.classList.add("added");
-      const link = document.createElement("a");
-      link.href = routes.cartPage;
-      link.className = "pvb-btn-sm";
-      link.textContent = "View Cart";
-      btn.parentNode.appendChild(link);
+      btn.disabled = true;
+      // Update bottom button
+      updateStickyButton();
     } catch (e) {
-      console.error("Cart error", e);
       btn.disabled = false;
       btn.textContent = origText;
       showToast("Couldn't add to your cart. Please try again.");
@@ -496,6 +545,7 @@
     }
     page.innerHTML = html;
     bindEvents(lovedAvailable);
+    updateStickyButton();
   }
 
   // Render group voted state
@@ -615,6 +665,7 @@
     bindEvents(lovedByMostAvail);
     bindTabs();
     bindFaceButtons();
+    updateStickyButton();
   }
 
   // Render still-voting state (single or group)
@@ -729,6 +780,65 @@
     bindFaceButtons();
   }
 
+  // Get items for sticky button calculation
+  function getLovedItems() {
+    if (isGroup && votersTotal > 1) {
+      const classified = classifyItems();
+      return classified.lovedByMost.filter((i) => i.available);
+    } else {
+      return items.filter((i) => getVerdict(i) === "LOVE" && i.available);
+    }
+  }
+
+  // Update sticky button based on cart state
+  function updateStickyButton() {
+    const sticky = page.querySelector(".pvb-sticky");
+    if (!sticky) return;
+    const btn = sticky.querySelector(".pvb-btn-primary");
+    const note = sticky.querySelector(".pvb-sticky-note");
+    if (!btn) return;
+
+    const lovedItems = getLovedItems();
+    const lovedNotInCart = lovedItems.filter((i) => !cartVariants.has(String(i.variantId)));
+    
+    // Maybe/Split items already in cart (not in loved)
+    let addedExtras = [];
+    if (isGroup && votersTotal > 1) {
+      const classified = classifyItems();
+      const lovedIds = new Set(lovedItems.map((i) => i.variantId));
+      addedExtras = [...classified.split, ...classified.maybe]
+        .filter((i) => !lovedIds.has(i.variantId) && cartVariants.has(String(i.variantId)));
+    } else {
+      addedExtras = items.filter((i) => {
+        const verdict = getVerdict(i);
+        return verdict === "MAYBE" && cartVariants.has(String(i.variantId));
+      });
+    }
+
+    // Total pieces and price = loved + added extras
+    const totalPieces = lovedItems.length + addedExtras.length;
+    const totalPrice = lovedItems.reduce((sum, i) => sum + (i.priceCents || 0), 0) +
+      addedExtras.reduce((sum, i) => sum + (i.priceCents || 0), 0);
+    const priceStr = formatPrice(totalPrice);
+
+    if (lovedNotInCart.length === 0 && lovedItems.length > 0) {
+      // All loved already in cart - View Cart mode
+      btn.textContent = `View Cart · ${totalPieces} ${totalPieces === 1 ? "Piece" : "Pieces"} · ${priceStr}`;
+      btn.classList.remove("pvb-add-loved");
+      btn.onclick = () => { window.location.href = routes.cartPage; };
+      if (note) note.textContent = "Your loved pieces are already in your cart.";
+    } else if (lovedNotInCart.length > 0) {
+      // Some loved need adding - Add mode
+      btn.textContent = `Add Loved to Cart · ${priceStr}`;
+      btn.classList.add("pvb-add-loved");
+      btn.onclick = null; // Let the bound event handler take over
+      if (note) {
+        const pieceWord = totalPieces === 1 ? "piece" : "pieces";
+        note.textContent = `Opens your cart with ${totalPieces} ${pieceWord}. Nothing is charged yet.`;
+      }
+    }
+  }
+
   // Bind event handlers
   function bindEvents(lovedItems) {
     const addLovedBtn = page.querySelector(".pvb-add-loved");
@@ -814,14 +924,28 @@
     });
   }
 
-  // Entry point
-  if (status === "VOTED" || votersDone > 0) {
-    if (isGroup && votersTotal > 1) {
-      renderVotedGroup();
-    } else {
-      renderVotedSingle();
+  // Entry point - load cart first, then render
+  async function init() {
+    // Try to load cart to show correct "Added" states
+    try {
+      const cart = await getCart();
+      for (const ci of cart.items) {
+        cartVariants.add(String(ci.variant_id));
+      }
+    } catch {
+      // Cart unavailable, proceed without pre-populated state
     }
-  } else {
-    renderVoting();
+
+    if (status === "VOTED" || votersDone > 0) {
+      if (isGroup && votersTotal > 1) {
+        renderVotedGroup();
+      } else {
+        renderVotedSingle();
+      }
+    } else {
+      renderVoting();
+    }
   }
+
+  init();
 })();
