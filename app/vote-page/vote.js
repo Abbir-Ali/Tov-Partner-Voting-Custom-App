@@ -114,6 +114,8 @@ function toast(m){if(!ts)return;ts.textContent=m;ts.classList.add("visible");set
 function showUndo(){clearTimeout(ut);if(ub){ub.classList.add("visible");ut=setTimeout(()=>ub.classList.remove("visible"),4e3);}}
 function hideUndo(){clearTimeout(ut);if(ub)ub.classList.remove("visible");}
 function showDone(){pg.classList.add("done-mode");pg.innerHTML=buildDoneScreen();if(sk)try{localStorage.removeItem(sk);}catch(e){/* ignore */}}
+function revertLast(vi,iid){delete lv[iid];vh.pop();save();idx=vi;pg.classList.remove("done-mode");pg.innerHTML=buildVotingUI();cacheEls();updProg();setupDrag();setupBtns();toast("Vote didn't save. Try again.");}
+function updDoneGS(){const gs=document.querySelector(".pvb-done-count,.pvb-done-first");if(!gs||!groupSummary)return;const isSingle=voterCount<=1||(groupSummary&&groupSummary.votersInvited===1);const o=board.ownerFirstName||"Someone";if(groupSummary.votersDone===1&&groupSummary.votersInvited>1){gs.outerHTML=`<p class="pvb-done-first">You're the first to finish. ${esc(groupSummary.shopperFirstName||o)} will see everyone's votes.</p>`;return;}if(!isSingle){const vd=groupSummary.votersDone,vi=groupSummary.votersInvited,vw=vd===1?"has":"have";gs.outerHTML=`<p class="pvb-done-count">${vd} of ${vi} ${vw} voted.</p>`;}}
 
 function buildRS(v,it,last){
 const rs=v==="PASS"?PR:MR,t=v==="PASS"?(copy.passReasonTitle||"What's not right?"):(copy.maybeReasonTitle||"What would make it a yes?"),h=copy.reasonHint||"Optional.",oh=copy.otherReasonHint||"{shopper} and TOV will see what you write.",o=board.ownerFirstName||"Someone",pn=it.title?.length>50?it.title.slice(0,47)+"...":it.title||"";
@@ -163,40 +165,22 @@ const it=items[idx];if(!it){busy=false;setBD(false);return;}
 const vi=idx;lv[it.id]=v;save();vh.push({i:vi,id:it.id});pv.add(it.id);
 const dr=v==="LOVE"?"right":v==="PASS"?"left":"up",ni=idx+1,last=ni>=items.length,sr=askReasons&&(v==="PASS"||v==="MAYBE");
 if(last){
-// On LAST card with reason sheet: defer vote POST until sheet closes
+// Last card: show done screen optimistically, then verify POST
 if(sr){
 const undoLast=()=>{pv.delete(it.id);delete lv[it.id];vh.pop();save();idx=vi;rebuild();busy=false;setBD(false);};
 showRS(v,it,true,null,({reason,reasonText})=>{
-// Sheet closed (Skip or Next): NOW submit vote with reason if given
 const rq=submitWithReason(it.id,v,reason,reasonText);
-animateExit(dr,async()=>{
-const r=await rq;
-pv.delete(it.id);
-setBD(false);
-if(r.ok||r.locked){
-if(r.groupSummary)groupSummary=r.groupSummary;
-showDone();
-busy=false;
-return;
-}
-delete lv[it.id];vh.pop();save();idx=vi;rebuild();busy=false;
+animateExit(dr,()=>{
+pv.delete(it.id);setBD(false);showDone();busy=false;
+rq.then(r=>{if(r.ok||r.locked){if(r.groupSummary){groupSummary=r.groupSummary;updDoneGS();}return;}revertLast(vi,it.id);}).catch(()=>revertLast(vi,it.id));
 });
 },undoLast);
 }else{
 const rq=submit(it.id,v,null);
-const finishFn=async()=>{
-const r=await rq;
-pv.delete(it.id);
-setBD(false);
-if(r.ok||r.locked){
-if(r.groupSummary)groupSummary=r.groupSummary;
-showDone();
-busy=false;
-return;
-}
-delete lv[it.id];vh.pop();save();idx=vi;rebuild();busy=false;
-};
-animateExit(dr,finishFn);
+animateExit(dr,()=>{
+pv.delete(it.id);setBD(false);showDone();busy=false;
+rq.then(r=>{if(r.ok||r.locked){if(r.groupSummary){groupSummary=r.groupSummary;updDoneGS();}return;}revertLast(vi,it.id);}).catch(()=>revertLast(vi,it.id));
+});
 }
 }
 else{
