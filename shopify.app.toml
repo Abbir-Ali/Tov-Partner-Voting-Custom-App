@@ -39,8 +39,426 @@ automatically_update_urls_on_dev = true
 extensions_summary = "Analyze partner voting boards: board revenue and orders, partner votes per product, most shared products, share channels, notification health, and group voting statistics"
 
 # Customer wishlist (shape finalised in H03)
+# Namespace: $app, Key: wishlist
+# Liquid in theme app extension: customer.metafields['$app'].wishlist
+# Liquid outside extension: customer.metafields['app--445357916161'].wishlist
 [customer.metafields.app.wishlist]
 name = "Wishlist"
 type = "json"
 access.admin = "merchant_read"
 access.storefront = "public_read"
+
+# =============================================================================
+# Metaobject Definitions (H03)
+# =============================================================================
+# Type prefix: $app: (becomes app--{client_id}-- in expanded form)
+# Access: no merchant write (privacy), no storefront access
+# Filterable fields: single_line_text, number_integer, boolean, date_time
+#   (NOT json, NOT rich_text, NOT metaobject_reference per docs)
+
+# -----------------------------------------------------------------------------
+# pvb_settings: One entry per shop, handle = "main"
+# -----------------------------------------------------------------------------
+[metaobjects.app.pvb_settings]
+name = "PVB Settings"
+description = "Partner Voting Board configuration per shop"
+display_name_field = "shop"
+access.admin = "merchant_read"
+access.storefront = "none"
+
+[metaobjects.app.pvb_settings.fields.shop]
+name = "Shop"
+type = "single_line_text_field"
+description = "Shop domain (myshopify.com)"
+required = true
+
+[metaobjects.app.pvb_settings.fields.enabled]
+name = "Enabled"
+type = "boolean"
+description = "Feature on/off"
+
+[metaobjects.app.pvb_settings.fields.board_expiry_days]
+name = "Board Expiry Days"
+type = "number_integer"
+description = "Days until a shared board expires"
+
+[metaobjects.app.pvb_settings.fields.max_items_per_board]
+name = "Max Items Per Board"
+type = "number_integer"
+description = "Maximum items allowed on a board"
+
+[metaobjects.app.pvb_settings.fields.max_shares_per_day]
+name = "Max Shares Per Day"
+type = "number_integer"
+description = "Rate limit: shares per creator per day"
+
+[metaobjects.app.pvb_settings.fields.notifications_enabled]
+name = "Notifications Enabled"
+type = "boolean"
+description = "Send email notifications"
+
+[metaobjects.app.pvb_settings.fields.ask_reasons]
+name = "Ask Reasons"
+type = "boolean"
+description = "Show reason chips on vote page"
+
+[metaobjects.app.pvb_settings.fields.exclude_tag]
+name = "Exclude Tag"
+type = "single_line_text_field"
+description = "Product tag to exclude from boards"
+
+[metaobjects.app.pvb_settings.fields.buyer_tag]
+name = "Buyer Tag"
+type = "single_line_text_field"
+description = "Tag added to customers who buy from boards"
+
+[metaobjects.app.pvb_settings.fields.allow_hide_prices]
+name = "Allow Hide Prices"
+type = "boolean"
+description = "Let shoppers hide prices from partner"
+
+[metaobjects.app.pvb_settings.fields.hide_prices_default]
+name = "Hide Prices Default"
+type = "boolean"
+description = "Default value for hide prices toggle"
+
+[metaobjects.app.pvb_settings.fields.allow_group_links]
+name = "Allow Group Links"
+type = "boolean"
+description = "Enable group voting feature"
+
+[metaobjects.app.pvb_settings.fields.copy]
+name = "Copy"
+type = "json"
+description = "UI copy overrides (JSON)"
+
+[metaobjects.app.pvb_settings.fields.reason_chips]
+name = "Reason Chips"
+type = "json"
+description = "Vote reason options (JSON)"
+
+[metaobjects.app.pvb_settings.fields.setup_guide]
+name = "Setup Guide"
+type = "json"
+description = "Setup guide state (JSON)"
+
+[metaobjects.app.pvb_settings.fields.storefront_synced_version]
+name = "Storefront Synced Version"
+type = "number_integer"
+description = "Theme extension version last synced"
+
+[metaobjects.app.pvb_settings.fields.storefront_synced_at]
+name = "Storefront Synced At"
+type = "date_time"
+description = "When theme extension was last synced"
+
+[metaobjects.app.pvb_settings.fields.klaviyo_key_encrypted]
+name = "Klaviyo Key (Encrypted)"
+type = "single_line_text_field"
+description = "Encrypted Klaviyo private API key"
+
+[metaobjects.app.pvb_settings.fields.klaviyo_key_last4]
+name = "Klaviyo Key Last 4"
+type = "single_line_text_field"
+description = "Last 4 chars of Klaviyo key for display"
+
+[metaobjects.app.pvb_settings.fields.klaviyo_connected_at]
+name = "Klaviyo Connected At"
+type = "date_time"
+description = "When Klaviyo was connected"
+
+[metaobjects.app.pvb_settings.fields.pixel_id]
+name = "Pixel ID"
+type = "single_line_text_field"
+description = "Web Pixel extension ID"
+
+[metaobjects.app.pvb_settings.fields.pixel_synced_at]
+name = "Pixel Synced At"
+type = "date_time"
+description = "When pixel was last synced"
+
+[metaobjects.app.pvb_settings.fields.pixel_key]
+name = "Pixel Key"
+type = "single_line_text_field"
+description = "Pixel authentication key"
+
+[metaobjects.app.pvb_settings.fields.pixel_ingest_url]
+name = "Pixel Ingest URL"
+type = "single_line_text_field"
+description = "URL for pixel event ingestion"
+
+# -----------------------------------------------------------------------------
+# pvb_board: One entry per board, handle = shareToken
+# -----------------------------------------------------------------------------
+[metaobjects.app.pvb_board]
+name = "PVB Board"
+description = "Partner voting board"
+display_name_field = "name"
+access.admin = "merchant_read"
+access.storefront = "none"
+
+[metaobjects.app.pvb_board.fields.shop]
+name = "Shop"
+type = "single_line_text_field"
+description = "Shop domain"
+required = true
+
+[metaobjects.app.pvb_board.fields.owner_token]
+name = "Owner Token"
+type = "single_line_text_field"
+description = "Token for shopper to view results"
+capabilities.admin_filterable = true
+
+[metaobjects.app.pvb_board.fields.creator_key]
+name = "Creator Key"
+type = "single_line_text_field"
+description = "Hash of shop + customer/email for rate limiting"
+capabilities.admin_filterable = true
+
+[metaobjects.app.pvb_board.fields.customer_id]
+name = "Customer ID"
+type = "single_line_text_field"
+description = "Shopify customer GID"
+capabilities.admin_filterable = true
+
+[metaobjects.app.pvb_board.fields.owner_first_name]
+name = "Owner First Name"
+type = "single_line_text_field"
+description = "Shopper first name"
+
+[metaobjects.app.pvb_board.fields.owner_email]
+name = "Owner Email"
+type = "single_line_text_field"
+description = "Shopper email for notifications"
+
+[metaobjects.app.pvb_board.fields.partner_first_name]
+name = "Partner First Name"
+type = "single_line_text_field"
+description = "Partner first name"
+
+[metaobjects.app.pvb_board.fields.name]
+name = "Name"
+type = "single_line_text_field"
+description = "Board name"
+
+[metaobjects.app.pvb_board.fields.note]
+name = "Note"
+type = "multi_line_text_field"
+description = "Note to partner"
+
+[metaobjects.app.pvb_board.fields.status]
+name = "Status"
+type = "single_line_text_field"
+description = "DRAFT, SHARED, or VOTED"
+capabilities.admin_filterable = true
+
+[metaobjects.app.pvb_board.fields.shared_at]
+name = "Shared At"
+type = "date_time"
+description = "When board was shared"
+
+[metaobjects.app.pvb_board.fields.voting_completed_at]
+name = "Voting Completed At"
+type = "date_time"
+description = "When voting finished"
+
+[metaobjects.app.pvb_board.fields.notified_at]
+name = "Notified At"
+type = "date_time"
+description = "When shopper was notified of results"
+
+[metaobjects.app.pvb_board.fields.partner_opened_at]
+name = "Partner Opened At"
+type = "date_time"
+description = "When partner first opened vote page"
+
+[metaobjects.app.pvb_board.fields.vote_writes]
+name = "Vote Writes"
+type = "number_integer"
+description = "Number of vote updates"
+
+[metaobjects.app.pvb_board.fields.vote_window_start]
+name = "Vote Window Start"
+type = "date_time"
+description = "Start of current rate limit window"
+
+[metaobjects.app.pvb_board.fields.notify_attempts]
+name = "Notify Attempts"
+type = "number_integer"
+description = "Notification retry count"
+
+[metaobjects.app.pvb_board.fields.notify_error_code]
+name = "Notify Error Code"
+type = "single_line_text_field"
+description = "Last notification error"
+
+[metaobjects.app.pvb_board.fields.hide_prices]
+name = "Hide Prices"
+type = "boolean"
+description = "Hide prices from partner"
+
+[metaobjects.app.pvb_board.fields.group_token]
+name = "Group Token"
+type = "single_line_text_field"
+description = "Token for group voting link"
+capabilities.admin_filterable = true
+
+[metaobjects.app.pvb_board.fields.max_voters]
+name = "Max Voters"
+type = "number_integer"
+description = "Maximum voters for group"
+
+[metaobjects.app.pvb_board.fields.expires_at]
+name = "Expires At"
+type = "date_time"
+description = "Board expiration date"
+
+[metaobjects.app.pvb_board.fields.created_at]
+name = "Created At"
+type = "date_time"
+description = "When board was created"
+
+[metaobjects.app.pvb_board.fields.items]
+name = "Items"
+type = "json"
+description = "Board items: [{productId, variantId, position}]"
+
+# -----------------------------------------------------------------------------
+# pvb_voter: One entry per voter, handle = voter token
+# -----------------------------------------------------------------------------
+[metaobjects.app.pvb_voter]
+name = "PVB Voter"
+description = "Partner voter on a board"
+display_name_field = "first_name"
+access.admin = "merchant_read"
+access.storefront = "none"
+
+[metaobjects.app.pvb_voter.fields.board_handle]
+name = "Board Handle"
+type = "single_line_text_field"
+description = "Handle (shareToken) of the board"
+capabilities.admin_filterable = true
+
+[metaobjects.app.pvb_voter.fields.first_name]
+name = "First Name"
+type = "single_line_text_field"
+description = "Voter first name"
+required = true
+
+[metaobjects.app.pvb_voter.fields.kind]
+name = "Kind"
+type = "single_line_text_field"
+description = "PERSONAL or GROUP"
+
+[metaobjects.app.pvb_voter.fields.avatar_key]
+name = "Avatar Key"
+type = "single_line_text_field"
+description = "Avatar identifier"
+
+[metaobjects.app.pvb_voter.fields.opened_at]
+name = "Opened At"
+type = "date_time"
+description = "When voter first opened vote page"
+
+[metaobjects.app.pvb_voter.fields.completed_at]
+name = "Completed At"
+type = "date_time"
+description = "When voter finished voting"
+
+[metaobjects.app.pvb_voter.fields.notified_at]
+name = "Notified At"
+type = "date_time"
+description = "When voter was notified"
+
+[metaobjects.app.pvb_voter.fields.notify_attempts]
+name = "Notify Attempts"
+type = "number_integer"
+description = "Notification retry count"
+
+[metaobjects.app.pvb_voter.fields.notify_error_code]
+name = "Notify Error Code"
+type = "single_line_text_field"
+description = "Last notification error"
+
+[metaobjects.app.pvb_voter.fields.votes]
+name = "Votes"
+type = "json"
+description = "Votes: {variantId: {verdict, reason, reasonText, note, updatedAt}}"
+
+# -----------------------------------------------------------------------------
+# pvb_list: Named wishlist, handle = share token
+# -----------------------------------------------------------------------------
+[metaobjects.app.pvb_list]
+name = "PVB List"
+description = "Shared or public wishlist"
+display_name_field = "name"
+access.admin = "merchant_read"
+access.storefront = "none"
+
+[metaobjects.app.pvb_list.fields.customer_id]
+name = "Customer ID"
+type = "single_line_text_field"
+description = "Shopify customer GID"
+capabilities.admin_filterable = true
+
+[metaobjects.app.pvb_list.fields.name]
+name = "Name"
+type = "single_line_text_field"
+description = "List name"
+required = true
+
+[metaobjects.app.pvb_list.fields.visibility]
+name = "Visibility"
+type = "single_line_text_field"
+description = "private or public"
+
+[metaobjects.app.pvb_list.fields.items]
+name = "Items"
+type = "json"
+description = "List items: [{productId, variantId, addedAt}]"
+
+[metaobjects.app.pvb_list.fields.created_at]
+name = "Created At"
+type = "date_time"
+description = "When list was created"
+
+[metaobjects.app.pvb_list.fields.updated_at]
+name = "Updated At"
+type = "date_time"
+description = "When list was last modified"
+
+# -----------------------------------------------------------------------------
+# pvb_product_savers: Saver index per product, handle = product ID
+# -----------------------------------------------------------------------------
+[metaobjects.app.pvb_product_savers]
+name = "PVB Product Savers"
+description = "Index of customers who saved a product"
+display_name_field = "product_id"
+access.admin = "merchant_read"
+access.storefront = "none"
+
+[metaobjects.app.pvb_product_savers.fields.product_id]
+name = "Product ID"
+type = "single_line_text_field"
+description = "Shopify product GID"
+required = true
+
+[metaobjects.app.pvb_product_savers.fields.savers]
+name = "Savers"
+type = "json"
+description = "Savers: [{customerId, variantId, savedAt}]"
+
+[metaobjects.app.pvb_product_savers.fields.last_price]
+name = "Last Price"
+type = "json"
+description = "Last known prices: {variantId: price}"
+
+[metaobjects.app.pvb_product_savers.fields.last_stock]
+name = "Last Stock"
+type = "json"
+description = "Last known stock: {variantId: qty}"
+
+[metaobjects.app.pvb_product_savers.fields.updated_at]
+name = "Updated At"
+type = "date_time"
+description = "When index was last updated"
