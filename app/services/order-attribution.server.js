@@ -4,16 +4,21 @@
  */
 import { recordEvent } from "../models/events.server.js";
 import { getSettings } from "../models/settings.server.js";
+import { getBoardByRef } from "../models/board.server.js";
 import { addBuyerTag } from "./customer-tag.server.js";
 import { log } from "../utils/log.server.js";
 
 /**
  * Attribute an order to a board if it has _pvb_board attribute.
  * Used by both webhook and backfill script.
+ *
+ * Note: _pvb_board cart attribute contains boardRef (16-char public identifier),
+ * not the shareToken. The boardRef is stored as boardId in analytics events.
+ *
  * @param {string} shop - Shop domain
  * @param {object} order - Order payload (webhook or API response)
  * @param {object|null} admin - Admin API client (optional, for tagging)
- * @returns {Promise<{ok: boolean, boardId?: string, skipped?: boolean}>}
+ * @returns {Promise<{ok: boolean, boardRef?: string, skipped?: boolean}>}
  */
 export async function attributeOrder(shop, order, admin = null) {
   // Look for _pvb_board in note_attributes (cart attributes)
@@ -27,7 +32,14 @@ export async function attributeOrder(shop, order, admin = null) {
     return { ok: true, skipped: true };
   }
 
-  const boardId = pvbAttr.value;
+  const boardRef = pvbAttr.value;
+
+  // Validate the boardRef exists (prevents fake attribution)
+  const board = await getBoardByRef(shop, boardRef);
+  if (!board) {
+    log.warn("order.attribution_unknown_ref", { shop });
+    return { ok: true, skipped: true };
+  }
 
   // Order ID in GID format
   const orderId =
@@ -38,7 +50,7 @@ export async function attributeOrder(shop, order, admin = null) {
       : null);
 
   if (!orderId) {
-    log.warn("order.attribution_no_id", { shop, boardId });
+    log.warn("order.attribution_no_id", { shop, boardRef });
     return { ok: false };
   }
 
@@ -63,7 +75,7 @@ export async function attributeOrder(shop, order, admin = null) {
   const orderName = (order.name || "").slice(0, 20);
 
   const result = await recordEvent(shop, "order_from_board", {
-    boardId,
+    boardId: boardRef,
     orderId,
     customerId,
     valueCents,
@@ -72,7 +84,7 @@ export async function attributeOrder(shop, order, admin = null) {
   });
 
   if (result.ok) {
-    log.info("order.attributed", { shop, boardId, orderName });
+    log.info("order.attributed", { shop, boardRef, orderName });
   }
 
   // Tag the customer if admin is provided and configured
@@ -86,5 +98,5 @@ export async function attributeOrder(shop, order, admin = null) {
     }
   }
 
-  return { ok: result.ok, boardId };
+  return { ok: result.ok, boardRef };
 }

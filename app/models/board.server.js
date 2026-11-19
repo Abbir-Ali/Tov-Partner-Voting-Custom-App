@@ -1,14 +1,18 @@
-import db from "../db.server.js";
+/**
+ * Board model on pvb_board metaobject.
+ * Handle = shareToken (first voter's token for backward compat).
+ *
+ * H05b: boards and voters on metaobjects.
+ */
+
+import { timingSafeEqual, randomBytes } from "crypto";
+import { getAdminClient } from "../services/admin-token.server.js";
+import { getByHandle, create, update, findMany, remove } from "../lib/store.server.js";
 import { newToken } from "../utils/tokens.server.js";
 import { BOARD_LIMITS } from "./board.shared.js";
-import { pickAvatar } from "./avatars.shared.js";
+import { log } from "../utils/log.server.js";
 
 export { BOARD_LIMITS };
-
-// Helper to pick avatar for voter creation
-function pickAvatarForVoter(seed, usedAvatars) {
-  return pickAvatar(seed, usedAvatars);
-}
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -30,6 +34,33 @@ function normalizeGid(id) {
   if (s.startsWith("gid://shopify/ProductVariant/")) return s;
   if (/^\d+$/.test(s)) return `gid://shopify/ProductVariant/${s}`;
   return null;
+}
+
+/**
+ * Check if a board is expired.
+ */
+function isExpired(board) {
+  if (!board.expiresAt) return false;
+  const exp = board.expiresAt instanceof Date ? board.expiresAt : new Date(board.expiresAt);
+  return exp < new Date();
+}
+
+/**
+ * Timing-safe token comparison.
+ */
+function tokensMatch(a, b) {
+  if (typeof a !== "string" || typeof b !== "string") return false;
+  if (a.length !== b.length) return false;
+  const enc = new TextEncoder();
+  return timingSafeEqual(enc.encode(a), enc.encode(b));
+}
+
+/**
+ * Generate a 16-char URL-safe board reference for public identification.
+ * Used in cart attributes and analytics; never the shareToken.
+ */
+function newBoardRef() {
+  return randomBytes(12).toString("base64url");
 }
 
 // ─── Validate ────────────────────────────────────────────────────────────────
@@ -214,15 +245,21 @@ export function validateCreateInput(body, settings, { isLoggedIn = false } = {})
 // ─── Create ──────────────────────────────────────────────────────────────────
 
 /**
- * Create a board (status SHARED) in a single transaction.
- * `data.items` must already be enriched with `productId` and `position`.
+ * Create a board (status SHARED) on pvb_board metaobject.
+ * \`data.items\` must already be enriched with \`productId\` and \`position\`.
+ *
+ * The board handle = first voter's token (shareToken) for backward compat.
+ * Personal voters are stored in voter_handles JSON until H05b moves them to pvb_voter.
  *
  * @param {{ shop: string, data: object, customerId: string|null, settings: object }}
  * @returns {{ board: object, shareToken: string, ownerToken: string, groupToken: string|null }}
  */
 export async function createBoard({ shop, data, customerId, settings }) {
+  const admin = await getAdminClient(shop);
+
   const ownerToken = newToken();
   const groupToken = data.groupVoting ? newToken() : null;
+  const boardRef   = newBoardRef();
   const now        = new Date();
   const expiresAt  = new Date(
     now.getTime() + settings.boardExpiryDays * 24 * 60 * 60 * 1000
@@ -234,65 +271,110 @@ export async function createBoard({ shop, data, customerId, settings }) {
     token: newToken(),
   }));
 
-  const result = await db.$transaction(async (tx) => {
-    if (!data.creatorKey) {
-      throw new Error("createBoard called without data.creatorKey");
+  // First voter's token = shareToken = board handle
+  const shareToken = voterTokens[0].token;
+
+  if (!data.creatorKey) {
+    throw new Error("createBoard called without data.creatorKey");
+  }
+
+  // Prepare items JSON (id = variantId for vote/display lookup)
+  const itemsJson = data.items.map((item) => ({
+    id: item.variantId,
+    productId: item.productId,
+    variantId: item.variantId,
+    position: item.position,
+  }));
+
+  // Prepare voter handles (tokens only - names/avatars live on voter entries)
+  const voterHandles = voterTokens.map(({ token }) => token);
+
+  // Create the board metaobject
+  const boardData = {
+    shop,
+    boardRef,
+    ownerToken,
+    creatorKey: data.creatorKey,
+    customerId: customerId ?? null,
+    ownerFirstName: data.ownerFirstName,
+    ownerEmail: data.ownerEmail ?? null,
+    partnerFirstName: data.partnerFirstName,
+    name: data.name,
+    note: data.note ?? null,
+    status: "SHARED",
+    sharedAt: now,
+    expiresAt,
+    createdAt: now,
+    hidePrices: data.hidePrices ?? false,
+    groupToken,
+    maxVoters: data.maxVoters ?? 5,
+    items: itemsJson,
+    voterHandles,
+  };
+
+  let createdBoard;
+  try {
+    createdBoard = await create(admin, "pvb_board", shareToken, boardData);
+  } catch (err) {
+    log.error("board.create_failed", { shop, code: err.code || "create_error" });
+    throw err;
+  }
+
+  // Create personal voters (H05b)
+  const { createPersonalVoters } = await import("./voter.server.js");
+  let createdVoters;
+  try {
+    createdVoters = await createPersonalVoters(
+      shop,
+      shareToken,
+      voterTokens.map(({ name }) => ({ name }))
+    );
+  } catch (err) {
+    // Rollback: delete the board we just created
+    log.error("board.voter_create_failed", { shop, code: err.code || "voter_error" });
+    try {
+      await remove(admin, "pvb_board", shareToken);
+    } catch {
+      // Ignore cleanup error
     }
-    const newBoard = await tx.board.create({
-      data: {
-        shop,
-        shareToken: voterTokens[0].token, // First voter's token for backward compat
-        ownerToken,
-        groupToken,
-        creatorKey: data.creatorKey,
-        customerId:      customerId ?? null,
-        ownerFirstName:  data.ownerFirstName,
-        ownerEmail:      data.ownerEmail ?? null,
-        partnerFirstName: data.partnerFirstName,
-        name:    data.name,
-        note:    data.note ?? null,
-        status:  "SHARED",
-        sharedAt: now,
-        expiresAt,
-        hidePrices: data.hidePrices ?? false,
-        maxVoters: data.maxVoters ?? 5,
-        items: {
-          create: data.items.map((item) => ({
-            productId: item.productId,
-            variantId: item.variantId,
-            position:  item.position,
-          })),
-        },
-      },
-    });
+    throw err;
+  }
 
-    // Create personal voter for each name with unique avatars
-    const usedAvatars = [];
-    const voterData = [];
-    for (const { name, token } of voterTokens) {
-      const avatarKey = pickAvatarForVoter(`${newBoard.id}-${name}`, usedAvatars);
-      usedAvatars.push(avatarKey);
-      await tx.voter.create({
-        data: {
-          boardId: newBoard.id,
-          token,
-          firstName: name,
-          kind: "PERSONAL",
-          avatarKey,
-        },
-      });
-      voterData.push({ name, token, avatarKey });
-    }
+  // Update board with actual voter handles (tokens)
+  const actualVoterHandles = createdVoters.map((v) => v.token);
+  await update(admin, "pvb_board", createdBoard.id, { voterHandles: actualVoterHandles });
 
-    return { board: newBoard, voterData };
-  });
-
-  return {
-    board: result.board,
-    shareToken: voterTokens[0].token,
+  // Return shape matches old Prisma version
+  const board = {
+    id: shareToken, // Handle as id per rule 1
+    shop,
+    boardRef,
+    shareToken,
     ownerToken,
     groupToken,
-    voterTokens: result.voterData,
+    creatorKey: data.creatorKey,
+    customerId,
+    ownerFirstName: data.ownerFirstName,
+    ownerEmail: data.ownerEmail,
+    partnerFirstName: data.partnerFirstName,
+    name: data.name,
+    note: data.note,
+    status: "SHARED",
+    sharedAt: now,
+    expiresAt,
+    createdAt: now,
+    hidePrices: data.hidePrices ?? false,
+    maxVoters: data.maxVoters ?? 5,
+    items: itemsJson,
+    voterHandles: actualVoterHandles,
+  };
+
+  return {
+    board,
+    shareToken,
+    ownerToken,
+    groupToken,
+    voterTokens: createdVoters,
   };
 }
 
@@ -300,68 +382,193 @@ export async function createBoard({ shop, data, customerId, settings }) {
 
 /**
  * Number of boards this creator shared in the last 24 hours.
+ * Uses creator_key filter (may undercount for ~3s due to index lag; accepted per rule 6).
  */
 export async function countSharesToday(shop, ck) {
+  const admin = await getAdminClient(shop);
   const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
-  return db.board.count({
-    where: { shop, creatorKey: ck, createdAt: { gte: since } },
-  });
+
+  // Filter by creator_key
+  const result = await findMany(admin, "pvb_board", { creatorKey: ck }, { first: 250 });
+
+  // Count boards created in the last 24 hours
+  let count = 0;
+  for (const board of result.items) {
+    const createdAt = board.createdAt instanceof Date ? board.createdAt : new Date(board.createdAt);
+    if (createdAt >= since) {
+      count++;
+    }
+  }
+  return count;
 }
 
 /**
- * Returns the board with its items for the given share token.
- * Always filters by shop AND token to prevent token enumeration
- * across shops. Only SHARED and VOTED boards are returned so that
- * vote and results pages work, but drafts remain hidden.
+ * Returns the board with its items for the given share token (handle).
+ * Always filters by shop. Only SHARED and VOTED boards are returned.
+ * Expired boards return null per rule 7.
  *
  * @returns {Promise<object|null>}
  */
 export async function getBoardByShareToken(shop, token) {
   if (typeof token !== "string" || !token) return null;
-  return db.board.findFirst({
-    where: { shop, shareToken: token, status: { in: ["SHARED", "VOTED"] } },
-    include: { items: { orderBy: { position: "asc" } } },
-  });
-}
 
+  const admin = await getAdminClient(shop);
+  const board = await getByHandle(admin, "pvb_board", token);
+
+  if (!board) return null;
+  if (board.shop !== shop) return null;
+  if (!["SHARED", "VOTED"].includes(board.status)) return null;
+  if (isExpired(board)) return null;
+
+  // Add id = handle for compatibility
+  return {
+    ...board,
+    id: token,
+    shareToken: token,
+  };
+}
 
 /**
  * Returns the board with its items and voters for the given owner token.
- * Used by the results page. Always filters by shop AND token.
+ * Used by the results page. Always filters by shop.
  * Only SHARED and VOTED boards are returned.
  *
+ * Supports two formats (rule 3):
+ * - New: handle + ownerToken (handle is passed, ownerToken checked timing-safe)
+ * - Old: ownerToken only (uses owner_token filter as fallback)
+ *
+ * @param {string} shop
+ * @param {string} token - ownerToken
+ * @param {string} [handle] - board handle for new format
  * @returns {Promise<object|null>}
  */
-export async function getBoardByOwnerToken(shop, token) {
+export async function getBoardByOwnerToken(shop, token, handle = null) {
   if (typeof token !== "string" || !token) return null;
-  return db.board.findFirst({
-    where: { shop, ownerToken: token, status: { in: ["SHARED", "VOTED"] } },
-    include: {
-      items: { orderBy: { position: "asc" } },
-      voters: {
-        select: {
-          id: true,
-          token: true,
-          firstName: true,
-          avatarKey: true,
-          completedAt: true,
-        },
-        orderBy: { createdAt: "asc" },
-      },
-    },
-  });
+
+  const admin = await getAdminClient(shop);
+  let board = null;
+
+  if (handle) {
+    // New format: load by handle, check owner token timing-safe
+    board = await getByHandle(admin, "pvb_board", handle);
+    if (!board || board.shop !== shop) return null;
+    if (!tokensMatch(board.ownerToken, token)) return null;
+  } else {
+    // Old format: filter by owner_token (may have ~3s lag after creation)
+    const result = await findMany(admin, "pvb_board", { ownerToken: token }, { first: 1 });
+    board = result.items[0] || null;
+    if (!board || board.shop !== shop) return null;
+  }
+
+  if (!["SHARED", "VOTED"].includes(board.status)) return null;
+  if (isExpired(board)) return null;
+
+  // Get voters using getBoardVoters helper (H05b)
+  const { getBoardVoters } = await import("./voter.server.js");
+  const voters = await getBoardVoters(admin, handle || board.shareToken, board.voterHandles || []);
+
+  return {
+    ...board,
+    id: board.shareToken || handle,
+    shareToken: board.shareToken || handle,
+    voters: voters.map((v) => ({
+      id: v.token,
+      token: v.token,
+      firstName: v.firstName,
+      avatarKey: v.avatarKey,
+      kind: v.kind || "PERSONAL",
+      completedAt: v.completedAt || null,
+    })),
+  };
+}
+
+/**
+ * Returns the board for the given group token.
+ * Used by the group join page.
+ *
+ * Supports two formats (rule 3):
+ * - New: handle + groupToken (handle is passed, groupToken checked timing-safe)
+ * - Old: groupToken only (uses group_token filter as fallback)
+ *
+ * @param {string} shop
+ * @param {string} token - groupToken
+ * @param {string} [handle] - board handle for new format
+ * @returns {Promise<object|null>}
+ */
+export async function getBoardByGroupToken(shop, token, handle = null) {
+  if (typeof token !== "string" || !token) return null;
+
+  const admin = await getAdminClient(shop);
+  let board = null;
+
+  if (handle) {
+    // New format: load by handle, check group token timing-safe
+    board = await getByHandle(admin, "pvb_board", handle);
+    if (!board || board.shop !== shop) return null;
+    if (!tokensMatch(board.groupToken, token)) return null;
+  } else {
+    // Old format: filter by group_token (may have ~3s lag after creation)
+    const result = await findMany(admin, "pvb_board", { groupToken: token }, { first: 1 });
+    board = result.items[0] || null;
+    if (!board || board.shop !== shop) return null;
+  }
+
+  if (!["SHARED", "VOTED"].includes(board.status)) return null;
+  if (isExpired(board)) return null;
+
+  return {
+    ...board,
+    id: board.shareToken || handle,
+    shareToken: board.shareToken || handle,
+  };
+}
+
+/**
+ * Returns the board for the given board reference.
+ * Used by order attribution to find the board from cart attribute.
+ * Always filters by shop. Only SHARED and VOTED boards are returned.
+ * Expired boards return null per rule 7.
+ *
+ * Uses boardRef filter (may have ~3s index lag; accepted per rule 6).
+ *
+ * @param {string} shop
+ * @param {string} ref - boardRef value
+ * @returns {Promise<object|null>}
+ */
+export async function getBoardByRef(shop, ref) {
+  if (typeof ref !== "string" || !ref) return null;
+
+  const admin = await getAdminClient(shop);
+  const result = await findMany(admin, "pvb_board", { boardRef: ref }, { first: 1 });
+  const board = result.items[0] || null;
+
+  if (!board) return null;
+  if (board.shop !== shop) return null;
+  if (!["SHARED", "VOTED"].includes(board.status)) return null;
+  if (isExpired(board)) return null;
+
+  return {
+    ...board,
+    id: board.handle,
+    shareToken: board.handle,
+  };
 }
 
 /**
  * Set partnerOpenedAt to now if it is currently null.
- * Uses a conditional update to avoid race conditions.
+ * boardHandle is the shareToken (metaobject handle).
  *
  * @returns {Promise<boolean>} true if updated, false if already set
  */
-export async function setPartnerOpenedAt(boardId) {
-  const result = await db.board.updateMany({
-    where: { id: boardId, partnerOpenedAt: null },
-    data: { partnerOpenedAt: new Date() },
-  });
-  return result.count > 0;
+export async function setPartnerOpenedAt(shop, boardHandle) {
+  const admin = await getAdminClient(shop);
+  const board = await getByHandle(admin, "pvb_board", boardHandle);
+
+  if (!board) return false;
+  if (board.partnerOpenedAt) return false;
+
+  await update(admin, "pvb_board", board.id, { partnerOpenedAt: new Date() });
+  return true;
 }
+
+
