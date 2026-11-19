@@ -71,3 +71,8 @@ Related docs: `docs/SWYM-PARITY-PLAN.md` (what to build), `docs/METAOBJECTS-PLAN
 | BigQuery service account, dataset/table names, retention, server endpoint and auth | Backend team | H14, H16 |
 | Swym full export | Swym support, requested when the app is nearly ready | H17 |
 | Production app created in TOV's organization (Dev Dashboard) | Backend team | Live install only |
+
+
+## Backlog
+
+- Vote bundle near limit (37.3 KB of 40 KB); trim before adding new vote-page features.
