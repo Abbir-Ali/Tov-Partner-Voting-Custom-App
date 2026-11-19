@@ -73,7 +73,7 @@ To find "every saver of a variant", we keep a small **saver index** per product 
 
 | Data | Shopify storage | Notes |
 |---|---|---|
-| A logged-in customer's saves and list names | Customer metafield `$app:pvb.wishlist` (JSON) | Liquid reads it directly, so hearts show the right state with no API call. One write per save. Limits: 200 items and 10 lists per customer by default, changeable in admin Settings. |
+| A logged-in customer's saves and list names | Customer metafield `$app:wishlist` (JSON) | Liquid reads it directly, so hearts show the right state with no API call. One write per save. Limits: 200 items and 10 lists per customer by default, changeable in admin Settings. |
 | Named lists that are shared or public | Metaobject `$app:pvb_list` (handle = share token) | Created only when a list is shared or made public. |
 | Saver index per product | Metaobject `$app:pvb_product_savers` (handle = product ID): `[{customerId, variantId, savedAt}]`, plus last price and last stock | Used for alerts, "running out soon" and popular counts. The most-saved product has 117 savers, which is small. |
 | Boards and voters (partner voting) | `$app:pvb_board`, `$app:pvb_voter` | As in the metaobjects migration plan. |

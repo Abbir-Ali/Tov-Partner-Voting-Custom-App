@@ -40,11 +40,13 @@ Theme app extension Liquid changes are hot-pushed by `shopify app dev`.
 
 Default: plain `shopify app dev` uses a Cloudflare quick tunnel. After each start, open the app Home once in admin to register the new tunnel URL.
 
-**Fallback (if Cloudflare times out repeatedly):**
-1. Run `ngrok http http://localhost:3000` (requires ngrok account)
-2. Run `shopify app dev --tunnel-url https://<your-subdomain>.ngrok-free.app:3000`
+**After starting `shopify app dev`:** The CLI syncs all definitions in `shopify.app.toml` to the store, including metaobject definitions. This means metaobject types declared in TOML are pushed automatically on dev start.
 
-Admin, storefront and pixel work on ngrok. Vote pages and results pages show ngrok's browser warning page on the free tier and cannot be tested without a paid plan.
+**Fallback (if Cloudflare times out repeatedly):**
+1. Install Tailscale and enable Funnel: `tailscale funnel 3000`
+2. Run `shopify app dev --tunnel-url https://<your-machine>.ts.net:443`
+
+Admin, storefront, pixel, vote pages, and results pages all work on Tailscale Funnel with no extra configuration.
 
 Never use `--use-localhost` (webhooks and App Proxy need the tunnel).
 

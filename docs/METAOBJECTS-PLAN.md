@@ -70,6 +70,20 @@ Work on branch `task-14-metaobjects`. Each task ends with the reviewer step and 
 - Node 22.12+, `npm run build` then `npm run start`. Expose HTTPS. Shopify calls the app for the admin, the App Proxy and webhooks.
 - If more than one instance runs, the 5-minute stats buffer exists once per instance. That's fine, because every flush adds to the day's totals.
 
+## Filter index lag (~3s)
+
+Shopify's metaobject filter index is eventually consistent. A filter query (`metaobjects(query: "fields.status:DRAFT")`) returns 0 results for about 3 seconds after creating or updating an entry, even though `metaobjectByHandle` finds it immediately.
+
+Measured on 19 Nov 2026 (filter-probe.mjs): 0 results at 0s, 1 result at 3s, for all tested fields and both quoted and unquoted filter syntax.
+
+**Design rules:**
+
+- **Hot paths must not depend on a filter right after a write.** Use handles.
+- **Owner's results link:** carries the board handle plus the owner token. Load by handle, then check that the owner token matches (timing-safe). No `owner_token` filter on this path.
+- **Group link:** carries the board handle plus the group token, checked the same way.
+- **Voters:** the board entry keeps a JSON list of its voter handles, so voters load by handle. `board_handle` stays filterable for admin views and cleanup only.
+- **Filters are fine where a few seconds' lag doesn't matter:** admin lists, the daily share-limit count by `creator_key` (it may undercount by a share or two for ~3s; accepted), and cleanup jobs.
+
 ## Open questions
 
 1. ~~Same organization?~~ Yes, all TOV stores are in TOV's organization. (Risk 1, resolved)
