@@ -182,6 +182,7 @@ No gradients, neon, or purple.
 ## Handoff
 
 - When Abbir says "run the handoff", read .kiro/handoff/prompt.md and do exactly that task.
+- Before STOP, run the reviewer on the changed files and put its findings in the report. If the reviewer can't run, say so at the top of the report.
 - When you STOP, write your full report to .kiro/handoff/report.md (overwrite it): what changed, files, build sizes, reviewer result, test steps, and anything you could not do. Start it with the date and time and the first line of the prompt.
 - Reports go in .kiro/handoff/report.md only (it's gitignored); never create reports in docs/.
 - Get the real time from the system (PowerShell: Get-Date -Format "yyyy-MM-dd HH:mm") before writing the report.
