@@ -89,7 +89,12 @@ export const action = async ({ request }) => {
       ? [body]
       : [];
 
-  await processEvents(shop, events);
+  try {
+    await processEvents(shop, events);
+  } catch {
+    // Never expose errors to the pixel; always 204
+    log.warn("events.process_failed", { shop, code: "unhandled" });
+  }
 
   // Always respond 204 quickly
   return new Response(null, { status: 204, headers: CORS_HEADERS });

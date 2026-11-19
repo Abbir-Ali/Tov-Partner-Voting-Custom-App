@@ -291,7 +291,7 @@ export async function gql(admin, query, variables = {}) {
       lastError = err;
       log.error("store.gql_error", {
         attempt: attempt + 1,
-        error: err.message,
+        error: err.code || "graphql_error",
       });
 
       if (attempt < MAX_RETRIES && err.message?.includes("THROTTLED")) {

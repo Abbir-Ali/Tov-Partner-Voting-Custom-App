@@ -71,7 +71,7 @@ async function getExistingPixel(admin, shop) {
 
     return json.data?.webPixel || null;
   } catch (err) {
-    log.warn("pixel.lookup_error", { shop, message: err.message });
+    log.warn("pixel.lookup_error", { shop, code: err.code || "lookup_error" });
     return null;
   }
 }
@@ -218,7 +218,7 @@ export async function syncPixel(admin, shop) {
 
   } catch (err) {
     const code = err.name || err.code || "network_error";
-    log.error("pixel.failed", { shop, code, message: err.message });
+    log.error("pixel.failed", { shop, code });
     return { ok: false, code };
   }
 }
