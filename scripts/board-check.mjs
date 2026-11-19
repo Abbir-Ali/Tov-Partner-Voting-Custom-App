@@ -278,15 +278,18 @@ async function main() {
 
   // Test 5c: Notification path invoked (check attempt or skip)
   await runTest("notification attempted after completion", async () => {
-    // Wait a moment for fire-and-forget to settle
-    await new Promise((r) => setTimeout(r, 500));
-
-    // Re-fetch voter to check notify fields
-    const voterObj = await getByHandle(admin, "pvb_voter", voter1Token);
-    if (!voterObj) throw new Error("Voter not found");
+    // Poll until notification fields appear or timeout (fire-and-forget takes a while)
+    let voterObj;
+    let hasNotification = false;
+    for (let i = 0; i < 10; i++) {
+      await new Promise((r) => setTimeout(r, 500));
+      voterObj = await getByHandle(admin, "pvb_voter", voter1Token);
+      if (!voterObj) throw new Error("Voter not found");
+      hasNotification = voterObj.notifiedAt || (voterObj.notifyAttempts && voterObj.notifyAttempts > 0) || voterObj.notifyErrorCode;
+      if (hasNotification) break;
+    }
 
     // Either notifiedAt is set (success) or notifyAttempts > 0 (failed attempt) or notifyErrorCode (skip reason)
-    const hasNotification = voterObj.notifiedAt || (voterObj.notifyAttempts && voterObj.notifyAttempts > 0) || voterObj.notifyErrorCode;
     if (!hasNotification) {
       throw new Error("Expected notifiedAt, notifyAttempts > 0, or notifyErrorCode after completion");
     }

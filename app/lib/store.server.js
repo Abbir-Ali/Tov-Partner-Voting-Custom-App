@@ -9,6 +9,7 @@
  */
 
 import { log } from "../utils/log.server.js";
+import { recordCall } from "./timing.server.js";
 
 // ---------------------------------------------------------------------------
 // Field type schemas (must match shopify.app.toml exactly)
@@ -352,6 +353,7 @@ export async function getByHandle(admin, type, handle) {
   });
   const elapsed = Math.round(performance.now() - start);
 
+  recordCall(`getByHandle:${type}`, elapsed);
   log.info("store.getByHandle", { type, elapsed });
 
   if (!data.metaobjectByHandle) {
@@ -434,6 +436,7 @@ export async function findMany(admin, type, filter = {}, options = {}) {
   });
   const elapsed = Math.round(performance.now() - start);
 
+  recordCall(`findMany:${type}`, elapsed);
   log.info("store.findMany", {
     type,
     filterKeys: Object.keys(filter),
@@ -493,6 +496,7 @@ export async function create(admin, type, handle, data) {
   });
   const elapsed = Math.round(performance.now() - start);
 
+  recordCall(`create:${type}`, elapsed);
   log.info("store.create", { type, elapsed });
 
   return parseMetaobject(result.metaobjectCreate.metaobject, schema, type);
@@ -539,6 +543,7 @@ export async function update(admin, type, id, data) {
   const result = await gql(admin, mutation, { id, fields });
   const elapsed = Math.round(performance.now() - start);
 
+  recordCall(`update:${type}`, elapsed);
   log.info("store.update", { type, elapsed });
 
   return parseMetaobject(result.metaobjectUpdate.metaobject, schema, type);
@@ -589,6 +594,7 @@ export async function upsert(admin, type, handle, data) {
   });
   const elapsed = Math.round(performance.now() - start);
 
+  recordCall(`upsert:${type}`, elapsed);
   log.info("store.upsert", { type, elapsed });
 
   return parseMetaobject(result.metaobjectUpsert.metaobject, schema, type);

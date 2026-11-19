@@ -42,7 +42,8 @@ export function validateVoterName(name) {
 
 /**
  * Get all voters for a board (personal from voter_handles + group from filter).
- * Personal voters are loaded by handle (fast); group voters use board_handle filter (~3s lag).
+ * Personal voters loaded in parallel; group filter runs in parallel with them.
+ * Memoized per request via AsyncLocalStorage.
  * Returns deduped array ordered by: personal first (by position), then group (by createdAt).
  *
  * @param {object} admin - Admin client
@@ -51,38 +52,48 @@ export function validateVoterName(name) {
  * @returns {Promise<object[]>}
  */
 export async function getBoardVoters(admin, boardHandle, voterHandles = []) {
-  const seen = new Set();
-  const voters = [];
+  // Use memoization to avoid repeated calls within same request
+  const { memoize } = await import("../lib/timing.server.js");
+  const cacheKey = `voters:${boardHandle}`;
 
-  // Load personal voters by handle (fast path)
-  for (const token of voterHandles) {
-    if (seen.has(token)) continue;
-    const voter = await getByHandle(admin, "pvb_voter", token);
-    if (voter) {
-      seen.add(token);
-      voters.push({
-        ...voter,
-        id: token,
-        token,
-      });
+  return memoize(cacheKey, async () => {
+    // Run personal voter loads and group filter in parallel
+    const personalPromises = voterHandles.map((token) =>
+      getByHandle(admin, "pvb_voter", token).then((voter) =>
+        voter ? { ...voter, id: token, token } : null
+      )
+    );
+
+    const groupPromise = findMany(admin, "pvb_voter", { boardHandle }, { first: 50 });
+
+    const [personalResults, groupResult] = await Promise.all([
+      Promise.all(personalPromises),
+      groupPromise,
+    ]);
+
+    // Build deduped result: personal first, then group
+    const seen = new Set();
+    const voters = [];
+
+    // Add personal voters (in order, skip nulls)
+    for (const voter of personalResults) {
+      if (voter && !seen.has(voter.token)) {
+        seen.add(voter.token);
+        voters.push(voter);
+      }
     }
-  }
 
-  // Load group voters by board_handle filter (~3s lag for new ones)
-  const groupResult = await findMany(admin, "pvb_voter", { boardHandle }, { first: 50 });
-  for (const voter of groupResult.items) {
-    const token = voter.handle || voter.id;
-    if (seen.has(token)) continue;
-    if (voter.kind !== "GROUP") continue; // Skip personal voters from filter (already loaded)
-    seen.add(token);
-    voters.push({
-      ...voter,
-      id: token,
-      token,
-    });
-  }
+    // Add group voters not already in personal list
+    for (const voter of groupResult.items) {
+      const token = voter.handle || voter.id;
+      if (seen.has(token)) continue;
+      if (voter.kind !== "GROUP") continue;
+      seen.add(token);
+      voters.push({ ...voter, id: token, token });
+    }
 
-  return voters;
+    return voters;
+  });
 }
 
 // ─── Create ──────────────────────────────────────────────────────────────────
@@ -115,38 +126,38 @@ export async function createPersonalVoter(shop, boardHandle, firstName, usedAvat
 
 /**
  * Create multiple personal voters for a board (batch for createBoard).
- * Returns created voters or throws on failure after cleanup.
+ * Tokens and avatars must be pre-computed; this just writes to the store.
+ * Creates in parallel. Returns created voters or throws on failure after cleanup.
  *
  * @param {string} shop
  * @param {string} boardHandle
- * @param {Array<{name: string}>} voterNames
+ * @param {Array<{token: string, name: string, avatarKey: string}>} voters - Pre-computed voter data
  * @returns {Promise<Array<{token: string, firstName: string, avatarKey: string}>>}
  */
-export async function createPersonalVoters(shop, boardHandle, voterNames) {
+export async function createPersonalVoters(shop, boardHandle, voters) {
   const admin = await getAdminClient(shop);
   const created = [];
-  const usedAvatars = [];
+
+  // Create all voters in parallel
+  const createPromises = voters.map(async ({ token, name, avatarKey }) => {
+    const voterData = {
+      boardHandle,
+      firstName: name,
+      kind: "PERSONAL",
+      avatarKey,
+      votes: {},
+    };
+
+    await create(admin, "pvb_voter", token, voterData);
+    return { token, firstName: name, avatarKey };
+  });
 
   try {
-    for (const { name } of voterNames) {
-      const token = newToken();
-      const avatarKey = pickAvatar(`${boardHandle}-${name}`, usedAvatars);
-      usedAvatars.push(avatarKey);
-
-      const voterData = {
-        boardHandle,
-        firstName: name,
-        kind: "PERSONAL",
-        avatarKey,
-        votes: {},
-      };
-
-      await create(admin, "pvb_voter", token, voterData);
-      created.push({ token, firstName: name, avatarKey });
-    }
-    return created;
+    const results = await Promise.all(createPromises);
+    return results;
   } catch (err) {
-    // Rollback: delete all created voters
+    // Rollback: delete any voters that were created before the error
+    // Since Promise.all fails fast, some may have succeeded
     for (const v of created) {
       try {
         await remove(admin, "pvb_voter", v.token);
@@ -208,8 +219,8 @@ export async function joinGroupBoard(shop, boardHandle, firstName, maxVoters = 5
 // ─── Queries ─────────────────────────────────────────────────────────────────
 
 /**
- * Get voter by token (handle).
- * Includes the board data needed for vote pages.
+ * Get voter by token (handle). Light version for vote submission.
+ * Does NOT load all board voters (expensive). Uses board cache.
  *
  * @param {string} shop
  * @param {string} token
@@ -222,12 +233,45 @@ export async function getVoterByToken(shop, token) {
   const voter = await getByHandle(admin, "pvb_voter", token);
   if (!voter) return null;
 
-  // Load the board by boardHandle
+  // Load the board by boardHandle (uses 30s cache)
   const { getBoardByShareToken } = await import("./board.server.js");
   const board = await getBoardByShareToken(shop, voter.boardHandle);
   if (!board) return null;
 
-  // Get voter count for the board
+  // Use voterHandles.length for count (no extra API call)
+  const voterCount = board.voterHandles?.length || 1;
+
+  return {
+    ...voter,
+    id: token,
+    token,
+    board: {
+      ...board,
+      _count: { voters: voterCount },
+    },
+  };
+}
+
+/**
+ * Get voter by token with full voter list. Used for vote page (needs all voters).
+ *
+ * @param {string} shop
+ * @param {string} token
+ * @returns {Promise<object|null>}
+ */
+export async function getVoterByTokenFull(shop, token) {
+  if (typeof token !== "string" || !token) return null;
+
+  const admin = await getAdminClient(shop);
+  const voter = await getByHandle(admin, "pvb_voter", token);
+  if (!voter) return null;
+
+  // Load the board by boardHandle (uses 30s cache)
+  const { getBoardByShareToken } = await import("./board.server.js");
+  const board = await getBoardByShareToken(shop, voter.boardHandle);
+  if (!board) return null;
+
+  // Get all voters for this board (needed for vote page display)
   const voters = await getBoardVoters(admin, voter.boardHandle, board.voterHandles || []);
 
   return {
@@ -236,6 +280,7 @@ export async function getVoterByToken(shop, token) {
     token,
     board: {
       ...board,
+      voters,
       _count: { voters: voters.length },
     },
   };

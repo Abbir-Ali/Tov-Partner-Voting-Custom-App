@@ -8,6 +8,7 @@
  */
 
 import { sendVotingCompleted } from "../services/notify.server.js";
+import { log } from "../utils/log.server.js";
 import {
   VERDICTS,
   VOTE_ERRORS,
@@ -64,6 +65,7 @@ function countVotes(votes) {
  *
  * H05c: Votes stored in voter.votes JSON on metaobject.
  * Rate limit stored on voter entry (voteWrites, voteWindowStart).
+ * Optimized: single voter read inside lock, board from cache.
  *
  * @param {{ shop: string, voterToken: string, itemId: string, verdict: string, reason?: string, reasonText?: string, settings: object }}
  * @returns {{ ok: true, data: object } | { ok: false, error: { code: string, status: number } }}
@@ -84,35 +86,6 @@ export async function submitVote({ shop, voterToken, itemId, verdict, reason, re
     return { ok: false, error: { code: VOTE_ERRORS.DISABLED, status: 404 } };
   }
 
-  // Load voter with board
-  const voter = await getVoterByToken(shop, voterToken);
-  if (!voter) {
-    return { ok: false, error: { code: VOTE_ERRORS.NOT_FOUND, status: 404 } };
-  }
-
-  const board = voter.board;
-  if (!board || board.shop !== shop) {
-    return { ok: false, error: { code: VOTE_ERRORS.NOT_FOUND, status: 404 } };
-  }
-
-  // Check expiry
-  if (board.expiresAt < new Date()) {
-    return { ok: false, error: { code: VOTE_ERRORS.EXPIRED, status: 410 } };
-  }
-
-  // Check board status
-  if (board.status !== "SHARED" && board.status !== "VOTED") {
-    return { ok: false, error: { code: VOTE_ERRORS.NOT_FOUND, status: 404 } };
-  }
-
-  // Verify itemId belongs to this board
-  const item = board.items?.find((i) => i.id === itemId);
-  if (!item) {
-    return { ok: false, error: { code: VOTE_ERRORS.INVALID, status: 400 } };
-  }
-
-  const totalItems = board.items.length;
-  const maxWrites = totalItems * RATE_LIMIT_MULTIPLIER;
   const now = new Date();
   const windowStart = new Date(now.getTime() - RATE_LIMIT_WINDOW_MS);
 
@@ -121,22 +94,47 @@ export async function submitVote({ shop, voterToken, itemId, verdict, reason, re
   try {
     const admin = await getAdminClient(shop);
 
-    // Re-fetch voter inside lock for latest state
-    const freshVoter = await getByHandle(admin, "pvb_voter", voterToken);
-    if (!freshVoter) {
+    // Single voter read inside lock
+    const voter = await getByHandle(admin, "pvb_voter", voterToken);
+    if (!voter) {
       return { ok: false, error: { code: VOTE_ERRORS.NOT_FOUND, status: 404 } };
     }
 
     // Voter already completed: no more votes allowed
-    if (freshVoter.completedAt) {
+    if (voter.completedAt) {
       return { ok: false, error: { code: VOTE_ERRORS.LOCKED, status: 409 } };
     }
 
-    // Rate limit check (stored on voter entry now)
-    const voterVoteWindowStart = freshVoter.voteWindowStart
-      ? new Date(freshVoter.voteWindowStart)
+    // Get board from cache (30s TTL)
+    const board = await getBoardByShareToken(shop, voter.boardHandle);
+    if (!board || board.shop !== shop) {
+      return { ok: false, error: { code: VOTE_ERRORS.NOT_FOUND, status: 404 } };
+    }
+
+    // Check expiry
+    if (board.expiresAt < new Date()) {
+      return { ok: false, error: { code: VOTE_ERRORS.EXPIRED, status: 410 } };
+    }
+
+    // Check board status
+    if (board.status !== "SHARED" && board.status !== "VOTED") {
+      return { ok: false, error: { code: VOTE_ERRORS.NOT_FOUND, status: 404 } };
+    }
+
+    // Verify itemId belongs to this board
+    const item = board.items?.find((i) => i.id === itemId);
+    if (!item) {
+      return { ok: false, error: { code: VOTE_ERRORS.INVALID, status: 400 } };
+    }
+
+    const totalItems = board.items.length;
+    const maxWrites = totalItems * RATE_LIMIT_MULTIPLIER;
+
+    // Rate limit check (stored on voter entry)
+    const voterVoteWindowStart = voter.voteWindowStart
+      ? new Date(voter.voteWindowStart)
       : null;
-    const voterVoteWrites = freshVoter.voteWrites || 0;
+    const voterVoteWrites = voter.voteWrites || 0;
 
     if (
       voterVoteWindowStart &&
@@ -147,7 +145,7 @@ export async function submitVote({ shop, voterToken, itemId, verdict, reason, re
     }
 
     // Get current votes
-    const votes = freshVoter.votes || {};
+    const votes = voter.votes || {};
     const existingVote = votes[itemId];
     const verdictChanged = existingVote && existingVote.verdict !== verdict;
 
@@ -180,7 +178,7 @@ export async function submitVote({ shop, voterToken, itemId, verdict, reason, re
 
     // Check if voter just completed
     const votedCount = Object.keys(votes).length;
-    const wasCompleted = !!freshVoter.completedAt;
+    const wasCompleted = !!voter.completedAt;
     const justCompleted = votedCount === totalItems && !wasCompleted;
 
     // Build update data
@@ -195,21 +193,22 @@ export async function submitVote({ shop, voterToken, itemId, verdict, reason, re
     }
 
     // Write to metaobject
-    await update(admin, "pvb_voter", freshVoter.id, updateData);
+    await update(admin, "pvb_voter", voter.id, updateData);
 
     // Count votes for response
     const counts = countVotes(votes);
 
     // Build result
+    const voterCount = board.voterHandles?.length || 1;
     const result = {
       voterCompleted: justCompleted,
       boardHandle: board.shareToken,
       voterToken,
-      voterFirstName: freshVoter.firstName,
+      voterFirstName: voter.firstName,
       voted: votedCount,
       total: totalItems,
       counts,
-      votersTotal: board._count?.voters || 1,
+      votersTotal: voterCount,
     };
 
     return { ok: true, data: result, _postProcess: justCompleted ? { shop, result } : null };
@@ -244,8 +243,10 @@ export async function postProcessVote(shop, result) {
     },
   });
 
-  // Fire notification (fire-and-forget)
-  sendVotingCompleted(result.voterToken, result.boardHandle, shop).catch(() => {});
+  // Fire notification (fire-and-forget, but log errors)
+  sendVotingCompleted(result.voterToken, result.boardHandle, shop).catch((err) => {
+    log.error("notify.fire_and_forget_failed", { error: err?.code || "unknown" });
+  });
 
   // Build group summary for thank-you screen
   const { buildGroupSummary } = await import("./voter.server.js");

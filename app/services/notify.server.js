@@ -208,6 +208,7 @@ export async function sendVotingCompleted(voterToken, boardHandle, shop) {
   // No email to send to?
   if (!board.ownerEmail) {
     log.info("notify.skipped", { shop, ref: tokenRef(voterToken), reason: "no_email" });
+    await updateVoterNotify(shop, voterToken, { notifyErrorCode: "no_email" });
     return { ok: false, reason: "no_email" };
   }
 
@@ -217,12 +218,14 @@ export async function sendVotingCompleted(voterToken, boardHandle, shop) {
   // Notifications disabled?
   if (!settings?.notificationsEnabled) {
     log.info("notify.skipped", { shop, ref: tokenRef(voterToken), reason: "disabled" });
+    await updateVoterNotify(shop, voterToken, { notifyErrorCode: "disabled" });
     return { ok: false, reason: "disabled" };
   }
 
   // No Klaviyo key?
   if (!settings.klaviyoKeyEncrypted) {
     log.info("notify.skipped", { shop, ref: tokenRef(voterToken), reason: "no_key" });
+    await updateVoterNotify(shop, voterToken, { notifyErrorCode: "no_key" });
     return { ok: false, reason: "no_key" };
   }
 

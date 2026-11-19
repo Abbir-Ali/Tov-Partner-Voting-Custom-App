@@ -10,6 +10,7 @@ import { getAdminClient } from "../services/admin-token.server.js";
 import { getByHandle, create, update, findMany, remove } from "../lib/store.server.js";
 import { newToken } from "../utils/tokens.server.js";
 import { BOARD_LIMITS } from "./board.shared.js";
+import { pickAvatar } from "./avatars.shared.js";
 import { log } from "../utils/log.server.js";
 
 export { BOARD_LIMITS };
@@ -294,14 +295,19 @@ export async function createBoard({ shop, data, customerId, settings }) {
     now.getTime() + settings.boardExpiryDays * 24 * 60 * 60 * 1000
   );
 
-  // Generate tokens for each voter name
-  const voterTokens = (data.voterNames || [data.partnerFirstName]).map((name) => ({
-    name,
-    token: newToken(),
-  }));
+  // Pre-compute voter tokens and avatars
+  const voterNames = data.voterNames || [data.partnerFirstName];
+  const usedAvatars = [];
+  const voterTokens = voterNames.map((name) => {
+    const token = newToken();
+    const avatarKey = pickAvatar(`${token}-${name}`, usedAvatars);
+    usedAvatars.push(avatarKey);
+    return { token, name, avatarKey };
+  });
 
   // First voter's token = shareToken = board handle
   const shareToken = voterTokens[0].token;
+  const voterHandles = voterTokens.map(({ token }) => token);
 
   if (!data.creatorKey) {
     throw new Error("createBoard called without data.creatorKey");
@@ -315,10 +321,7 @@ export async function createBoard({ shop, data, customerId, settings }) {
     position: item.position,
   }));
 
-  // Prepare voter handles (tokens only - names/avatars live on voter entries)
-  const voterHandles = voterTokens.map(({ token }) => token);
-
-  // Create the board metaobject
+  // Create the board metaobject (with final voterHandles upfront)
   const boardData = {
     shop,
     boardRef,
@@ -341,23 +344,18 @@ export async function createBoard({ shop, data, customerId, settings }) {
     voterHandles,
   };
 
-  let createdBoard;
   try {
-    createdBoard = await create(admin, "pvb_board", shareToken, boardData);
+    await create(admin, "pvb_board", shareToken, boardData);
   } catch (err) {
     log.error("board.create_failed", { shop, code: err.code || "create_error" });
     throw err;
   }
 
-  // Create personal voters (H05b)
+  // Create personal voters in parallel (H05b)
   const { createPersonalVoters } = await import("./voter.server.js");
   let createdVoters;
   try {
-    createdVoters = await createPersonalVoters(
-      shop,
-      shareToken,
-      voterTokens.map(({ name }) => ({ name }))
-    );
+    createdVoters = await createPersonalVoters(shop, shareToken, voterTokens);
   } catch (err) {
     // Rollback: delete the board we just created
     log.error("board.voter_create_failed", { shop, code: err.code || "voter_error" });
@@ -369,10 +367,7 @@ export async function createBoard({ shop, data, customerId, settings }) {
     throw err;
   }
 
-  // Update board with actual voter handles (tokens)
-  const actualVoterHandles = createdVoters.map((v) => v.token);
-  await update(admin, "pvb_board", createdBoard.id, { voterHandles: actualVoterHandles });
-  invalidateBoardCache(shop, shareToken);
+  // No update needed - voterHandles already set in initial create
 
   // Return shape matches old Prisma version
   const board = {
@@ -396,7 +391,7 @@ export async function createBoard({ shop, data, customerId, settings }) {
     hidePrices: data.hidePrices ?? false,
     maxVoters: data.maxVoters ?? 5,
     items: itemsJson,
-    voterHandles: actualVoterHandles,
+    voterHandles,
   };
 
   return {

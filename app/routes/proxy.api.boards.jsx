@@ -9,6 +9,7 @@ import {
 import { fetchVariants, checkEligibility } from "../services/products.server.js";
 import { creatorKey } from "../utils/tokens.server.js";
 import { recordEvent } from "../models/events.server.js";
+import { withTiming } from "../lib/timing.server.js";
 import { log } from "../utils/log.server.js";
 
 const NO_STORE       = { "Cache-Control": "no-store" };
@@ -23,6 +24,7 @@ function json(body, status = 200, extraHeaders = {}) {
 
 // Action only — POST /apps/board/api/boards (via App Proxy → /proxy/api/boards)
 export const action = async ({ request }) => {
+  return withTiming("POST /boards", async () => {
   // Reject non-POST
   if (request.method !== "POST") {
     return json({ error: { code: "method_not_allowed" } }, 405, { Allow: "POST" });
@@ -186,4 +188,5 @@ export const action = async ({ request }) => {
   }
 
   return json(response, 201);
+  }); // withTiming
 };

@@ -12,6 +12,7 @@ import { DEFAULT_COPY, LIMITS } from "./settings.shared.js";
 import { DEFAULT_PASS_CHIPS, DEFAULT_MAYBE_CHIPS } from "./reasons.shared.js";
 import { encrypt } from "../utils/crypto.server.js";
 import { addBuyerTag } from "../services/customer-tag.server.js";
+import { recordCall } from "../lib/timing.server.js";
 import db from "../db.server.js";
 
 // Default setup guide state
@@ -170,9 +171,12 @@ function mergeWithDefaults(row) {
 export async function getSettings(shop) {
   // Check cache first
   const cached = getCached(shop);
-  if (cached) return cached;
+  if (cached) {
+    recordCall("getSettings:cache_hit", 0);
+    return cached;
+  }
 
-  // Read from metaobject
+  // Read from metaobject (getByHandle records its own timing)
   const admin = await getAdminClient(shop);
   const row = await getByHandle(admin, "pvb_settings", "main");
 
