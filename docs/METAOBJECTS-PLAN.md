@@ -89,3 +89,9 @@ Measured on 19 Nov 2026 (filter-probe.mjs): 0 results at 0s, 1 result at 3s, for
 1. ~~Same organization?~~ Yes, all TOV stores are in TOV's organization. (Risk 1, resolved)
 2. Analytics: Option A or B? (Risk 3)
 3. Backend team: can your hosting run one daily scheduled call (cron)? If not, we use Shopify Flow. (Risk 5)
+
+## Uninstall behavior
+
+Not officially documented. Shopify forum reports (2025–26) say uninstall deletes the app-owned definitions and the entries are cleaned up later and asynchronously. Plan for both: on reinstall, settings may be missing (defaults apply) or still present.
+
+The `app.uninstalled` webhook clears the in-memory cache; it does not try to write to the metaobject (no API access at that point). If entries persist, the next install reads them; if they're gone, defaults apply.

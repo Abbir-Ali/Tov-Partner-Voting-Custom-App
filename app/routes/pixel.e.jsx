@@ -4,7 +4,7 @@
  * Validates shop is installed and pixelKey matches.
  */
 import { timingSafeEqual } from "crypto";
-import db from "../db.server.js";
+import { getPixelState } from "../models/settings.server.js";
 import { parseEventBody, processEvents } from "../services/events.server.js";
 import { log } from "../utils/log.server.js";
 
@@ -18,21 +18,27 @@ const CORS_HEADERS = {
 
 /**
  * Verify pixelKey matches for this shop.
+ * Uses settings cache (60s TTL) so no Admin API call per event.
+ * After uninstall, getPixelState may fail (no token); treat as invalid.
  * @returns {Promise<boolean>}
  */
 async function verifyShopKey(shop, key) {
   if (!shop || !key) return false;
 
-  // Check pixelKey matches
-  const settings = await db.shopSettings.findUnique({
-    where: { shop },
-    select: { pixelKey: true },
-  });
-  if (!settings?.pixelKey) return false;
+  let state;
+  try {
+    // Get pixelKey from cache (via settings model)
+    state = await getPixelState(shop);
+  } catch {
+    // After uninstall: no token, can't read metaobject
+    log.warn("events.pixel_no_token", { shop });
+    return false;
+  }
+  if (!state?.pixelKey) return false;
 
   // Constant-time comparison to avoid timing oracle on the per-shop secret
   const enc = new TextEncoder();
-  const a = enc.encode(settings.pixelKey);
+  const a = enc.encode(state.pixelKey);
   const b = enc.encode(key);
   if (a.length !== b.length) return false;
   return timingSafeEqual(a, b);

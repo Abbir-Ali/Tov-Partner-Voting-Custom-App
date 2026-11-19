@@ -1,5 +1,8 @@
-import db from "../db.server.js";
-import { getSettings } from "../models/settings.server.js";
+import {
+  getSettings,
+  getStorefrontSyncState,
+  saveStorefrontSyncState,
+} from "../models/settings.server.js";
 import { log } from "../utils/log.server.js";
 
 // Bump this when the storefront config shape changes.
@@ -7,9 +10,6 @@ export const CONFIG_VERSION = 3;
 
 /**
  * Syncs storefront config to the app metafield (theme extensions read this).
- * @param {object} admin - Shopify admin API client from authenticate
- * @param {string} shop - Shop domain
- * @returns {Promise<{ok: boolean, code?: string}>}
  */
 export async function syncStorefrontConfig(admin, shop) {
   try {
@@ -69,7 +69,6 @@ export async function syncStorefrontConfig(admin, shop) {
       return { ok: false, code };
     }
 
-    // Mark sync success
     log.info("storefront_sync.ok", { shop });
     await markSyncSuccess(shop);
     return { ok: true };
@@ -84,38 +83,21 @@ export async function syncStorefrontConfig(admin, shop) {
 
 /**
  * Check if storefront config needs sync.
- * @param {string} shop - Shop domain
- * @returns {Promise<boolean>}
  */
 export async function needsSync(shop) {
-  const row = await db.shopSettings.findUnique({
-    where: { shop },
-    select: { storefrontSyncedVersion: true },
-  });
-  // No row means defaults; still needs sync
-  if (!row) return true;
-  return row.storefrontSyncedVersion !== CONFIG_VERSION;
+  const state = await getStorefrontSyncState(shop);
+  return state.storefrontSyncedVersion !== CONFIG_VERSION;
 }
 
 async function markSyncSuccess(shop) {
-  await db.shopSettings.upsert({
-    where: { shop },
-    update: {
-      storefrontSyncedVersion: CONFIG_VERSION,
-      storefrontSyncedAt: new Date(),
-    },
-    create: {
-      shop,
-      storefrontSyncedVersion: CONFIG_VERSION,
-      storefrontSyncedAt: new Date(),
-    },
+  await saveStorefrontSyncState(shop, {
+    storefrontSyncedVersion: CONFIG_VERSION,
+    storefrontSyncedAt: new Date(),
   });
 }
 
 async function markSyncFailed(shop) {
-  await db.shopSettings.upsert({
-    where: { shop },
-    update: { storefrontSyncedVersion: null },
-    create: { shop, storefrontSyncedVersion: null },
+  await saveStorefrontSyncState(shop, {
+    storefrontSyncedVersion: null,
   });
 }
