@@ -2,15 +2,23 @@
  * Klaviyo notification service for "voting done" emails.
  * Sends events to Klaviyo; the email is built in Klaviyo flows.
  * Updated for group voting: notifications are per voter.
+ *
+ * H05b: sendVotingCompleted uses voter model. Admin retry functions stay Prisma (Rule 9).
  */
 
 import db from "../db.server.js";
 import { getAdminClient } from "./admin-token.server.js";
 import { decrypt } from "../utils/crypto.server.js";
 import { log } from "../utils/log.server.js";
+import { tokenRef } from "../utils/tokens.server.js";
 import { fetchVariants } from "./products.server.js";
 import { recordEvent } from "../models/events.server.js";
 import { getSettings } from "../models/settings.server.js";
+import {
+  getVoterForNotify,
+  updateVoterNotify,
+  countCompletedVoters,
+} from "../models/voter.server.js";
 
 const KLAVIYO_API_BASE = "https://a.klaviyo.com/api";
 const KLAVIYO_REVISION = "2026-10-15";
@@ -174,29 +182,18 @@ export async function sendTestEvent(shop, email) {
  * Called when a voter finishes voting on all items.
  * Skips silently if: notifications disabled, no key, no email, already notified.
  *
- * @param {string} voterId - The voter who completed
- * @param {string} boardId - The board ID
+ * H05b: Uses voter model. voterToken is the voter handle, boardHandle is the board handle.
+ *
+ * @param {string} voterToken - The voter token (handle)
+ * @param {string} boardHandle - The board handle (shareToken)
  * @param {string} shop - The shop domain
  */
-export async function sendVotingCompleted(voterId, boardId, shop) {
-  // Load voter with board, items, and this voter's votes
-  const voter = await db.voter.findUnique({
-    where: { id: voterId },
-    include: {
-      board: {
-        include: {
-          items: {
-            orderBy: { position: "asc" },
-          },
-          _count: { select: { voters: true } },
-        },
-      },
-      votes: true,
-    },
-  });
+export async function sendVotingCompleted(voterToken, boardHandle, shop) {
+  // Load voter with board data using voter model
+  const voter = await getVoterForNotify(shop, voterToken);
 
   if (!voter) {
-    log.warn("notify.skipped", { voterId, reason: "voter_not_found" });
+    log.warn("notify.skipped", { ref: tokenRef(voterToken), reason: "voter_not_found" });
     return { ok: false, reason: "voter_not_found" };
   }
 
@@ -204,13 +201,13 @@ export async function sendVotingCompleted(voterId, boardId, shop) {
 
   // Already notified this voter?
   if (voter.notifiedAt) {
-    log.info("notify.skipped", { shop, voterId, reason: "already_notified" });
+    log.info("notify.skipped", { shop, ref: tokenRef(voterToken), reason: "already_notified" });
     return { ok: false, reason: "already_notified" };
   }
 
   // No email to send to?
   if (!board.ownerEmail) {
-    log.info("notify.skipped", { shop, voterId, reason: "no_email" });
+    log.info("notify.skipped", { shop, ref: tokenRef(voterToken), reason: "no_email" });
     return { ok: false, reason: "no_email" };
   }
 
@@ -219,79 +216,80 @@ export async function sendVotingCompleted(voterId, boardId, shop) {
 
   // Notifications disabled?
   if (!settings?.notificationsEnabled) {
-    log.info("notify.skipped", { shop, voterId, reason: "disabled" });
+    log.info("notify.skipped", { shop, ref: tokenRef(voterToken), reason: "disabled" });
     return { ok: false, reason: "disabled" };
   }
 
   // No Klaviyo key?
   if (!settings.klaviyoKeyEncrypted) {
-    log.info("notify.skipped", { shop, voterId, reason: "no_key" });
+    log.info("notify.skipped", { shop, ref: tokenRef(voterToken), reason: "no_key" });
     return { ok: false, reason: "no_key" };
   }
 
   // Voter completed before Klaviyo was connected? Skip and mark.
-  if (settings.klaviyoConnectedAt && voter.completedAt < settings.klaviyoConnectedAt) {
+  const completedAt = voter.completedAt instanceof Date
+    ? voter.completedAt
+    : new Date(voter.completedAt);
+
+  if (settings.klaviyoConnectedAt && completedAt < settings.klaviyoConnectedAt) {
     if (voter.notifyErrorCode !== "skipped_old") {
-      log.info("notify.skipped", { shop, voterId, reason: "before_connected" });
-      await db.voter.update({
-        where: { id: voterId },
-        data: { notifyErrorCode: "skipped_old" },
-      });
+      log.info("notify.skipped", { shop, ref: tokenRef(voterToken), reason: "before_connected" });
+      await updateVoterNotify(shop, voterToken, { notifyErrorCode: "skipped_old" });
     }
     return { ok: false, reason: "before_connected" };
   }
 
   // Voter too old (over 24 hours)? Skip and mark.
   const retryCutoff = new Date(Date.now() - RETRY_WINDOW_HOURS * 60 * 60 * 1000);
-  if (voter.completedAt < retryCutoff) {
+  if (completedAt < retryCutoff) {
     if (voter.notifyErrorCode !== "skipped_old") {
-      log.info("notify.skipped", { shop, voterId, reason: "too_old" });
-      await db.voter.update({
-        where: { id: voterId },
-        data: { notifyErrorCode: "skipped_old" },
-      });
+      log.info("notify.skipped", { shop, ref: tokenRef(voterToken), reason: "too_old" });
+      await updateVoterNotify(shop, voterToken, { notifyErrorCode: "skipped_old" });
     }
     return { ok: false, reason: "too_old" };
   }
 
   const apiKey = decrypt(settings.klaviyoKeyEncrypted);
   if (!apiKey) {
-    log.warn("notify.skipped", { shop, voterId, reason: "decrypt_failed" });
-    await db.voter.update({
-      where: { id: voterId },
-      data: { notifyAttempts: { increment: 1 }, notifyErrorCode: "decrypt_failed" },
+    log.warn("notify.skipped", { shop, ref: tokenRef(voterToken), reason: "decrypt_failed" });
+    const attempts = (voter.notifyAttempts || 0) + 1;
+    await updateVoterNotify(shop, voterToken, {
+      notifyAttempts: attempts,
+      notifyErrorCode: "decrypt_failed",
     });
     return { ok: false, reason: "decrypt_failed" };
   }
 
-  // Count votes by verdict for this voter
+  // Count votes by verdict for this voter (from votes JSON on voter entry)
   const counts = { love: 0, maybe: 0, pass: 0 };
-  const lovedItemIds = [];
-  const votesByItem = new Map();
+  const lovedVariantIds = [];
+  const voterVotes = voter.votes || {};
 
-  for (const vote of voter.votes) {
-    counts[vote.verdict.toLowerCase()]++;
-    votesByItem.set(vote.boardItemId, vote.verdict);
-    if (vote.verdict === "LOVE") {
-      // Find the item to get variantId
-      const item = board.items.find((i) => i.id === vote.boardItemId);
-      if (item) lovedItemIds.push(item.variantId);
+  for (const [variantId, voteData] of Object.entries(voterVotes)) {
+    const verdict = voteData.verdict?.toLowerCase();
+    if (verdict && counts[verdict] !== undefined) {
+      counts[verdict]++;
+    }
+    if (voteData.verdict === "LOVE") {
+      lovedVariantIds.push(variantId);
     }
   }
 
   // Get voter stats (how many have completed)
-  const votersCompleted = await db.voter.count({
-    where: { boardId, completedAt: { not: null } },
-  });
+  const votersCompleted = await countCompletedVoters(
+    shop,
+    boardHandle,
+    board.voterHandles || []
+  );
 
   // Fetch product details for loved items
   let lovedItems = [];
-  if (lovedItemIds.length > 0) {
+  if (lovedVariantIds.length > 0) {
     try {
       const admin = await getAdminClient(shop);
-      const variantMap = await fetchVariants(admin, lovedItemIds);
+      const variantMap = await fetchVariants(admin, lovedVariantIds);
 
-      for (const variantId of lovedItemIds.slice(0, MAX_LOVED_ITEMS)) {
+      for (const variantId of lovedVariantIds.slice(0, MAX_LOVED_ITEMS)) {
         const v = variantMap.get(variantId);
         if (v) {
           const variantTitle = v.variantTitle === "Default Title" ? "" : (v.variantTitle || "");
@@ -305,12 +303,12 @@ export async function sendVotingCompleted(voterId, boardId, shop) {
         }
       }
     } catch (err) {
-      log.warn("notify.variant_fetch_failed", { shop, voterId, code: err.code || "unknown" });
+      log.warn("notify.variant_fetch_failed", { shop, ref: tokenRef(voterToken), code: err.code || "unknown" });
     }
   }
 
-  // Build the results URL
-  const resultsUrl = `https://${shop}/apps/board/results/${board.ownerToken}`;
+  // Build the results URL (new format: handle + ownerToken)
+  const resultsUrl = `https://${shop}/apps/board/results/${boardHandle}/${board.ownerToken}`;
 
   // Build the event
   const event = {
@@ -326,7 +324,7 @@ export async function sendVotingCompleted(voterId, boardId, shop) {
           },
         },
       },
-      unique_id: `${voterId}_${voter.completedAt.getTime()}`, // Prevents duplicates on retry
+      unique_id: `${voterToken}_${completedAt.getTime()}`, // Prevents duplicates on retry
       properties: {
         owner_first_name: board.ownerFirstName || "Friend",
         voter_first_name: voter.firstName,
@@ -335,9 +333,9 @@ export async function sendVotingCompleted(voterId, boardId, shop) {
         loved_count: counts.love,
         maybe_count: counts.maybe,
         pass_count: counts.pass,
-        total: board.items.length,
+        total: board.items?.length || 0,
         voters_done: votersCompleted,
-        voters_invited: board._count.voters,
+        voters_invited: board._count?.voters || 1,
         results_url: resultsUrl,
         board_name: board.name,
         loved_items: lovedItems,
@@ -349,28 +347,26 @@ export async function sendVotingCompleted(voterId, boardId, shop) {
   const result = await sendKlaviyoEvent(apiKey, event);
 
   if (result.ok) {
-    await db.voter.update({
-      where: { id: voterId },
-      data: { notifiedAt: new Date(), notifyErrorCode: null },
+    await updateVoterNotify(shop, voterToken, {
+      notifiedAt: new Date(),
+      notifyErrorCode: null,
     });
-    log.info("notify.sent", { shop, voterId, boardId });
-    await recordEvent(shop, "notify_sent", { boardId });
+    log.info("notify.sent", { shop, ref: tokenRef(voterToken) });
+    await recordEvent(shop, "notify_sent", { boardId: board.boardRef });
     return { ok: true };
   }
 
   // Failed: record attempt
-  await db.voter.update({
-    where: { id: voterId },
-    data: {
-      notifyAttempts: { increment: 1 },
-      notifyErrorCode: result.code,
-    },
+  const attempts = (voter.notifyAttempts || 0) + 1;
+  await updateVoterNotify(shop, voterToken, {
+    notifyAttempts: attempts,
+    notifyErrorCode: result.code,
   });
   log.warn("notify.failed", {
     shop,
-    voterId,
+    ref: tokenRef(voterToken),
     code: result.code,
-    attempt: voter.notifyAttempts + 1,
+    attempt: attempts,
   });
   return { ok: false, code: result.code };
 }
@@ -379,6 +375,9 @@ export async function sendVotingCompleted(voterId, boardId, shop) {
  * Retries pending notifications for a shop (voters that completed but weren't notified).
  * Called from admin Home loader for self-healing.
  * Only sends for voters finished after Klaviyo was connected and within 24 hours.
+ *
+ * Note: This function uses Prisma (Rule 9: admin stays on Prisma until H07).
+ * It gets the voter token from Prisma and passes it to sendVotingCompleted.
  */
 export async function sendPendingNotifications(shop) {
   const settings = await getSettings(shop);
@@ -400,13 +399,14 @@ export async function sendPendingNotifications(shop) {
       notifyAttempts: { lt: MAX_ATTEMPTS },
       OR: [{ notifyErrorCode: null }, { notifyErrorCode: { not: "skipped_old" } }],
     },
-    select: { id: true, boardId: true },
+    select: { token: true, board: { select: { shareToken: true } } },
     take: 10, // Process max 10 per page load
   });
 
   let sent = 0;
   for (const voter of pending) {
-    const result = await sendVotingCompleted(voter.id, voter.boardId, shop);
+    // Pass voterToken and boardHandle (shareToken) to sendVotingCompleted
+    const result = await sendVotingCompleted(voter.token, voter.board.shareToken, shop);
     if (result.ok) sent++;
   }
 

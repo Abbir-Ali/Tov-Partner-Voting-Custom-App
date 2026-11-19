@@ -203,6 +203,12 @@ type = "single_line_text_field"
 description = "Shop domain"
 required = true
 
+[metaobjects.app.pvb_board.fields.board_ref]
+name = "Board Ref"
+type = "single_line_text_field"
+description = "Public board identifier for cart attributes and analytics"
+capabilities.admin_filterable = true
+
 [metaobjects.app.pvb_board.fields.owner_token]
 name = "Owner Token"
 type = "single_line_text_field"
@@ -323,6 +329,11 @@ name = "Items"
 type = "json"
 description = "Board items: [{productId, variantId, position}]"
 
+[metaobjects.app.pvb_board.fields.voter_handles]
+name = "Voter Handles"
+type = "json"
+description = "Personal voter handles created with the board"
+
 # -----------------------------------------------------------------------------
 # pvb_voter: One entry per voter, handle = voter token
 # -----------------------------------------------------------------------------
@@ -384,6 +395,16 @@ description = "Last notification error"
 name = "Votes"
 type = "json"
 description = "Votes: {variantId: {verdict, reason, reasonText, note, updatedAt}}"
+
+[metaobjects.app.pvb_voter.fields.vote_writes]
+name = "Vote Writes"
+type = "number_integer"
+description = "Rate limit counter"
+
+[metaobjects.app.pvb_voter.fields.vote_window_start]
+name = "Vote Window Start"
+type = "date_time"
+description = "Rate limit window start"
 
 # -----------------------------------------------------------------------------
 # pvb_list: Named wishlist, handle = share token

@@ -563,7 +563,7 @@
       count: pvb.getCount()
     });
     currentShareData = {
-      boardId: responseData.boardId,
+      boardId: responseData.boardRef,
       links: responseData.links || [],
       shareUrl: responseData.shareUrl,
       ownerFirstName: payload.ownerFirstName,

@@ -234,7 +234,7 @@ async function main() {
       skipped++;
     } else if (result.ok) {
       attributed++;
-      console.log(`  Attributed: ${result.orderName} -> ${result.boardId}`);
+      console.log(`  Attributed: ${result.orderName} -> ${result.boardRef}`);
     } else if (result.duplicate) {
       duplicates++;
     } else if (result.error) {

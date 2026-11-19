@@ -150,11 +150,12 @@ export const action = async ({ request }) => {
   log.info("board.created", { shop, items: data.items.length, group: !!groupToken });
 
   // Record analytics event
-  await recordEvent(shop, "board_shared", { boardId: board.id });
+  await recordEvent(shop, "board_shared", { boardId: board.boardRef });
 
   // Build links array for response
-  const links = voterTokens.map(({ name, token, avatarKey }) => ({
-    name,
+  // voterTokens returns { token, firstName, avatarKey } from createPersonalVoters
+  const links = voterTokens.map(({ firstName, token, avatarKey }) => ({
+    name: firstName,
     url: `https://${shop}${pathPrefix}/${token}`,
     kind: "personal",
     avatarKey: avatarKey || "ava",
@@ -163,22 +164,25 @@ export const action = async ({ request }) => {
   if (groupToken) {
     links.push({
       name: null,
-      url: `https://${shop}${pathPrefix}/${groupToken}`,
+      url: `https://${shop}${pathPrefix}/${shareToken}/group/${groupToken}`,
       kind: "group",
     });
   }
 
+  // Rule 2: Never send boardId to someone who doesn't already have it.
+  // Rule 3: Owner link = handle + ownerToken, group link = handle + groupToken.
+  // The shareToken IS the board handle (first voter's token).
   const response = {
-    boardId:    board.id,
+    boardRef:   board.boardRef, // Public 16-char identifier for share_channel events
     shareUrl:   `https://${shop}${pathPrefix}/${shareToken}`, // First voter's link for backward compat
-    resultsUrl: `https://${shop}${pathPrefix}/results/${ownerToken}`,
+    resultsUrl: `https://${shop}${pathPrefix}/results/${shareToken}/${ownerToken}`,
     expiresAt:  board.expiresAt,
     links,
   };
 
   // Include group link when enabled (backward compat)
   if (groupToken) {
-    response.groupUrl = `https://${shop}${pathPrefix}/${groupToken}`;
+    response.groupUrl = `https://${shop}${pathPrefix}/${shareToken}/group/${groupToken}`;
   }
 
   return json(response, 201);

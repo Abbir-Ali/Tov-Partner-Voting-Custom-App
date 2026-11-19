@@ -3,9 +3,11 @@
  *
  * Routes:
  * - /<voterToken> -> Vote page (personal voter link)
- * - /<groupToken> -> Vote page (group mode, asks for first name)
+ * - /<handle>/group/<groupToken> -> Vote page (group mode, new format)
+ * - /<groupToken> -> Vote page (group mode, old format fallback)
  * - /<shareToken> -> Vote page (legacy/backfill - voter.token = board.shareToken)
- * - /results/<ownerToken> -> Results placeholder page
+ * - /results/<handle>/<ownerToken> -> Results page (new format)
+ * - /results/<ownerToken> -> Results page (old format fallback)
  * - empty or unknown -> Not found page
  *
  * authenticate.public.appProxy throws a Response automatically when the
@@ -19,11 +21,11 @@ import { getActiveChips } from "../models/reasons.shared.js";
 import {
   getBoardByShareToken,
   getBoardByOwnerToken,
+  getBoardByGroupToken,
 } from "../models/board.server.js";
 import { getVotesForVoter, getVotesForBoard } from "../models/vote.server.js";
 import {
   getVoterByToken,
-  getBoardByGroupToken,
   setVoterOpenedAt,
   buildGroupSummary,
   backfillBoardAvatars,
@@ -138,9 +140,9 @@ function buildVotePage({
   }
 
   // Build data JSON
+  // H05c: Never include shareToken - voterToken is always available when needed
   const dataObj = {
     board: {
-      shareToken: board.shareToken,
       ownerFirstName: board.ownerFirstName,
       partnerFirstName: voterFirstName || board.partnerFirstName,
       name: board.name,
@@ -326,7 +328,7 @@ function buildResultsPage({
   // Build data JSON
   const dataObj = {
     shopName,
-    boardId: board.id,
+    boardId: board.boardRef,
     status: board.status,
     total: items.length,
     eventsUrl,
@@ -462,15 +464,33 @@ export const loader = async ({ request, params }) => {
     return errorPage("This link doesn't work", "Check the URL and try again.");
   }
 
-  // Route: results/<ownerToken>
+  // Route: results/<handle>/<ownerToken> (new) or results/<ownerToken> (old)
   if (splat.startsWith("results/")) {
-    const ownerToken = splat.slice(8); // "results/".length = 8
+    const resultsPart = splat.slice(8); // "results/".length = 8
+    if (!resultsPart) {
+      log.info("proxy.results_page", { shop, status: "not_found" });
+      return errorPage("This link doesn't work", "Check the URL and try again.");
+    }
+
+    // Parse: new format = handle/ownerToken, old format = ownerToken only
+    const slashIdx = resultsPart.indexOf("/");
+    let handle = null;
+    let ownerToken;
+    if (slashIdx > 0) {
+      // New format: /results/{handle}/{ownerToken}
+      handle = resultsPart.slice(0, slashIdx);
+      ownerToken = resultsPart.slice(slashIdx + 1);
+    } else {
+      // Old format: /results/{ownerToken}
+      ownerToken = resultsPart;
+    }
+
     if (!ownerToken) {
       log.info("proxy.results_page", { shop, status: "not_found" });
       return errorPage("This link doesn't work", "Check the URL and try again.");
     }
 
-    const board = await getBoardByOwnerToken(shop, ownerToken);
+    const board = await getBoardByOwnerToken(shop, ownerToken, handle);
     if (!board) {
       log.info("proxy.results_page", { shop, status: "not_found" });
       return errorPage("This link doesn't work", "Check the URL and try again.");
@@ -494,10 +514,10 @@ export const loader = async ({ request, params }) => {
     }
 
     // Backfill avatars for legacy voters
-    await backfillBoardAvatars(board.id);
+    await backfillBoardAvatars(shop, board.shareToken, board.voterHandles || []);
 
-    // Get votes for the board
-    const votes = await getVotesForBoard(board.id);
+    // Get votes for the board (H05c: from metaobjects)
+    const votes = await getVotesForBoard(shop, board.shareToken, board.voterHandles || []);
 
     // Fetch live product data
     const variantGids = board.items.map((item) => item.variantId);
@@ -563,7 +583,7 @@ export const loader = async ({ request, params }) => {
 
     // Record results_opened event (every view)
     await recordEvent(shop, "results_opened", {
-      boardId: board.id,
+      boardId: board.boardRef,
       meta: { status: board.status },
     });
 
@@ -580,6 +600,127 @@ export const loader = async ({ request, params }) => {
       }),
       { layout: false, headers: NO_STORE }
     );
+  }
+
+  // Route: <handle>/group/<groupToken> (new format for group links)
+  // Must come before single-token handling
+  if (splat.includes("/group/")) {
+    const groupMatch = splat.match(/^([a-zA-Z0-9_-]+)\/group\/([a-zA-Z0-9_-]+)$/);
+    if (groupMatch) {
+      const [, handle, groupToken] = groupMatch;
+
+      // Check if feature is enabled first
+      if (!settings.enabled) {
+        log.info("proxy.vote_page", { shop, status: "disabled", mode: "group" });
+        return errorPage("This board isn't available", "Check back later.");
+      }
+
+      const groupBoard = await getBoardByGroupToken(shop, groupToken, handle);
+      if (groupBoard && groupBoard.shop === shop) {
+        const board = groupBoard;
+
+        // Check expiry
+        if (board.expiresAt < new Date()) {
+          const expiredHeadline = settings.copy.expiredHeadline || "This board has closed";
+          const expiredBody = replacePlaceholders(
+            settings.copy.expiredBody || "Ask {shopper} to share a new link.",
+            { shopper: board.ownerFirstName, partner: "", count: 0 }
+          );
+          log.info("proxy.vote_page", { shop, status: "expired", mode: "group" });
+          return errorPage(expiredHeadline, expiredBody);
+        }
+
+        // Check board status (must be SHARED or VOTED to join)
+        if (board.status !== "SHARED" && board.status !== "VOTED") {
+          log.info("proxy.vote_page", { shop, status: "not_shared", mode: "group" });
+          return errorPage("This link doesn't work", "Check the URL and try again.");
+        }
+
+        // Check if board is full
+        const voterCount = board._count?.voters ?? (board.voterHandles?.length || 0);
+        if (voterCount >= board.maxVoters) {
+          log.info("proxy.vote_page", { shop, status: "full", mode: "group" });
+          return errorPage(
+            "This board is full",
+            `${board.ownerFirstName}'s board already has ${board.maxVoters} voters.`
+          );
+        }
+
+        // Fetch live product data for the group join page
+        const fullBoard = await getBoardByShareToken(shop, board.shareToken);
+        const variantGids = fullBoard?.items.map((item) => item.variantId) || [];
+        let variants = new Map();
+        if (admin && variantGids.length > 0) {
+          try {
+            variants = await fetchVariants(admin, variantGids);
+          } catch (err) {
+            log.error("proxy.vote_page_variants", { code: err.code || "unknown" });
+          }
+        }
+
+        // Build items array
+        const items = (fullBoard?.items || []).map((item) => {
+          const variant = variants.get(item.variantId);
+          const title = variant
+            ? variant.variantTitle && variant.variantTitle !== "Default Title"
+              ? `${variant.productTitle} - ${variant.variantTitle}`
+              : variant.productTitle
+            : "Item";
+          const price = variant ? formatPrice(variant.price, variant.currencyCode) : "";
+          const image = variant?.imageUrl || "";
+          const productHandle = variant?.handle || "";
+          const productUrl = productHandle ? `${shopUrl}/products/${productHandle}` : shopUrl;
+
+          return {
+            id: item.id,
+            title: title || "Item",
+            price,
+            image,
+            url: productUrl,
+            available: variant?.availableForSale ?? true,
+          };
+        });
+
+        const storageKey = hashToken(groupToken);
+        const reasonChips = {
+          pass: getActiveChips(settings.reasonChips, "PASS"),
+          maybe: getActiveChips(settings.reasonChips, "MAYBE"),
+        };
+
+        const html = buildVotePage({
+          board: {
+            shareToken: board.shareToken,
+            ownerFirstName: board.ownerFirstName,
+            partnerFirstName: "",
+            name: fullBoard?.name || "",
+            note: fullBoard?.note || null,
+            status: board.status,
+          },
+          items,
+          votes: [],
+          copy: settings.copy,
+          askReasons: settings.askReasons,
+          reasonChips,
+          shopName,
+          shopUrl,
+          proxyPath: pathPrefix,
+          storageKey,
+          voterToken: null,
+          voterFirstName: null,
+          voterAvatarKey: null,
+          groupMode: true,
+          groupToken: groupToken,
+          hidePrices: board.hidePrices,
+          groupSummary: null,
+          voterCount: voterCount || 1,
+        });
+
+        log.info("proxy.vote_page", { shop, status: board.status, mode: "group" });
+
+        return liquid(html, { layout: false, headers: NO_STORE });
+      }
+      // If getBoardByGroupToken with handle failed, fall through to old format below
+    }
   }
 
   // Route: <token> -> vote page
@@ -599,7 +740,7 @@ export const loader = async ({ request, params }) => {
   }
 
   // Try 1: Voter token (personal link)
-  const voter = await getVoterByToken(token);
+  const voter = await getVoterByToken(shop, token);
   if (voter && voter.board.shop === shop) {
     const board = voter.board;
 
@@ -616,18 +757,18 @@ export const loader = async ({ request, params }) => {
 
     // Set voter openedAt if null (first visit)
     if (!voter.openedAt) {
-      await setVoterOpenedAt(voter.id);
-      await recordEvent(shop, "partner_opened", { boardId: board.id });
+      await setVoterOpenedAt(shop, token);
+      await recordEvent(shop, "partner_opened", { boardId: board.boardRef });
     }
 
     // Backfill avatars for legacy voters (once per board)
-    await backfillBoardAvatars(board.id);
+    await backfillBoardAvatars(shop, board.shareToken, board.voterHandles || []);
 
     // Re-fetch voter to get assigned avatarKey
-    const freshVoter = await getVoterByToken(token);
+    const freshVoter = await getVoterByToken(shop, token);
 
-    // Get existing votes for this voter
-    const votes = await getVotesForVoter(voter.id);
+    // Get existing votes for this voter (H05c: from metaobjects)
+    const votes = await getVotesForVoter(shop, token);
 
     // Fetch live product data
     const variantGids = board.items.map((item) => item.variantId);
@@ -655,7 +796,7 @@ export const loader = async ({ request, params }) => {
 
       return {
         id: item.id,
-        title: title || "Item",
+        title: title || "Untitled Item",
         price,
         image,
         url: productUrl,
@@ -675,7 +816,14 @@ export const loader = async ({ request, params }) => {
     // Get group summary if voter completed (for thank-you screen)
     let groupSummary = null;
     if (voter.completedAt) {
-      groupSummary = await buildGroupSummary(board.id, voter.id, items, board.ownerFirstName);
+      groupSummary = await buildGroupSummary(
+        shop,
+        board.shareToken,
+        token,
+        items,
+        board.ownerFirstName,
+        board.voterHandles || []
+      );
     }
 
     const html = buildVotePage({
@@ -704,8 +852,8 @@ export const loader = async ({ request, params }) => {
     return liquid(html, { layout: false, headers: NO_STORE });
   }
 
-  // Try 2: Group token (asks for first name first)
-  const groupBoard = await getBoardByGroupToken(token);
+  // Try 2: Group token (asks for first name first) - old format fallback
+  const groupBoard = await getBoardByGroupToken(shop, token);
   if (groupBoard && groupBoard.shop === shop) {
     const board = groupBoard;
 
@@ -727,7 +875,8 @@ export const loader = async ({ request, params }) => {
     }
 
     // Check if board is full
-    if (board._count.voters >= board.maxVoters) {
+    const voterCount = board._count?.voters ?? (board.voterHandles?.length || 0);
+    if (voterCount >= board.maxVoters) {
       log.info("proxy.vote_page", { shop, status: "full", mode: "group" });
       return errorPage(
         "This board is full",
@@ -828,7 +977,7 @@ export const loader = async ({ request, params }) => {
   }
 
   // For legacy boards, find the voter with matching token (backfill created it)
-  const legacyVoter = await getVoterByToken(token);
+  const legacyVoter = await getVoterByToken(shop, token);
   if (!legacyVoter) {
     // Board exists but no voter - should not happen after migration, treat as not found
     log.info("proxy.vote_page", { shop, status: "no_voter", mode: "legacy" });
@@ -836,19 +985,19 @@ export const loader = async ({ request, params }) => {
   }
 
   // Backfill avatars for legacy voters
-  await backfillBoardAvatars(board.id);
+  await backfillBoardAvatars(shop, board.shareToken, board.voterHandles || []);
 
   // Re-fetch voter to get assigned avatarKey
-  const freshLegacyVoter = await getVoterByToken(token);
+  const freshLegacyVoter = await getVoterByToken(shop, token);
 
   // Set voter openedAt if null (first visit)
   if (!freshLegacyVoter.openedAt) {
-    await setVoterOpenedAt(freshLegacyVoter.id);
-    await recordEvent(shop, "partner_opened", { boardId: board.id });
+    await setVoterOpenedAt(shop, token);
+    await recordEvent(shop, "partner_opened", { boardId: board.boardRef });
   }
 
-  // Get existing votes for this voter
-  const votes = await getVotesForVoter(freshLegacyVoter.id);
+  // Get existing votes for this voter (H05c: from metaobjects)
+  const votes = await getVotesForVoter(shop, token);
 
   // Fetch live product data
   const variantGids = board.items.map((item) => item.variantId);
@@ -896,7 +1045,14 @@ export const loader = async ({ request, params }) => {
   // Get group summary if voter completed (for thank-you screen)
   let groupSummary = null;
   if (legacyVoter.completedAt) {
-    groupSummary = await buildGroupSummary(board.id, legacyVoter.id, items, board.ownerFirstName);
+    groupSummary = await buildGroupSummary(
+      shop,
+      board.shareToken,
+      token,
+      items,
+      board.ownerFirstName,
+      board.voterHandles || []
+    );
   }
 
   const html = buildVotePage({
