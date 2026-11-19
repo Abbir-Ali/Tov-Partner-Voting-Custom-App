@@ -11,6 +11,7 @@ import { authenticate } from "../shopify.server.js";
 import { getSettings } from "../models/settings.server.js";
 import { submitVote, postProcessVote, VOTE_ERRORS } from "../models/vote.server.js";
 import { log } from "../utils/log.server.js";
+import { withTiming } from "../lib/timing.server.js";
 
 const MAX_BODY_SIZE = 1024; // 1 KB
 const NO_STORE = { "Cache-Control": "no-store" };
@@ -20,6 +21,7 @@ function json(body, status = 200) {
 }
 
 export async function action({ request, params }) {
+  return withTiming("POST /votes", async () => {
   // Only POST allowed
   if (request.method !== "POST") {
     return json({ error: { code: "method_not_allowed" } }, 405);
@@ -124,6 +126,7 @@ export async function action({ request, params }) {
   };
 
   return json(response, 200);
+  }); // withTiming
 }
 
 // No loader - POST only

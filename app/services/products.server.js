@@ -4,6 +4,26 @@
 //   featuredImage { url altText } }
 // shop { currencyCode } — shop-level currency code
 
+import { recordCall } from "../lib/timing.server.js";
+
+// Variant cache: 5 min TTL, keyed by variant GID
+const variantCache = new Map();
+const VARIANT_CACHE_TTL = 5 * 60 * 1000; // 5 minutes
+
+function getCachedVariant(gid) {
+  const entry = variantCache.get(gid);
+  if (!entry) return null;
+  if (Date.now() - entry.ts > VARIANT_CACHE_TTL) {
+    variantCache.delete(gid);
+    return null;
+  }
+  return entry.data;
+}
+
+function setCachedVariant(gid, data) {
+  variantCache.set(gid, { data, ts: Date.now() });
+}
+
 const VARIANTS_QUERY = `#graphql
   query FetchVariants($ids: [ID!]!) {
     shop {
@@ -38,6 +58,7 @@ const VARIANTS_QUERY = `#graphql
 
 /**
  * Fetch variant details for the given GIDs in one Admin API call.
+ * Uses a 5-minute cache per variant. Only fetches uncached variants.
  * Returns a Map<gid, variantInfo>. Missing or non-variant nodes
  * are absent from the map.
  *
@@ -48,8 +69,28 @@ const VARIANTS_QUERY = `#graphql
 export async function fetchVariants(admin, variantGids) {
   if (!variantGids.length) return new Map();
 
+  const result = new Map();
+  const uncached = [];
+
+  // Check cache first
+  for (const gid of variantGids) {
+    const cached = getCachedVariant(gid);
+    if (cached) {
+      result.set(gid, cached);
+    } else {
+      uncached.push(gid);
+    }
+  }
+
+  // If all cached, return immediately
+  if (uncached.length === 0) {
+    recordCall(`fetchVariants:${variantGids.length}:cache_hit`, 0);
+    return result;
+  }
+
+  const start = performance.now();
   const response = await admin.graphql(VARIANTS_QUERY, {
-    variables: { ids: variantGids },
+    variables: { ids: uncached },
   });
   const json = await response.json();
 
@@ -65,14 +106,13 @@ export async function fetchVariants(admin, variantGids) {
   const currencyCode = json.data?.shop?.currencyCode ?? null;
   const nodes        = json.data?.nodes ?? [];
 
-  const map = new Map();
   for (const node of nodes) {
     // Nodes that don't match the ProductVariant fragment have no `id` field.
     if (!node || !node.id) continue;
 
     const img = node.image ?? node.product?.featuredImage ?? null;
 
-    map.set(node.id, {
+    const variantData = {
       variantId:     node.id,
       productId:     node.product?.id ?? null,
       productTitle:  node.product?.title ?? null,
@@ -86,10 +126,15 @@ export async function fetchVariants(admin, variantGids) {
       productStatus: node.product?.status ?? null,
       isGiftCard:    node.product?.isGiftCard ?? false,
       tags:          node.product?.tags ?? [],
-    });
+    };
+
+    // Cache and add to result
+    setCachedVariant(node.id, variantData);
+    result.set(node.id, variantData);
   }
 
-  return map;
+  recordCall(`fetchVariants:${uncached.length}:fetched`, Math.round(performance.now() - start));
+  return result;
 }
 
 /**

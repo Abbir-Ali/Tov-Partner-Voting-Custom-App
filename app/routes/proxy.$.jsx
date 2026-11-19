@@ -25,7 +25,7 @@ import {
 } from "../models/board.server.js";
 import { getVotesForVoter, getVotesForBoard } from "../models/vote.server.js";
 import {
-  getVoterByToken,
+  getVoterByTokenFull,
   setVoterOpenedAt,
   buildGroupSummary,
   backfillBoardAvatars,
@@ -38,6 +38,7 @@ import { checkEligibility } from "../services/products.server.js";
 import { recordEvent } from "../models/events.server.js";
 import { createHash } from "crypto";
 import { log } from "../utils/log.server.js";
+import { withTiming } from "../lib/timing.server.js";
 
 // Response headers
 const NO_STORE = { "Cache-Control": "no-store" };
@@ -427,6 +428,7 @@ ${VOTE_CSS}
 }
 
 export const loader = async ({ request, params }) => {
+  return withTiming("proxy.loader", async () => {
   const { liquid } = await authenticate.public.appProxy(request);
 
   const url = new URL(request.url);
@@ -452,11 +454,12 @@ export const loader = async ({ request, params }) => {
   const settings = await getSettings(shop);
 
   // Helper to return error page
-  const errorPage = (headline, body) =>
-    liquid(buildErrorPage({ headline, body, shopName, shopUrl }), {
+  const errorPage = (headline, body) => {
+    return liquid(buildErrorPage({ headline, body, shopName, shopUrl }), {
       layout: false,
       headers: NO_STORE,
     });
+  };
 
   // Route: empty or root -> not found
   if (!splat || splat === "/") {
@@ -740,7 +743,7 @@ export const loader = async ({ request, params }) => {
   }
 
   // Try 1: Voter token (personal link)
-  const voter = await getVoterByToken(shop, token);
+  const voter = await getVoterByTokenFull(shop, token);
   if (voter && voter.board.shop === shop) {
     const board = voter.board;
 
@@ -755,17 +758,17 @@ export const loader = async ({ request, params }) => {
       return errorPage(expiredHeadline, expiredBody);
     }
 
-    // Set voter openedAt if null (first visit)
+    // Fire side effects without blocking (first visit + backfill)
     if (!voter.openedAt) {
-      await setVoterOpenedAt(shop, token);
-      await recordEvent(shop, "partner_opened", { boardId: board.boardRef });
+      setVoterOpenedAt(shop, token).catch((e) => log.error("side_effect", { op: "openedAt", code: e?.code || "err" }));
+      recordEvent(shop, "partner_opened", { boardId: board.boardRef }).catch(() => {});
     }
 
-    // Backfill avatars for legacy voters (once per board)
-    await backfillBoardAvatars(shop, board.shareToken, board.voterHandles || []);
+    // Backfill avatars for legacy voters (don't block)
+    backfillBoardAvatars(shop, board.shareToken, board.voterHandles || []).catch(() => {});
 
-    // Re-fetch voter to get assigned avatarKey
-    const freshVoter = await getVoterByToken(shop, token);
+    // Use voter data we already have (don't re-fetch)
+    const freshVoter = voter;
 
     // Get existing votes for this voter (H05c: from metaobjects)
     const votes = await getVotesForVoter(shop, token);
@@ -977,23 +980,23 @@ export const loader = async ({ request, params }) => {
   }
 
   // For legacy boards, find the voter with matching token (backfill created it)
-  const legacyVoter = await getVoterByToken(shop, token);
+  const legacyVoter = await getVoterByTokenFull(shop, token);
   if (!legacyVoter) {
     // Board exists but no voter - should not happen after migration, treat as not found
     log.info("proxy.vote_page", { shop, status: "no_voter", mode: "legacy" });
     return errorPage("This link doesn't work", "Check the URL and try again.");
   }
 
-  // Backfill avatars for legacy voters
-  await backfillBoardAvatars(shop, board.shareToken, board.voterHandles || []);
+  // Fire side effects without blocking
+  backfillBoardAvatars(shop, board.shareToken, board.voterHandles || []).catch(() => {});
 
-  // Re-fetch voter to get assigned avatarKey
-  const freshLegacyVoter = await getVoterByToken(shop, token);
+  // Use voter data we already have (don't re-fetch)
+  const freshLegacyVoter = legacyVoter;
 
-  // Set voter openedAt if null (first visit)
+  // Fire openedAt update without blocking
   if (!freshLegacyVoter.openedAt) {
-    await setVoterOpenedAt(shop, token);
-    await recordEvent(shop, "partner_opened", { boardId: board.boardRef });
+    setVoterOpenedAt(shop, token).catch((e) => log.error("side_effect", { op: "openedAt", code: e?.code || "err" }));
+    recordEvent(shop, "partner_opened", { boardId: board.boardRef }).catch(() => {});
   }
 
   // Get existing votes for this voter (H05c: from metaobjects)
@@ -1079,4 +1082,5 @@ export const loader = async ({ request, params }) => {
   log.info("proxy.vote_page", { shop, status: board.status, mode: "legacy" });
 
   return liquid(html, { layout: false, headers: NO_STORE });
+  }); // withTiming
 };
