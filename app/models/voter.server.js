@@ -263,16 +263,22 @@ export async function getVoterByTokenFull(shop, token) {
   if (typeof token !== "string" || !token) return null;
 
   const admin = await getAdminClient(shop);
-  const voter = await getByHandle(admin, "pvb_voter", token);
-  if (!voter) return null;
+
+  // Load board first via token -> boardHandle lookup (single read)
+  const voterLookup = await getByHandle(admin, "pvb_voter", token);
+  if (!voterLookup) return null;
 
   // Load the board by boardHandle (uses 30s cache)
   const { getBoardByShareToken } = await import("./board.server.js");
-  const board = await getBoardByShareToken(shop, voter.boardHandle);
+  const board = await getBoardByShareToken(shop, voterLookup.boardHandle);
   if (!board) return null;
 
-  // Get all voters for this board (needed for vote page display)
-  const voters = await getBoardVoters(admin, voter.boardHandle, board.voterHandles || []);
+  // Get all voters for this board (memoized per request)
+  // This may include the current voter if their token is in voterHandles
+  const voters = await getBoardVoters(admin, voterLookup.boardHandle, board.voterHandles || []);
+
+  // Reuse voter from voters list to avoid double lookup
+  const voter = voters.find((v) => v.token === token) || voterLookup;
 
   return {
     ...voter,

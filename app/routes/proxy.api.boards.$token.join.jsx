@@ -138,7 +138,7 @@ export async function action({ request, params }) {
 
   log.info("join.created", { shop, ref: tokenRef(board.shareToken) });
 
-  return json({ voterToken: voter.token, avatarKey: voter.avatarKey || "ava" }, 201);
+  return json({ voterToken: voter.token, firstName: voter.firstName, avatarKey: voter.avatarKey || "ava" }, 201);
 }
 
 // No loader - POST only
