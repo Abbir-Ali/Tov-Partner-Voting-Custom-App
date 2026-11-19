@@ -10,6 +10,7 @@ import { decrypt } from "../utils/crypto.server.js";
 import { log } from "../utils/log.server.js";
 import { fetchVariants } from "./products.server.js";
 import { recordEvent } from "../models/events.server.js";
+import { getSettings } from "../models/settings.server.js";
 
 const KLAVIYO_API_BASE = "https://a.klaviyo.com/api";
 const KLAVIYO_REVISION = "2026-10-15";
@@ -104,7 +105,7 @@ export async function validateKlaviyoKey(apiKey) {
  * Sends a test event to Klaviyo with sample data.
  */
 export async function sendTestEvent(shop, email) {
-  const settings = await db.shopSettings.findUnique({ where: { shop } });
+  const settings = await getSettings(shop);
   if (!settings?.klaviyoKeyEncrypted) {
     return { ok: false, code: "no_key" };
   }
@@ -214,7 +215,7 @@ export async function sendVotingCompleted(voterId, boardId, shop) {
   }
 
   // Load settings
-  const settings = await db.shopSettings.findUnique({ where: { shop } });
+  const settings = await getSettings(shop);
 
   // Notifications disabled?
   if (!settings?.notificationsEnabled) {
@@ -380,7 +381,7 @@ export async function sendVotingCompleted(voterId, boardId, shop) {
  * Only sends for voters finished after Klaviyo was connected and within 24 hours.
  */
 export async function sendPendingNotifications(shop) {
-  const settings = await db.shopSettings.findUnique({ where: { shop } });
+  const settings = await getSettings(shop);
   if (!settings?.klaviyoConnectedAt) {
     return { attempted: 0, sent: 0 };
   }
@@ -416,7 +417,7 @@ export async function sendPendingNotifications(shop) {
  * Checks if there are failed notifications that need attention.
  */
 export async function hasFailedNotifications(shop) {
-  const settings = await db.shopSettings.findUnique({ where: { shop } });
+  const settings = await getSettings(shop);
   if (!settings?.klaviyoConnectedAt) {
     return false;
   }
@@ -443,7 +444,7 @@ export async function hasFailedNotifications(shop) {
  * Returns notification stats for the admin dashboard.
  */
 export async function getNotificationStats(shop) {
-  const settings = await db.shopSettings.findUnique({ where: { shop } });
+  const settings = await getSettings(shop);
   const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
 
   // Sent in last 30 days (no klaviyoConnectedAt filter - these already succeeded)
@@ -496,7 +497,7 @@ export async function getNotificationStats(shop) {
  * Only retries voters finished after Klaviyo was connected and within 24 hours.
  */
 export async function retryFailedNotifications(shop) {
-  const settings = await db.shopSettings.findUnique({ where: { shop } });
+  const settings = await getSettings(shop);
   if (!settings?.klaviyoConnectedAt) {
     return { reset: 0, sent: 0 };
   }

@@ -1,63 +1,125 @@
-import db from "../db.server.js";
+/**
+ * Settings model on pvb_settings metaobject.
+ * One entry per shop, handle "main".
+ *
+ * Keeps all 15 original exports with the same names, arguments and return shapes.
+ * Routes do not need changes.
+ */
+
+import { getAdminClient } from "../services/admin-token.server.js";
+import { getByHandle, upsert } from "../lib/store.server.js";
 import { DEFAULT_COPY, LIMITS } from "./settings.shared.js";
 import { DEFAULT_PASS_CHIPS, DEFAULT_MAYBE_CHIPS } from "./reasons.shared.js";
 import { encrypt } from "../utils/crypto.server.js";
 import { addBuyerTag } from "../services/customer-tag.server.js";
+import db from "../db.server.js";
 
 // Default setup guide state
 const DEFAULT_SETUP_GUIDE = {
   dismissed: false,
   steps: {
-    themeButton: false,    // auto: button_impression in last 7d
-    klaviyoConnected: false, // auto: key saved
-    reasonChipsReviewed: false, // manual: opened + saved chips
-    copyCustomized: false, // auto: copy differs from defaults
-    sidekickEnabled: false, // manual: "mark done"
+    themeButton: false,
+    klaviyoConnected: false,
+    reasonChipsReviewed: false,
+    copyCustomized: false,
+    sidekickEnabled: false,
   },
 };
 
 // Re-export so server-only callers that already import from here keep working.
 export { DEFAULT_COPY, LIMITS };
 
+// ---------------------------------------------------------------------------
+// In-memory cache (60s TTL)
+// ---------------------------------------------------------------------------
+
+const CACHE_TTL_MS = 60_000;
+
 /**
- * Returns settings for a shop merged with defaults.
+ * @type {Map<string, {data: object, expires: number}>}
+ */
+const settingsCache = new Map();
+
+/**
+ * Clear cached settings for a shop. Used by tests and uninstall webhook.
+ */
+export function clearSettingsCache(shop) {
+  settingsCache.delete(shop);
+}
+
+/**
+ * Get cached settings or null if expired/missing.
+ */
+function getCached(shop) {
+  const entry = settingsCache.get(shop);
+  if (!entry) return null;
+  if (Date.now() > entry.expires) {
+    settingsCache.delete(shop);
+    return null;
+  }
+  return entry.data;
+}
+
+/**
+ * Set cache for a shop.
+ */
+function setCache(shop, data) {
+  settingsCache.set(shop, {
+    data,
+    expires: Date.now() + CACHE_TTL_MS,
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Default settings (returned when no metaobject exists)
+// ---------------------------------------------------------------------------
+
+function getDefaultSettings() {
+  return {
+    enabled: false,
+    boardExpiryDays: 30,
+    maxItemsPerBoard: 12,
+    maxSharesPerDay: 10,
+    notificationsEnabled: true,
+    askReasons: true,
+    excludeTag: "pvb-exclude",
+    buyerTag: "pvb-board-buyer",
+    allowHidePrices: true,
+    hidePricesDefault: false,
+    allowGroupLinks: true,
+    copy: { ...DEFAULT_COPY },
+    reasonChips: {
+      pass: DEFAULT_PASS_CHIPS.map((c) => ({ ...c })),
+      maybe: DEFAULT_MAYBE_CHIPS.map((c) => ({ ...c })),
+    },
+    setupGuide: { ...DEFAULT_SETUP_GUIDE, steps: { ...DEFAULT_SETUP_GUIDE.steps } },
+    klaviyoKeyEncrypted: null,
+    klaviyoKeyLast4: null,
+    klaviyoConnectedAt: null,
+    // Pixel fields
+    pixelId: null,
+    pixelSyncedAt: null,
+    pixelKey: null,
+    pixelIngestUrl: null,
+    // Storefront sync fields
+    storefrontSyncedVersion: null,
+    storefrontSyncedAt: null,
+    updatedAt: null,
+  };
+}
+
+/**
+ * Merge stored row with defaults.
  * copy keys with empty-string values fall back to DEFAULT_COPY.
  * reasonChips defaults to the standard chip lists.
- * Does NOT write to the DB if no row exists.
  */
-export async function getSettings(shop) {
-  const row = await db.shopSettings.findUnique({ where: { shop } });
+function mergeWithDefaults(row) {
+  const defaults = getDefaultSettings();
 
-  const defaultReasonChips = {
-    pass: DEFAULT_PASS_CHIPS.map(c => ({ ...c })),
-    maybe: DEFAULT_MAYBE_CHIPS.map(c => ({ ...c })),
-  };
+  if (!row) return defaults;
 
-  if (!row) {
-    return {
-      enabled:              false,
-      boardExpiryDays:      30,
-      maxItemsPerBoard:     12,
-      maxSharesPerDay:      10,
-      notificationsEnabled: true,
-      askReasons:           true,
-      excludeTag:           "pvb-exclude",
-      buyerTag:             "pvb-board-buyer",
-      allowHidePrices:      true,
-      hidePricesDefault:    false,
-      allowGroupLinks:      true,
-      copy:                 { ...DEFAULT_COPY },
-      reasonChips:          defaultReasonChips,
-      klaviyoKeyEncrypted:  null,
-      klaviyoKeyLast4:      null,
-      klaviyoConnectedAt:   null,
-      updatedAt:            null,
-    };
-  }
-
-  const savedCopy =
-    row.copy !== null && typeof row.copy === "object" ? row.copy : {};
-
+  // Merge copy: use defaults for empty strings
+  const savedCopy = row.copy && typeof row.copy === "object" ? row.copy : {};
   const mergedCopy = {
     ...DEFAULT_COPY,
     ...Object.fromEntries(
@@ -67,38 +129,64 @@ export async function getSettings(shop) {
     ),
   };
 
-  // Merge reasonChips: use saved if valid, else defaults
-  let reasonChips = defaultReasonChips;
+  // Merge reasonChips
+  let reasonChips = defaults.reasonChips;
   if (row.reasonChips && typeof row.reasonChips === "object") {
     const saved = row.reasonChips;
     if (Array.isArray(saved.pass) && Array.isArray(saved.maybe)) {
-      reasonChips = {
-        pass: saved.pass,
-        maybe: saved.maybe,
-      };
+      reasonChips = { pass: saved.pass, maybe: saved.maybe };
     }
   }
 
-  return { ...row, copy: mergedCopy, reasonChips };
+  // Merge setupGuide
+  const savedGuide = row.setupGuide && typeof row.setupGuide === "object" ? row.setupGuide : {};
+  const setupGuide = {
+    ...DEFAULT_SETUP_GUIDE,
+    ...savedGuide,
+    steps: {
+      ...DEFAULT_SETUP_GUIDE.steps,
+      ...(savedGuide.steps || {}),
+    },
+  };
+
+  return {
+    ...defaults,
+    ...row,
+    copy: mergedCopy,
+    reasonChips,
+    setupGuide,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Main getSettings
+// ---------------------------------------------------------------------------
+
+/**
+ * Returns settings for a shop merged with defaults.
+ * Uses in-memory cache (60s TTL) for performance.
+ * Does NOT create the metaobject if it doesn't exist.
+ */
+export async function getSettings(shop) {
+  // Check cache first
+  const cached = getCached(shop);
+  if (cached) return cached;
+
+  // Read from metaobject
+  const admin = await getAdminClient(shop);
+  const row = await getByHandle(admin, "pvb_settings", "main");
+
+  const merged = mergeWithDefaults(row);
+  setCache(shop, merged);
+  return merged;
 }
 
 /**
  * Get setup guide state, merging saved with defaults.
  */
 export async function getSetupGuide(shop) {
-  const row = await db.shopSettings.findUnique({
-    where: { shop },
-    select: { setupGuide: true },
-  });
-  const saved = row?.setupGuide || {};
-  return {
-    ...DEFAULT_SETUP_GUIDE,
-    ...saved,
-    steps: {
-      ...DEFAULT_SETUP_GUIDE.steps,
-      ...(saved.steps || {}),
-    },
-  };
+  const settings = await getSettings(shop);
+  return settings.setupGuide;
 }
 
 /**
@@ -107,10 +195,7 @@ export async function getSetupGuide(shop) {
 export async function updateSetupGuideStep(shop, stepKey, value) {
   const current = await getSetupGuide(shop);
   current.steps[stepKey] = value;
-  return db.shopSettings.update({
-    where: { shop },
-    data: { setupGuide: current },
-  });
+  return saveSettings(shop, { setupGuide: current });
 }
 
 /**
@@ -119,11 +204,12 @@ export async function updateSetupGuideStep(shop, stepKey, value) {
 export async function dismissSetupGuide(shop) {
   const current = await getSetupGuide(shop);
   current.dismissed = true;
-  return db.shopSettings.update({
-    where: { shop },
-    data: { setupGuide: current },
-  });
+  return saveSettings(shop, { setupGuide: current });
 }
+
+// ---------------------------------------------------------------------------
+// Validation functions (pure, unchanged)
+// ---------------------------------------------------------------------------
 
 /**
  * Pure validation function.
@@ -132,13 +218,13 @@ export async function dismissSetupGuide(shop) {
  */
 export function validateSettings(input) {
   const errors = {};
-  const data   = {};
+  const data = {};
 
   // Booleans — switches send "on" when checked, absent (null) when not.
   const parseBool = (v) => v === "on" || v === "true" || v === true;
-  data.enabled              = parseBool(input.enabled);
+  data.enabled = parseBool(input.enabled);
   data.notificationsEnabled = parseBool(input.notificationsEnabled);
-  data.askReasons           = parseBool(input.askReasons);
+  data.askReasons = parseBool(input.askReasons);
 
   // Integers within ranges.
   const validateInt = (key, raw, [min, max]) => {
@@ -150,9 +236,9 @@ export function validateSettings(input) {
     }
     return n;
   };
-  data.boardExpiryDays  = validateInt("boardExpiryDays",  input.boardExpiryDays,  LIMITS.boardExpiryDays);
+  data.boardExpiryDays = validateInt("boardExpiryDays", input.boardExpiryDays, LIMITS.boardExpiryDays);
   data.maxItemsPerBoard = validateInt("maxItemsPerBoard", input.maxItemsPerBoard, LIMITS.maxItemsPerBoard);
-  data.maxSharesPerDay  = validateInt("maxSharesPerDay",  input.maxSharesPerDay,  LIMITS.maxSharesPerDay);
+  data.maxSharesPerDay = validateInt("maxSharesPerDay", input.maxSharesPerDay, LIMITS.maxSharesPerDay);
 
   // excludeTag — letters, numbers, hyphens, underscores only.
   const tag = String(input.excludeTag ?? "").trim();
@@ -181,7 +267,7 @@ export function validateSettings(input) {
     if (val.length > LIMITS.copyMaxLength) {
       errors[`copy.${key}`] = `Must be ${LIMITS.copyMaxLength} characters or fewer.`;
     } else {
-      copy[key] = val; // empty string means "use default" (filtered in getSettings)
+      copy[key] = val;
     }
   }
   // Reject unknown copy keys.
@@ -197,21 +283,17 @@ export function validateSettings(input) {
 
 /**
  * Validate general settings (a subset of fields).
- * @param {Record<string, unknown>} input
- * @returns {{ data: object, errors: Record<string, string> }}
  */
 export function validateGeneralSettings(input) {
   const errors = {};
   const data = {};
 
-  // Boolean
   const parseBool = (v) => v === "on" || v === "true" || v === true;
   data.enabled = parseBool(input.enabled);
   data.allowHidePrices = parseBool(input.allowHidePrices);
   data.hidePricesDefault = parseBool(input.hidePricesDefault);
   data.allowGroupLinks = parseBool(input.allowGroupLinks);
 
-  // Integers within ranges.
   const validateInt = (key, raw, [min, max]) => {
     const trimmed = String(raw ?? "").trim();
     const n = parseInt(trimmed, 10);
@@ -225,7 +307,6 @@ export function validateGeneralSettings(input) {
   data.maxItemsPerBoard = validateInt("maxItemsPerBoard", input.maxItemsPerBoard, LIMITS.maxItemsPerBoard);
   data.maxSharesPerDay = validateInt("maxSharesPerDay", input.maxSharesPerDay, LIMITS.maxSharesPerDay);
 
-  // excludeTag
   const tag = String(input.excludeTag ?? "").trim();
   if (tag.length > LIMITS.excludeTagMaxLength) {
     errors.excludeTag = `Must be ${LIMITS.excludeTagMaxLength} characters or fewer.`;
@@ -240,8 +321,6 @@ export function validateGeneralSettings(input) {
 
 /**
  * Validate vote page copy settings.
- * @param {Record<string, unknown>} input
- * @returns {{ data: object, errors: Record<string, string> }}
  */
 export function validateVotePageSettings(input) {
   const errors = {};
@@ -256,7 +335,6 @@ export function validateVotePageSettings(input) {
     }
   }
 
-  // askReasons toggle
   const parseBool = (v) => v === "on" || v === "true" || v === true;
   const data = {
     copy,
@@ -268,8 +346,6 @@ export function validateVotePageSettings(input) {
 
 /**
  * Validate notification settings.
- * @param {Record<string, unknown>} input
- * @returns {{ data: object, errors: Record<string, string> }}
  */
 export function validateNotificationSettings(input) {
   const errors = {};
@@ -283,8 +359,6 @@ export function validateNotificationSettings(input) {
 
 /**
  * Validate customer/tagging settings.
- * @param {Record<string, unknown>} input
- * @returns {{ data: object, errors: Record<string, string> }}
  */
 export function validateCustomerSettings(input) {
   const errors = {};
@@ -310,19 +384,14 @@ const CHIP_LIMITS = {
   codeMaxLength: 30,
 };
 
-// Valid chip label pattern: letters, numbers, spaces, & - '
 const CHIP_LABEL_PATTERN = /^[a-zA-Z0-9 &'-]+$/;
 
-/**
- * Generate a unique code from label. Lowercase, a-z0-9_, max 30 chars.
- * Adds numeric suffix if code already exists in the list.
- */
 function generateCode(label, existingCodes) {
   let base = label
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "_")
     .replace(/^_|_$/g, "")
-    .slice(0, CHIP_LIMITS.codeMaxLength - 2); // leave room for suffix
+    .slice(0, CHIP_LIMITS.codeMaxLength - 2);
   if (!base) base = "chip";
 
   let code = base;
@@ -330,16 +399,13 @@ function generateCode(label, existingCodes) {
   while (existingCodes.has(code)) {
     code = `${base}_${suffix}`;
     suffix++;
-    if (suffix > 99) break; // safety
+    if (suffix > 99) break;
   }
   return code.slice(0, CHIP_LIMITS.codeMaxLength);
 }
 
 /**
  * Validate and transform reasonChips input.
- * @param {object} input - { pass: [...], maybe: [...] }
- * @param {object} currentChips - Existing chips (to preserve codes)
- * @returns {{ data: object, errors: Record<string, string> }}
  */
 export function validateReasonChips(input, currentChips) {
   const errors = {};
@@ -352,7 +418,6 @@ export function validateReasonChips(input, currentChips) {
       continue;
     }
 
-    // Build map of existing codes for this list
     const existingMap = new Map();
     for (const chip of currentChips?.[listKey] || []) {
       if (chip.code) existingMap.set(chip.code, chip);
@@ -365,7 +430,6 @@ export function validateReasonChips(input, currentChips) {
       const chip = inputList[i];
       const prefix = `reasonChips.${listKey}[${i}]`;
 
-      // Validate label
       const label = String(chip?.label ?? "").trim();
       if (label.length < CHIP_LIMITS.labelMinLength) {
         errors[`${prefix}.label`] = `Label must be at least ${CHIP_LIMITS.labelMinLength} characters.`;
@@ -380,23 +444,19 @@ export function validateReasonChips(input, currentChips) {
         continue;
       }
 
-      // Determine code: use existing if provided and valid, else generate
       let code = chip?.code;
       const isNew = !code || !existingMap.has(code);
 
       if (isNew) {
-        // New chip: generate code
         code = generateCode(label, new Set([...existingMap.keys(), ...newCodes]));
       }
 
-      // Check code uniqueness in this list
       if (newCodes.has(code)) {
         errors[`${prefix}.code`] = "Duplicate code in list.";
         continue;
       }
       newCodes.add(code);
 
-      // Validate active
       const active = chip?.active === true || chip?.active === "true";
       if (active) {
         activeCount++;
@@ -413,20 +473,33 @@ export function validateReasonChips(input, currentChips) {
   return { data, errors };
 }
 
-/** Upsert settings row for a shop. */
-export async function saveSettings(shop, data) {
-  return db.shopSettings.upsert({
-    where:  { shop },
-    update: data,
-    create: { shop, ...data },
-  });
-}
+// ---------------------------------------------------------------------------
+// Save settings (upsert to metaobject)
+// ---------------------------------------------------------------------------
 
+/**
+ * Save settings to pvb_settings metaobject.
+ * Creates the entry on first save; if create fails (TAKEN), reads and updates.
+ * Partial writes: only sends changed fields.
+ */
+export async function saveSettings(shop, data) {
+  const admin = await getAdminClient(shop);
+
+  // Always include shop field
+  const toSave = { shop, ...data };
+
+  // Upsert (metaobjectUpsert creates if missing, updates if exists)
+  const result = await upsert(admin, "pvb_settings", "main", toSave);
+
+  // Update cache with merged result
+  const merged = mergeWithDefaults(result);
+  setCache(shop, merged);
+
+  return result;
+}
 
 /**
  * Saves the Klaviyo private API key (encrypted).
- * @param {string} shop
- * @param {string} plainKey - The raw API key
  */
 export async function saveKlaviyoKey(shop, plainKey) {
   const encrypted = encrypt(plainKey);
@@ -436,19 +509,10 @@ export async function saveKlaviyoKey(shop, plainKey) {
 
   const last4 = plainKey.slice(-4);
 
-  return db.shopSettings.upsert({
-    where: { shop },
-    update: {
-      klaviyoKeyEncrypted: encrypted,
-      klaviyoKeyLast4: last4,
-      klaviyoConnectedAt: new Date(),
-    },
-    create: {
-      shop,
-      klaviyoKeyEncrypted: encrypted,
-      klaviyoKeyLast4: last4,
-      klaviyoConnectedAt: new Date(),
-    },
+  return saveSettings(shop, {
+    klaviyoKeyEncrypted: encrypted,
+    klaviyoKeyLast4: last4,
+    klaviyoConnectedAt: new Date(),
   });
 }
 
@@ -456,23 +520,66 @@ export async function saveKlaviyoKey(shop, plainKey) {
  * Removes the Klaviyo key from settings.
  */
 export async function removeKlaviyoKey(shop) {
-  return db.shopSettings.update({
-    where: { shop },
-    data: {
-      klaviyoKeyEncrypted: null,
-      klaviyoKeyLast4: null,
-      klaviyoConnectedAt: null,
-    },
+  return saveSettings(shop, {
+    klaviyoKeyEncrypted: null,
+    klaviyoKeyLast4: null,
+    klaviyoConnectedAt: null,
   });
 }
 
+// ---------------------------------------------------------------------------
+// Pixel state helpers (for pixel.server.js)
+// ---------------------------------------------------------------------------
+
+/**
+ * Get pixel-related fields from settings.
+ */
+export async function getPixelState(shop) {
+  const settings = await getSettings(shop);
+  return {
+    pixelId: settings.pixelId,
+    pixelSyncedAt: settings.pixelSyncedAt,
+    pixelKey: settings.pixelKey,
+    pixelIngestUrl: settings.pixelIngestUrl,
+  };
+}
+
+/**
+ * Save pixel-related fields.
+ */
+export async function savePixelState(shop, fields) {
+  return saveSettings(shop, fields);
+}
+
+// ---------------------------------------------------------------------------
+// Storefront sync state helpers (for storefront-config.server.js)
+// ---------------------------------------------------------------------------
+
+/**
+ * Get storefront sync state.
+ */
+export async function getStorefrontSyncState(shop) {
+  const settings = await getSettings(shop);
+  return {
+    storefrontSyncedVersion: settings.storefrontSyncedVersion,
+    storefrontSyncedAt: settings.storefrontSyncedAt,
+  };
+}
+
+/**
+ * Save storefront sync state.
+ */
+export async function saveStorefrontSyncState(shop, fields) {
+  return saveSettings(shop, fields);
+}
+
+// ---------------------------------------------------------------------------
+// Tag past board buyers (unchanged logic, uses Prisma for events)
+// ---------------------------------------------------------------------------
 
 /**
  * Tag past board buyers: backfill customerId on order events and tag customers.
- * Batches in 50s. Never throws; returns counts.
- * @param {string} shop
- * @param {object} admin - Shopify Admin API client
- * @returns {Promise<{ updated: number, guests: number, failed: number }>}
+ * Note: This still uses Prisma for analyticsEvent (H06 will migrate that).
  */
 export async function tagPastBoardBuyers(shop, admin) {
   const settings = await getSettings(shop);
@@ -480,7 +587,7 @@ export async function tagPastBoardBuyers(shop, admin) {
     return { updated: 0, guests: 0, failed: 0, skipped: true };
   }
 
-  // Find order events missing customerId
+  // Find order events missing customerId (still in Prisma until H06)
   const events = await db.analyticsEvent.findMany({
     where: {
       shop,
@@ -499,13 +606,11 @@ export async function tagPastBoardBuyers(shop, admin) {
   let guests = 0;
   let failed = 0;
 
-  // Batch in 50s
   for (let i = 0; i < events.length; i += 50) {
     const batch = events.slice(i, i + 50);
     const orderIds = batch.map((e) => e.orderId);
 
     try {
-      // Fetch orders with customer IDs
       const response = await admin.graphql(
         `query GetOrderCustomers($ids: [ID!]!) {
           nodes(ids: $ids) {
@@ -529,13 +634,11 @@ export async function tagPastBoardBuyers(shop, admin) {
         const customerId = node.customer?.id || null;
 
         if (customerId) {
-          // Update event with customerId
           await db.analyticsEvent.update({
             where: { id: event.id },
             data: { customerId },
           });
 
-          // Tag the customer using helper (checks userErrors)
           const tagResult = await addBuyerTag(admin, customerId, settings.buyerTag);
           if (tagResult.ok) {
             updated++;
@@ -543,8 +646,6 @@ export async function tagPastBoardBuyers(shop, admin) {
             failed++;
           }
         } else {
-          // Guest checkout: mark as processed with empty string so we don't
-          // re-query this order. Queries must exclude both null and "".
           await db.analyticsEvent.update({
             where: { id: event.id },
             data: { customerId: "" },

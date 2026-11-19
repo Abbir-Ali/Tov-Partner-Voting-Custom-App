@@ -32,6 +32,11 @@ const TEST_CUSTOMER_ID = "gid://shopify/Customer/10230090825813";
 // Dynamically import the store helper (ESM)
 const { getAdminClient } = await import("../app/services/admin-token.server.js");
 const {
+  getSettings,
+  saveSettings,
+  clearSettingsCache,
+} = await import("../app/models/settings.server.js");
+const {
   gql,
   getByHandle,
   findOne,
@@ -411,6 +416,46 @@ async function testGidRoundTrip() {
 }
 
 // ---------------------------------------------------------------------------
+// Test: Settings Model Round-Trip
+// ---------------------------------------------------------------------------
+
+async function testSettingsRoundTrip() {
+  console.log("\n📦 Testing settings model round-trip...");
+
+  // Read current value
+  let original;
+  await runTest("settings: read original", async () => {
+    original = await getSettings(TEST_SHOP);
+    if (!original) throw new Error("No settings found");
+  });
+
+  // Save a changed value
+  const testValue = original.maxSharesPerDay === 99 ? 20 : 99;
+  await runTest("settings: save changed value", async () => {
+    await saveSettings(TEST_SHOP, { maxSharesPerDay: testValue });
+  });
+
+  // Clear cache to force re-read from Shopify
+  await runTest("settings: clear cache", async () => {
+    clearSettingsCache(TEST_SHOP);
+  });
+
+  // Read back and verify
+  await runTest("settings: verify round-trip", async () => {
+    const readBack = await getSettings(TEST_SHOP);
+    if (readBack.maxSharesPerDay !== testValue) {
+      throw new Error(`Expected ${testValue}, got ${readBack.maxSharesPerDay}`);
+    }
+  });
+
+  // Restore original value
+  await runTest("settings: restore original", async () => {
+    await saveSettings(TEST_SHOP, { maxSharesPerDay: original.maxSharesPerDay });
+    clearSettingsCache(TEST_SHOP);
+  });
+}
+
+// ---------------------------------------------------------------------------
 // Main
 // ---------------------------------------------------------------------------
 
@@ -436,6 +481,9 @@ async function main() {
 
   // Test GID round-trip
   await testGidRoundTrip();
+
+  // Test settings model round-trip (cache clear + re-read)
+  await testSettingsRoundTrip();
 
   // Summary
   console.log("\n" + "=".repeat(60));
