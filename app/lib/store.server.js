@@ -47,6 +47,7 @@ const FIELD_SCHEMAS = {
   },
   pvb_board: {
     shop: "single_line_text_field",
+    board_ref: "single_line_text_field",
     owner_token: "single_line_text_field",
     creator_key: "single_line_text_field",
     customer_id: "single_line_text_field", // stored as numeric, accepts/returns gid
@@ -70,6 +71,7 @@ const FIELD_SCHEMAS = {
     expires_at: "date_time",
     created_at: "date_time",
     items: "json",
+    voter_handles: "json",
   },
   pvb_voter: {
     board_handle: "single_line_text_field",
@@ -82,6 +84,8 @@ const FIELD_SCHEMAS = {
     notify_attempts: "number_integer",
     notify_error_code: "single_line_text_field",
     votes: "json",
+    vote_writes: "number_integer",
+    vote_window_start: "date_time",
   },
   pvb_list: {
     customer_id: "single_line_text_field", // stored as numeric, accepts/returns gid

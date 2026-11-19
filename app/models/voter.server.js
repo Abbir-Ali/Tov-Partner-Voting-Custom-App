@@ -1,58 +1,19 @@
 /**
- * Voter model: personal and group voting links.
+ * Voter model on pvb_voter metaobject.
+ * Handle = voter token; board_handle = board's shareToken.
+ *
+ * H05b: voters on metaobjects. Votes stay where they are until H05c.
  */
-import db from "../db.server.js";
+
+import { getAdminClient } from "../services/admin-token.server.js";
+import { getByHandle, create, update, findMany, remove } from "../lib/store.server.js";
 import { newToken } from "../utils/tokens.server.js";
 import { pickAvatar } from "./avatars.shared.js";
+import { log } from "../utils/log.server.js";
 
 const NAME_RE = /^[\p{L} '-]+$/u;
 const MAX_NAME_LENGTH = 30;
-
-/**
- * Get used avatar keys for a board.
- */
-async function getUsedAvatars(boardId) {
-  const voters = await db.voter.findMany({
-    where: { boardId, avatarKey: { not: null } },
-    select: { avatarKey: true },
-  });
-  return voters.map((v) => v.avatarKey);
-}
-
-/**
- * Backfill avatars for voters on a board that have null avatarKey or removed keys.
- * Called once on first page load for legacy boards.
- * @param {string} boardId
- */
-export async function backfillBoardAvatars(boardId) {
-  // Find voters without avatar or with removed avatar key (e.g., "nia")
-  const REMOVED_KEYS = ["nia"];
-  const votersNeedingAvatar = await db.voter.findMany({
-    where: {
-      boardId,
-      OR: [
-        { avatarKey: null },
-        { avatarKey: { in: REMOVED_KEYS } },
-      ],
-    },
-    select: { id: true },
-    orderBy: { createdAt: "asc" },
-  });
-  if (votersNeedingAvatar.length === 0) return;
-
-  const usedKeys = await getUsedAvatars(boardId);
-  // Filter out removed keys from used list
-  const validUsedKeys = usedKeys.filter((k) => !REMOVED_KEYS.includes(k));
-
-  for (const voter of votersNeedingAvatar) {
-    const key = pickAvatar(voter.id, validUsedKeys);
-    await db.voter.update({
-      where: { id: voter.id },
-      data: { avatarKey: key },
-    });
-    validUsedKeys.push(key);
-  }
-}
+const REMOVED_AVATAR_KEYS = ["nia"];
 
 /**
  * Validate a voter first name.
@@ -77,225 +38,354 @@ export function validateVoterName(name) {
   return { value, error: null };
 }
 
+// ─── Helpers ─────────────────────────────────────────────────────────────────
+
+/**
+ * Get all voters for a board (personal from voter_handles + group from filter).
+ * Personal voters are loaded by handle (fast); group voters use board_handle filter (~3s lag).
+ * Returns deduped array ordered by: personal first (by position), then group (by createdAt).
+ *
+ * @param {object} admin - Admin client
+ * @param {string} boardHandle - The board's shareToken
+ * @param {string[]} voterHandles - Array of personal voter tokens from board.voterHandles
+ * @returns {Promise<object[]>}
+ */
+export async function getBoardVoters(admin, boardHandle, voterHandles = []) {
+  const seen = new Set();
+  const voters = [];
+
+  // Load personal voters by handle (fast path)
+  for (const token of voterHandles) {
+    if (seen.has(token)) continue;
+    const voter = await getByHandle(admin, "pvb_voter", token);
+    if (voter) {
+      seen.add(token);
+      voters.push({
+        ...voter,
+        id: token,
+        token,
+      });
+    }
+  }
+
+  // Load group voters by board_handle filter (~3s lag for new ones)
+  const groupResult = await findMany(admin, "pvb_voter", { boardHandle }, { first: 50 });
+  for (const voter of groupResult.items) {
+    const token = voter.handle || voter.id;
+    if (seen.has(token)) continue;
+    if (voter.kind !== "GROUP") continue; // Skip personal voters from filter (already loaded)
+    seen.add(token);
+    voters.push({
+      ...voter,
+      id: token,
+      token,
+    });
+  }
+
+  return voters;
+}
+
+// ─── Create ──────────────────────────────────────────────────────────────────
+
 /**
  * Create a PERSONAL voter for a board (used when sharing).
- * @param {string} boardId
- * @param {string} firstName
+ * @param {string} shop - Shop domain
+ * @param {string} boardHandle - The board's shareToken
+ * @param {string} firstName - Voter first name
  * @param {string[]} usedAvatars - Avatar keys already assigned on this board
- * @returns {Promise<{ id: string, token: string, avatarKey: string }>}
+ * @returns {Promise<{ token: string, firstName: string, avatarKey: string }>}
  */
-export async function createPersonalVoter(boardId, firstName, usedAvatars = []) {
-  const tempId = `temp-${Date.now()}-${Math.random()}`;
-  const avatarKey = pickAvatar(tempId, usedAvatars);
+export async function createPersonalVoter(shop, boardHandle, firstName, usedAvatars = []) {
+  const admin = await getAdminClient(shop);
+  const token = newToken();
+  const avatarKey = pickAvatar(`${boardHandle}-${firstName}`, usedAvatars);
 
-  const voter = await db.voter.create({
-    data: {
-      boardId,
-      token: newToken(),
-      firstName,
-      kind: "PERSONAL",
-      avatarKey,
-    },
-    select: { id: true, token: true, avatarKey: true },
-  });
-  return voter;
+  const voterData = {
+    boardHandle,
+    firstName,
+    kind: "PERSONAL",
+    avatarKey,
+    votes: {}, // Empty votes object for H05c
+  };
+
+  await create(admin, "pvb_voter", token, voterData);
+
+  return { token, firstName, avatarKey };
+}
+
+/**
+ * Create multiple personal voters for a board (batch for createBoard).
+ * Returns created voters or throws on failure after cleanup.
+ *
+ * @param {string} shop
+ * @param {string} boardHandle
+ * @param {Array<{name: string}>} voterNames
+ * @returns {Promise<Array<{token: string, firstName: string, avatarKey: string}>>}
+ */
+export async function createPersonalVoters(shop, boardHandle, voterNames) {
+  const admin = await getAdminClient(shop);
+  const created = [];
+  const usedAvatars = [];
+
+  try {
+    for (const { name } of voterNames) {
+      const token = newToken();
+      const avatarKey = pickAvatar(`${boardHandle}-${name}`, usedAvatars);
+      usedAvatars.push(avatarKey);
+
+      const voterData = {
+        boardHandle,
+        firstName: name,
+        kind: "PERSONAL",
+        avatarKey,
+        votes: {},
+      };
+
+      await create(admin, "pvb_voter", token, voterData);
+      created.push({ token, firstName: name, avatarKey });
+    }
+    return created;
+  } catch (err) {
+    // Rollback: delete all created voters
+    for (const v of created) {
+      try {
+        await remove(admin, "pvb_voter", v.token);
+      } catch {
+        // Ignore cleanup errors
+      }
+    }
+    throw err;
+  }
 }
 
 /**
  * Join a group board (create GROUP voter).
- * @param {string} boardId
+ * Race condition: another voter may join between count and create, allowing one extra.
+ * Accepted per H05-rules.md.
+ *
+ * @param {string} shop
+ * @param {string} boardHandle
  * @param {string} firstName
  * @param {number} maxVoters
- * @returns {Promise<{ voter?: { id: string, token: string, avatarKey: string }, error?: string }>}
+ * @param {string[]} voterHandles - Personal voter tokens from board
+ * @returns {Promise<{ voter?: { token: string, firstName: string, avatarKey: string }, error?: string }>}
  */
-export async function joinGroupBoard(boardId, firstName, maxVoters = 5) {
+export async function joinGroupBoard(shop, boardHandle, firstName, maxVoters = 5, voterHandles = []) {
+  const admin = await getAdminClient(shop);
+
   // Count existing voters
-  const count = await db.voter.count({ where: { boardId } });
-  if (count >= maxVoters) {
+  const voters = await getBoardVoters(admin, boardHandle, voterHandles);
+  if (voters.length >= maxVoters) {
     return { error: "This board already has the maximum number of voters." };
   }
 
-  // Get used avatars for this board
-  const usedAvatars = await getUsedAvatars(boardId);
-  const tempId = `group-${Date.now()}-${Math.random()}`;
-  const avatarKey = pickAvatar(tempId, usedAvatars);
+  // Get used avatars
+  const usedAvatars = voters
+    .map((v) => v.avatarKey)
+    .filter((k) => k && !REMOVED_AVATAR_KEYS.includes(k));
 
-  const voter = await db.voter.create({
-    data: {
-      boardId,
-      token: newToken(),
-      firstName,
-      kind: "GROUP",
-      avatarKey,
-    },
-    select: { id: true, token: true, avatarKey: true },
-  });
-  return { voter };
+  const token = newToken();
+  const avatarKey = pickAvatar(`group-${Date.now()}-${Math.random()}`, usedAvatars);
+
+  const voterData = {
+    boardHandle,
+    firstName,
+    kind: "GROUP",
+    avatarKey,
+    votes: {},
+  };
+
+  try {
+    await create(admin, "pvb_voter", token, voterData);
+  } catch (err) {
+    log.error("voter.join_failed", { shop, code: err.code || "create_error" });
+    return { error: "Could not join the board. Try again." };
+  }
+
+  return { voter: { token, firstName, avatarKey } };
 }
 
+// ─── Queries ─────────────────────────────────────────────────────────────────
+
 /**
- * Get voter by token.
+ * Get voter by token (handle).
+ * Includes the board data needed for vote pages.
+ *
+ * @param {string} shop
  * @param {string} token
  * @returns {Promise<object|null>}
  */
-export async function getVoterByToken(token) {
+export async function getVoterByToken(shop, token) {
   if (typeof token !== "string" || !token) return null;
-  return db.voter.findUnique({
-    where: { token },
-    include: {
-      board: {
-        select: {
-          id: true,
-          shop: true,
-          ownerFirstName: true,
-          name: true,
-          note: true,
-          status: true,
-          hidePrices: true,
-          expiresAt: true,
-          shareToken: true,
-          _count: { select: { voters: true } },
-          items: {
-            orderBy: { position: "asc" },
-            select: {
-              id: true,
-              productId: true,
-              variantId: true,
-            },
-          },
-        },
-      },
+
+  const admin = await getAdminClient(shop);
+  const voter = await getByHandle(admin, "pvb_voter", token);
+  if (!voter) return null;
+
+  // Load the board by boardHandle
+  const { getBoardByShareToken } = await import("./board.server.js");
+  const board = await getBoardByShareToken(shop, voter.boardHandle);
+  if (!board) return null;
+
+  // Get voter count for the board
+  const voters = await getBoardVoters(admin, voter.boardHandle, board.voterHandles || []);
+
+  return {
+    ...voter,
+    id: token,
+    token,
+    board: {
+      ...board,
+      _count: { voters: voters.length },
     },
-  });
+  };
 }
 
 /**
- * Get board by group token (for group join).
- * @param {string} groupToken
- * @returns {Promise<object|null>}
+ * Set voter openedAt to now if it is currently null.
+ * @param {string} shop
+ * @param {string} voterToken
+ * @returns {Promise<boolean>} true if updated, false if already set
  */
-export async function getBoardByGroupToken(groupToken) {
-  if (typeof groupToken !== "string" || !groupToken) return null;
-  return db.board.findUnique({
-    where: { groupToken },
-    select: {
-      id: true,
-      shop: true,
-      shareToken: true,
-      ownerFirstName: true,
-      status: true,
-      hidePrices: true,
-      maxVoters: true,
-      expiresAt: true,
-      _count: { select: { voters: true } },
-    },
-  });
-}
+export async function setVoterOpenedAt(shop, voterToken) {
+  const admin = await getAdminClient(shop);
+  const voter = await getByHandle(admin, "pvb_voter", voterToken);
 
-/**
- * Mark voter as opened (first visit to vote page).
- * @param {string} voterId
- */
-export async function setVoterOpenedAt(voterId) {
-  await db.voter.update({
-    where: { id: voterId },
-    data: { openedAt: new Date() },
-  });
+  if (!voter) return false;
+  if (voter.openedAt) return false;
+
+  await update(admin, "pvb_voter", voter.id, { openedAt: new Date() });
+  return true;
 }
 
 /**
  * Mark voter as completed (all items voted).
- * Also updates board status and votingCompletedAt if this is the first completion.
- * @param {string} voterId
- * @param {string} boardId
+ *
+ * @param {string} shop
+ * @param {string} voterToken
  */
-export async function setVoterCompleted(voterId, boardId) {
+export async function setVoterCompleted(shop, voterToken) {
+  const admin = await getAdminClient(shop);
+  const voter = await getByHandle(admin, "pvb_voter", voterToken);
+  if (!voter) return false;
+
   const now = new Date();
 
-  await db.$transaction([
-    db.voter.update({
-      where: { id: voterId },
-      data: { completedAt: now },
-    }),
-    // Update board status to VOTED if this is the first voter to complete
-    db.board.updateMany({
-      where: {
-        id: boardId,
-        status: "SHARED",
-        votingCompletedAt: null,
-      },
-      data: {
-        status: "VOTED",
-        votingCompletedAt: now,
-      },
-    }),
-  ]);
+  // Update voter
+  await update(admin, "pvb_voter", voter.id, { completedAt: now });
+  // Board status is derived from voters (Rule 4), not stored
+  return true;
 }
 
 /**
  * Get votes for a board by all voters who have completed.
  * Used for thank-you screen group summary.
- * @param {string} boardId
+ *
+ * H05c: Votes will move to voter entries. For now, still reads from Prisma.
+ *
+ * @param {string} shop
+ * @param {string} boardHandle
+ * @param {string[]} voterHandles
  * @returns {Promise<Map<string, Array<{ voterFirstName, voterId, verdict, reason, reasonText }>>>}
  */
-export async function getCompletedVotes(boardId) {
-  const votes = await db.vote.findMany({
-    where: {
-      boardItem: { boardId },
-      voter: { completedAt: { not: null } },
-    },
-    select: {
-      boardItemId: true,
-      verdict: true,
-      reason: true,
-      reasonText: true,
-      voter: {
-        select: { id: true, firstName: true },
-      },
-    },
-  });
+export async function getCompletedVotes(shop, boardHandle, voterHandles) {
+  const admin = await getAdminClient(shop);
+  const voters = await getBoardVoters(admin, boardHandle, voterHandles);
 
-  // Group by boardItemId
+  // H05c: Read votes from voter.votes JSON. For now, return empty.
+  // This will be populated from Prisma in the calling code until H05c.
   const byItem = new Map();
-  for (const v of votes) {
-    const list = byItem.get(v.boardItemId) || [];
-    list.push({
-      voterId: v.voter.id,
-      voterFirstName: v.voter.firstName,
-      verdict: v.verdict,
-      reason: v.reason,
-      reasonText: v.reasonText,
-    });
-    byItem.set(v.boardItemId, list);
+
+  // Get completed voters and their votes from the votes JSON field
+  for (const voter of voters) {
+    if (!voter.completedAt) continue;
+    const votes = voter.votes || {};
+
+    for (const [variantId, voteData] of Object.entries(votes)) {
+      const list = byItem.get(variantId) || [];
+      list.push({
+        voterId: voter.token,
+        voterFirstName: voter.firstName,
+        verdict: voteData.verdict,
+        reason: voteData.reason || null,
+        reasonText: voteData.reasonText || null,
+      });
+      byItem.set(variantId, list);
+    }
   }
+
   return byItem;
 }
 
 /**
  * Get voter stats for a board (for thank-you screen).
- * @param {string} boardId
+ * @param {string} shop
+ * @param {string} boardHandle
+ * @param {string[]} voterHandles
  * @returns {Promise<{ total: number, completed: number }>}
  */
-export async function getVoterStats(boardId) {
-  const [total, completed] = await Promise.all([
-    db.voter.count({ where: { boardId } }),
-    db.voter.count({ where: { boardId, completedAt: { not: null } } }),
-  ]);
+export async function getVoterStats(shop, boardHandle, voterHandles) {
+  const admin = await getAdminClient(shop);
+  const voters = await getBoardVoters(admin, boardHandle, voterHandles);
+
+  const total = voters.length;
+  const completed = voters.filter((v) => v.completedAt).length;
+
   return { total, completed };
 }
 
 /**
+ * Backfill avatars for voters on a board that have null avatarKey or removed keys.
+ * Called once on first page load for legacy boards.
+ *
+ * @param {string} shop
+ * @param {string} boardHandle
+ * @param {string[]} voterHandles
+ */
+export async function backfillBoardAvatars(shop, boardHandle, voterHandles) {
+  const admin = await getAdminClient(shop);
+  const voters = await getBoardVoters(admin, boardHandle, voterHandles);
+
+  // Find voters needing avatar
+  const needingAvatar = voters.filter(
+    (v) => !v.avatarKey || REMOVED_AVATAR_KEYS.includes(v.avatarKey)
+  );
+  if (needingAvatar.length === 0) return;
+
+  // Get currently valid used keys
+  const validUsedKeys = voters
+    .map((v) => v.avatarKey)
+    .filter((k) => k && !REMOVED_AVATAR_KEYS.includes(k));
+
+  for (const voter of needingAvatar) {
+    const key = pickAvatar(voter.token, validUsedKeys);
+    await update(admin, "pvb_voter", voter.id, { avatarKey: key });
+    validUsedKeys.push(key);
+  }
+}
+
+/**
  * Build group summary for thank-you screen.
- * @param {string} boardId
- * @param {string} currentVoterId - The voter viewing the summary
+ *
+ * @param {string} shop
+ * @param {string} boardHandle
+ * @param {string} currentVoterToken - The voter viewing the summary
  * @param {Array<{id: string, title: string}>} items - Board items with titles
  * @param {string} shopperFirstName - The board owner's first name
+ * @param {string[]} voterHandles
  * @returns {Promise<{votersDone: number, votersInvited: number, shopperFirstName: string, items: Array}>}
  */
-export async function buildGroupSummary(boardId, currentVoterId, items, shopperFirstName = "The shopper") {
+export async function buildGroupSummary(
+  shop,
+  boardHandle,
+  currentVoterToken,
+  items,
+  shopperFirstName = "The shopper",
+  voterHandles = []
+) {
   const [stats, completedVotesMap] = await Promise.all([
-    getVoterStats(boardId),
-    getCompletedVotes(boardId),
+    getVoterStats(shop, boardHandle, voterHandles),
+    getCompletedVotes(shop, boardHandle, voterHandles),
   ]);
 
   const isSingleVoter = stats.total === 1;
@@ -311,8 +401,8 @@ export async function buildGroupSummary(boardId, currentVoterId, items, shopperF
     const passes = votes.filter((v) => v.verdict === "PASS");
 
     // Find my vote and others
-    const myVote = votes.find((v) => v.voterId === currentVoterId);
-    const others = votes.filter((v) => v.voterId !== currentVoterId);
+    const myVote = votes.find((v) => v.voterId === currentVoterToken);
+    const others = votes.filter((v) => v.voterId !== currentVoterToken);
 
     let line = "";
     let tag = "";
@@ -399,4 +489,100 @@ function joinNames(first, rest) {
   if (rest.length === 0) return first;
   if (rest.length === 1) return `${first} and ${rest[0]}`;
   return `${first}, ${rest.slice(0, -1).join(", ")} and ${rest[rest.length - 1]}`;
+}
+
+// ─── Notification helpers ────────────────────────────────────────────────────
+
+/**
+ * Get voter for notification (with board data).
+ * @param {string} shop
+ * @param {string} voterToken
+ * @returns {Promise<object|null>}
+ */
+export async function getVoterForNotify(shop, voterToken) {
+  const admin = await getAdminClient(shop);
+  const voter = await getByHandle(admin, "pvb_voter", voterToken);
+  if (!voter) return null;
+
+  // Load board
+  const { getBoardByShareToken } = await import("./board.server.js");
+  const board = await getBoardByShareToken(shop, voter.boardHandle);
+  if (!board) return null;
+
+  // Get voter count
+  const voters = await getBoardVoters(admin, voter.boardHandle, board.voterHandles || []);
+
+  return {
+    ...voter,
+    id: voterToken,
+    token: voterToken,
+    board: {
+      ...board,
+      _count: { voters: voters.length },
+    },
+  };
+}
+
+/**
+ * Update voter notification status.
+ * @param {string} shop
+ * @param {string} voterToken
+ * @param {object} data - { notifiedAt?, notifyAttempts?, notifyErrorCode? }
+ */
+export async function updateVoterNotify(shop, voterToken, data) {
+  const admin = await getAdminClient(shop);
+  const voter = await getByHandle(admin, "pvb_voter", voterToken);
+  if (!voter) return;
+
+  const updateData = {};
+
+  if (data.notifiedAt !== undefined) updateData.notifiedAt = data.notifiedAt;
+  if (data.notifyAttempts !== undefined) updateData.notifyAttempts = data.notifyAttempts;
+  if (data.notifyErrorCode !== undefined) updateData.notifyErrorCode = data.notifyErrorCode;
+
+  if (Object.keys(updateData).length > 0) {
+    await update(admin, "pvb_voter", voter.id, updateData);
+  }
+}
+
+/**
+ * Get pending notifications for a shop.
+ * H05c: Needs shop filter on voters or board iteration.
+ * For now returns empty - notification retry happens via board iteration elsewhere.
+ */
+export async function getPendingNotifications() {
+  // H05c: Implement when adding shop field to voters or iterating boards
+  return [];
+}
+
+/**
+ * Count completed voters for a board.
+ * @param {string} shop
+ * @param {string} boardHandle
+ * @param {string[]} voterHandles
+ * @returns {Promise<number>}
+ */
+export async function countCompletedVoters(shop, boardHandle, voterHandles) {
+  const admin = await getAdminClient(shop);
+  const voters = await getBoardVoters(admin, boardHandle, voterHandles);
+  return voters.filter((v) => v.completedAt).length;
+}
+
+/**
+ * Delete voters for a board (cleanup on board deletion).
+ * @param {string} shop
+ * @param {string} boardHandle
+ * @param {string[]} voterHandles
+ */
+export async function deleteVotersForBoard(shop, boardHandle, voterHandles) {
+  const admin = await getAdminClient(shop);
+  const voters = await getBoardVoters(admin, boardHandle, voterHandles);
+
+  for (const voter of voters) {
+    try {
+      await remove(admin, "pvb_voter", voter.token);
+    } catch {
+      // Ignore cleanup errors
+    }
+  }
 }

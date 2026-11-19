@@ -240,8 +240,8 @@ async function testType(typeTest) {
   // Filter lag ~3s after create, measured in filter-probe.mjs (19 Nov)
   if (filterField) {
     await runTest(`${type}: findOne(${filterField})`, async () => {
-      // Wait for filter index to catch up
-      await new Promise((r) => setTimeout(r, 3500));
+      // Wait for filter index to catch up (~3-5s lag, raised from 3.5s to reduce flakiness)
+      await new Promise((r) => setTimeout(r, 5000));
       let filterValue = created[filterField];
       if (!filterValue) throw new Error(`No value for ${filterField}`);
       // For customerId fields, filter by numeric ID (what's stored)
@@ -397,8 +397,8 @@ async function testGidRoundTrip() {
 
   // Find by numeric customerId (what's actually stored)
   await runTest("gid: findOne by numeric customerId", async () => {
-    // Wait for filter index (filter lag ~3s, measured in filter-probe.mjs 19 Nov)
-    await new Promise((r) => setTimeout(r, 3500));
+    // Wait for filter index (~3-5s lag, raised from 3.5s to reduce flakiness)
+    await new Promise((r) => setTimeout(r, 5000));
     // Extract numeric ID from gid for filter
     const numericId = TEST_CUSTOMER_ID.replace(/^gid:\/\/shopify\/Customer\//, "");
     const found = await findOne(admin, "pvb_list", { customerId: numericId });

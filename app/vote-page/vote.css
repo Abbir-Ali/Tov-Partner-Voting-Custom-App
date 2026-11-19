@@ -38,8 +38,9 @@ html,body{margin:0;padding:0;background:var(--s);min-height:100dvh;font-family:M
 .pvb-card.dragging{cursor:grabbing}
 .pvb-card.exit{transition:transform .25s ease-out,opacity .25s ease-out;pointer-events:none}
 .pvb-card.spring-back{transition:transform .3s cubic-bezier(.2,.8,.2,1)}
-.pvb-card-image{flex:1;background:var(--c);display:flex;align-items:center;justify-content:center;padding:16px;position:relative;min-height:0}
+.pvb-card-image{flex:1;background:var(--c);display:flex;align-items:center;justify-content:center;padding:16px;position:relative;min-height:200px}
 .pvb-card-image img{max-width:100%;max-height:100%;object-fit:contain;mix-blend-mode:multiply}
+.pvb-card-image img[src=""]{display:none}
 .pvb-card-label{position:absolute;padding:6px 12px;border:2px solid;border-radius:8px;font-size:15px;font-weight:700;text-transform:uppercase;letter-spacing:.045em;opacity:0;pointer-events:none;background:rgba(254,251,246,0.9);transform-origin:center}
 .pvb-card-label.love{top:16px;left:16px;color:var(--f);border-color:var(--f);transform:rotate(-12deg)}
 .pvb-card-label.pass{top:16px;right:16px;color:var(--r);border-color:var(--r);transform:rotate(12deg)}

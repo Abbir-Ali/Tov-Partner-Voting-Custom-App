@@ -9,7 +9,7 @@
 
 import { authenticate } from "../shopify.server.js";
 import { getSettings } from "../models/settings.server.js";
-import { submitVote, VOTE_ERRORS } from "../models/vote.server.js";
+import { submitVote, postProcessVote, VOTE_ERRORS } from "../models/vote.server.js";
 import { log } from "../utils/log.server.js";
 
 const MAX_BODY_SIZE = 1024; // 1 KB
@@ -107,11 +107,23 @@ export async function action({ request, params }) {
     total: result.data.total,
   });
 
-  if (result.data.complete) {
+  // Post-process completion (notification, events, group summary) outside the lock
+  let groupSummary = null;
+  if (result._postProcess) {
+    groupSummary = await postProcessVote(shop, result.data);
     log.info("vote.completed", { shop, total: result.data.total });
   }
 
-  return json(result.data, 200);
+  // Build response
+  const response = {
+    voted: result.data.voted,
+    total: result.data.total,
+    complete: result.data.voterCompleted,
+    counts: result.data.counts,
+    groupSummary,
+  };
+
+  return json(response, 200);
 }
 
 // No loader - POST only

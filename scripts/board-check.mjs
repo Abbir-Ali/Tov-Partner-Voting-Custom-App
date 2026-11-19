@@ -34,6 +34,7 @@ const {
   getBoardByOwnerToken,
   getBoardByGroupToken,
   getBoardByRef,
+  invalidateBoardCache,
 } = await import("../app/models/board.server.js");
 const {
   getVoterByToken,
@@ -45,6 +46,7 @@ const {
   submitVote,
   deleteVote,
   getVotesForVoter,
+  postProcessVote,
 } = await import("../app/models/vote.server.js");
 const { getByHandle, remove } = await import("../app/lib/store.server.js");
 const { getAdminClient } = await import("../app/services/admin-token.server.js");
@@ -124,6 +126,27 @@ async function main() {
     console.log(`    voterTokens: ${voterTokens.map((v) => v.name).join(", ")}`);
   });
 
+  // Verify all created tokens load by handle
+  await runTest("verify tokens by handle", async () => {
+    // shareToken (board handle)
+    const boardLoaded = await getByHandle(admin, "pvb_board", shareToken);
+    if (!boardLoaded) throw new Error(`Board not found by shareToken handle`);
+    if (boardLoaded.handle !== shareToken) throw new Error(`Board handle mismatch: ${boardLoaded.handle} vs ${shareToken}`);
+
+    // ownerToken is stored on board, not a separate entry
+    if (boardLoaded.ownerToken !== ownerToken) throw new Error(`ownerToken mismatch on board`);
+
+    // groupToken is stored on board
+    if (boardLoaded.groupToken !== groupToken) throw new Error(`groupToken mismatch on board`);
+
+    // Voter tokens (voter handles)
+    for (const v of voterTokens) {
+      const voterLoaded = await getByHandle(admin, "pvb_voter", v.token);
+      if (!voterLoaded) throw new Error(`Voter not found by token handle: ${v.token}`);
+      if (voterLoaded.handle !== v.token) throw new Error(`Voter handle mismatch: ${voterLoaded.handle} vs ${v.token}`);
+    }
+  });
+
   // Test 2: Load by various tokens
   console.log("\n📦 Test 2: Load by various tokens...");
 
@@ -144,6 +167,17 @@ async function main() {
     const loaded = await getBoardByGroupToken(TEST_SHOP, groupToken, shareToken);
     if (!loaded) throw new Error("Not found");
     if (loaded.groupToken !== groupToken) throw new Error("groupToken mismatch");
+  });
+
+  // Wrong token tests
+  await runTest("wrong ownerToken refused", async () => {
+    const loaded = await getBoardByOwnerToken(TEST_SHOP, "wrong_owner_token_12345678", shareToken);
+    if (loaded !== null) throw new Error("Expected null for wrong ownerToken");
+  });
+
+  await runTest("wrong groupToken refused", async () => {
+    const loaded = await getBoardByGroupToken(TEST_SHOP, "wrong_group_token_12345678", shareToken);
+    if (loaded !== null) throw new Error("Expected null for wrong groupToken");
   });
 
   // Test 3: 3 parallel votes
@@ -202,6 +236,10 @@ async function main() {
     if (!result.ok) throw new Error(`Final vote failed: ${result.error?.code}`);
     // Voting completes automatically when all items voted
     if (!result.data?.voterCompleted) throw new Error("Expected voterCompleted=true on last vote");
+    // Call postProcessVote to trigger notification
+    if (result._postProcess) {
+      await postProcessVote(result._postProcess.shop, result._postProcess.result);
+    }
   });
 
   // Test 5: Verify voter 1 completed
@@ -209,6 +247,51 @@ async function main() {
   await runTest("voter 1 completed", async () => {
     const voter = await getVoterByToken(TEST_SHOP, voter1Token);
     if (!voter.completedAt) throw new Error("completedAt not set");
+  });
+
+  // Test 5b: Locked after completion (no more votes/undos)
+  await runTest("vote locked after completion", async () => {
+    const items = board.items;
+    const result = await submitVote({
+      shop: TEST_SHOP,
+      voterToken: voter1Token,
+      itemId: items[0].id,
+      verdict: "MAYBE",
+      reason: null,
+      reasonText: null,
+      settings,
+    });
+    if (result.ok) throw new Error("Expected vote to be rejected after completion");
+    if (result.error?.code !== "locked") throw new Error(`Expected locked error, got ${result.error?.code}`);
+  });
+
+  await runTest("undo locked after completion", async () => {
+    const items = board.items;
+    const result = await deleteVote({
+      shop: TEST_SHOP,
+      voterToken: voter1Token,
+      itemId: items[0].id,
+    });
+    if (result.ok) throw new Error("Expected undo to be rejected after completion");
+    if (result.error?.code !== "locked") throw new Error(`Expected locked error, got ${result.error?.code}`);
+  });
+
+  // Test 5c: Notification path invoked (check attempt or skip)
+  await runTest("notification attempted after completion", async () => {
+    // Wait a moment for fire-and-forget to settle
+    await new Promise((r) => setTimeout(r, 500));
+
+    // Re-fetch voter to check notify fields
+    const voterObj = await getByHandle(admin, "pvb_voter", voter1Token);
+    if (!voterObj) throw new Error("Voter not found");
+
+    // Either notifiedAt is set (success) or notifyAttempts > 0 (failed attempt) or notifyErrorCode (skip reason)
+    const hasNotification = voterObj.notifiedAt || (voterObj.notifyAttempts && voterObj.notifyAttempts > 0) || voterObj.notifyErrorCode;
+    if (!hasNotification) {
+      throw new Error("Expected notifiedAt, notifyAttempts > 0, or notifyErrorCode after completion");
+    }
+    // Note: Klaviyo likely not configured, so expect a skip reason like no_key/no_email
+    console.log(`      notify: ${voterObj.notifiedAt ? "sent" : `skipped (${voterObj.notifyErrorCode || "attempts=" + voterObj.notifyAttempts})`}`);
   });
 
   // Test 6: Group join
@@ -292,6 +375,9 @@ async function main() {
       expiresAt: new Date(Date.now() - 1000), // 1 second in the past
     });
 
+    // Invalidate cache after direct update
+    invalidateBoardCache(TEST_SHOP, shareToken);
+
     const loaded = await getBoardByShareToken(TEST_SHOP, shareToken);
     if (loaded !== null) {
       throw new Error("Expected null for expired board");
@@ -301,6 +387,9 @@ async function main() {
     await upsert(admin, "pvb_board", shareToken, {
       expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
     });
+
+    // Invalidate cache again
+    invalidateBoardCache(TEST_SHOP, shareToken);
   });
 
   // Test 9: getBoardByRef lookup

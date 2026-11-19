@@ -1,12 +1,23 @@
 import crypto from "node:crypto";
 
 /**
- * Returns a 192-bit URL-safe random token.
- * Lowercased because Shopify metaobject handles are always lowercase.
- * @returns {string} 32-char base64url token (lowercase)
+ * Returns a 32-char alphanumeric token (~165 bits entropy).
+ * Uses [a-z0-9] only for safe metaobject handles.
+ * @returns {string} 32-char lowercase alphanumeric token
  */
 export function newToken() {
-  return crypto.randomBytes(24).toString("base64url").toLowerCase();
+  const chars = "abcdefghijklmnopqrstuvwxyz0123456789";
+  const len = 32;
+  let result = "";
+  // Rejection sampling to avoid modulo bias
+  while (result.length < len) {
+    const byte = crypto.randomBytes(1)[0];
+    // 256 / 36 = 7.1, so accept bytes < 252 (7 * 36) for uniform distribution
+    if (byte < 252) {
+      result += chars[byte % 36];
+    }
+  }
+  return result;
 }
 
 /**

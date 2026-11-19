@@ -14,6 +14,35 @@ import { log } from "../utils/log.server.js";
 
 export { BOARD_LIMITS };
 
+// Board cache: 30s TTL, keyed by shop:handle
+const boardCache = new Map();
+const BOARD_CACHE_TTL = 30_000;
+
+function getBoardCacheKey(shop, handle) {
+  return `${shop}:${handle}`;
+}
+
+function getCachedBoard(shop, handle) {
+  const key = getBoardCacheKey(shop, handle);
+  const entry = boardCache.get(key);
+  if (!entry) return null;
+  if (Date.now() - entry.ts > BOARD_CACHE_TTL) {
+    boardCache.delete(key);
+    return null;
+  }
+  return entry.board;
+}
+
+function setCachedBoard(shop, handle, board) {
+  const key = getBoardCacheKey(shop, handle);
+  boardCache.set(key, { board, ts: Date.now() });
+}
+
+export function invalidateBoardCache(shop, handle) {
+  const key = getBoardCacheKey(shop, handle);
+  boardCache.delete(key);
+}
+
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
 // Letters, spaces, hyphens, apostrophes only (any script).
@@ -343,6 +372,7 @@ export async function createBoard({ shop, data, customerId, settings }) {
   // Update board with actual voter handles (tokens)
   const actualVoterHandles = createdVoters.map((v) => v.token);
   await update(admin, "pvb_board", createdBoard.id, { voterHandles: actualVoterHandles });
+  invalidateBoardCache(shop, shareToken);
 
   // Return shape matches old Prisma version
   const board = {
@@ -407,10 +437,20 @@ export async function countSharesToday(shop, ck) {
  * Always filters by shop. Only SHARED and VOTED boards are returned.
  * Expired boards return null per rule 7.
  *
+ * Uses 30s in-memory cache to reduce API calls on hot paths.
+ *
  * @returns {Promise<object|null>}
  */
 export async function getBoardByShareToken(shop, token) {
   if (typeof token !== "string" || !token) return null;
+
+  // Check cache first
+  const cached = getCachedBoard(shop, token);
+  if (cached) {
+    // Re-validate expiry on cached board
+    if (isExpired(cached)) return null;
+    return cached;
+  }
 
   const admin = await getAdminClient(shop);
   const board = await getByHandle(admin, "pvb_board", token);
@@ -421,11 +461,16 @@ export async function getBoardByShareToken(shop, token) {
   if (isExpired(board)) return null;
 
   // Add id = handle for compatibility
-  return {
+  const result = {
     ...board,
     id: token,
     shareToken: token,
   };
+
+  // Cache the result
+  setCachedBoard(shop, token, result);
+
+  return result;
 }
 
 /**
@@ -516,10 +561,12 @@ export async function getBoardByGroupToken(shop, token, handle = null) {
   if (!["SHARED", "VOTED"].includes(board.status)) return null;
   if (isExpired(board)) return null;
 
+  // Use board.handle as shareToken (metaobject handle = shareToken)
+  const actualShareToken = board.handle || handle;
   return {
     ...board,
-    id: board.shareToken || handle,
-    shareToken: board.shareToken || handle,
+    id: actualShareToken,
+    shareToken: actualShareToken,
   };
 }
 
@@ -568,6 +615,7 @@ export async function setPartnerOpenedAt(shop, boardHandle) {
   if (board.partnerOpenedAt) return false;
 
   await update(admin, "pvb_board", board.id, { partnerOpenedAt: new Date() });
+  invalidateBoardCache(shop, board.shareToken || board.handle);
   return true;
 }
 
