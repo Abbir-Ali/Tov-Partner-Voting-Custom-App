@@ -110,18 +110,24 @@ export async function processEvents(shop, events) {
     }
 
     // Rate limit: per-visitor if hash exists, per-shop for anonymous
-    if (visitorHash) {
-      const recentCount = await countRecentEvents(shop, visitorHash, RATE_LIMIT_MINUTES);
-      if (recentCount >= RATE_LIMIT_VISITOR) {
-        log.warn("events.dropped", { shop, reason: "rate_limit_visitor" });
-        continue;
+    // On DB error, skip event (treat as over limit) and continue
+    try {
+      if (visitorHash) {
+        const recentCount = await countRecentEvents(shop, visitorHash, RATE_LIMIT_MINUTES);
+        if (recentCount >= RATE_LIMIT_VISITOR) {
+          log.warn("events.dropped", { shop, reason: "rate_limit_visitor" });
+          continue;
+        }
+      } else {
+        const anonCount = await countRecentShopEvents(shop, RATE_LIMIT_MINUTES);
+        if (anonCount >= RATE_LIMIT_ANON) {
+          log.warn("events.dropped", { shop, reason: "rate_limit_anon" });
+          continue;
+        }
       }
-    } else {
-      const anonCount = await countRecentShopEvents(shop, RATE_LIMIT_MINUTES);
-      if (anonCount >= RATE_LIMIT_ANON) {
-        log.warn("events.dropped", { shop, reason: "rate_limit_anon" });
-        continue;
-      }
+    } catch {
+      log.warn("events.dropped", { shop, reason: "rate_check_failed" });
+      continue;
     }
 
     // Record event
