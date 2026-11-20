@@ -187,6 +187,16 @@ name = "Pixel Ingest URL"
 type = "single_line_text_field"
 description = "URL for pixel event ingestion"
 
+[metaobjects.app.pvb_settings.fields.wishlist_max_items]
+name = "Wishlist Max Items"
+type = "number_integer"
+description = "Maximum items per wishlist (default 200)"
+
+[metaobjects.app.pvb_settings.fields.wishlist_max_lists]
+name = "Wishlist Max Lists"
+type = "number_integer"
+description = "Maximum lists per customer (default 10)"
+
 # -----------------------------------------------------------------------------
 # pvb_board: One entry per board, handle = shareToken
 # -----------------------------------------------------------------------------

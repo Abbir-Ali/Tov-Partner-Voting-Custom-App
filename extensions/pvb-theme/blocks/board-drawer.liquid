@@ -5,6 +5,10 @@
 
 {% assign config_raw = app.metafields.pvb.config.value %}
 {% if config_raw != blank and config_raw.enabled %}
+  {% comment %} Load core.js externally (schema JS can't import it) {% endcomment %}
+  <script src="{{ 'pvb-core.js' | asset_url }}" defer></script>
+  {% comment %} Wishlist data for logged-in customers (site-wide) {% endcomment %}
+  {% render 'pvb-wishlist-data', config_raw: config_raw %}
   <div
     class="pvb-drawer"
     data-pvb-drawer

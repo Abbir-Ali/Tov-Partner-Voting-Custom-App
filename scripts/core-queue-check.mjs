@@ -1,0 +1,505 @@
+#!/usr/bin/env node
+/**
+ * Browser-level tests for core.js queue logic.
+ * Runs in Node with a minimal DOM stub.
+ *
+ * Tests:
+ * 1. First add sends 1 POST
+ * 2. Add→remove→add fast ends with server state "saved" and at most 3 requests
+ * 3. Failed POST rolls the overlay back
+ * 4. Reload with unconfirmed entry sends it
+ *
+ * Usage: node scripts/core-queue-check.mjs
+ */
+
+import { readFileSync } from "fs";
+import { fileURLToPath } from "url";
+import { dirname, join } from "path";
+import vm from "vm";
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const coreSource = readFileSync(join(__dirname, "..", "theme-src", "core.js"), "utf8");
+
+// Minimal DOM stub
+function createDOMStub(config = {}) {
+  const events = {};
+  const sessionData = {};
+  const localData = {};
+
+  const window = {
+    __pvb: undefined,
+    PVBBoard: undefined,
+    Shopify: { routes: { root: "/" }, analytics: { publish: () => {} } },
+    scrollY: 0,
+    scrollTo: () => {},
+    dispatchEvent: (e) => {
+      const handlers = events[e.type] || [];
+      handlers.forEach((h) => h(e));
+    },
+    addEventListener: (type, handler, opts) => {
+      events[type] = events[type] || [];
+      events[type].push(handler);
+    },
+    CustomEvent: class CustomEvent {
+      constructor(type, opts) {
+        this.type = type;
+        this.detail = opts?.detail;
+      }
+    },
+    location: { origin: "https://test.myshopify.com", host: "test.myshopify.com" },
+    URL: URL,
+  };
+
+  const document = {
+    getElementById: (id) => {
+      if (id === "pvb-wishlist-data" || id === "pvb-wishlist-data-fallback") {
+        if (!config.loggedIn) return null;
+        return {
+          textContent: JSON.stringify({
+            loggedIn: true,
+            items: config.serverItems || [],
+            maxItems: 200,
+          }),
+        };
+      }
+      return null;
+    },
+    body: { style: {} },
+    readyState: "complete",
+    addEventListener: () => {},
+  };
+
+  const sessionStorage = {
+    getItem: (k) => sessionData[k] || null,
+    setItem: (k, v) => { sessionData[k] = v; },
+    removeItem: (k) => { delete sessionData[k]; },
+  };
+
+  const localStorage = {
+    getItem: (k) => localData[k] || null,
+    setItem: (k, v) => { localData[k] = v; },
+    removeItem: (k) => { delete localData[k]; },
+  };
+
+  return { window, document, sessionStorage, localStorage, events, sessionData };
+}
+
+// Mock fetch
+function createFetchMock(responses = []) {
+  let callCount = 0;
+  const calls = [];
+
+  const fetch = (url, opts) => {
+    calls.push({ url, opts });
+    const idx = callCount++;
+    const resp = responses[idx] || { ok: true };
+    return Promise.resolve({
+      json: () => Promise.resolve(resp),
+    });
+  };
+
+  return { fetch, calls, getCallCount: () => callCount };
+}
+
+function loadCore(stub, fetchMock) {
+  // Make CustomEvent available globally in the context
+  class CustomEvent {
+    constructor(type, opts) {
+      this.type = type;
+      this.detail = opts?.detail;
+    }
+  }
+
+  const context = vm.createContext({
+    window: stub.window,
+    document: stub.document,
+    sessionStorage: stub.sessionStorage,
+    localStorage: stub.localStorage,
+    fetch: fetchMock.fetch,
+    console,
+    Date,
+    URL,
+    TextEncoder,
+    Promise,
+    Map,
+    CustomEvent,
+    performance: { now: () => Date.now() },
+  });
+
+  vm.runInContext(coreSource, context);
+  return stub.window.__pvb;
+}
+
+async function test(name, fn) {
+  try {
+    await fn();
+    console.log(`✓ ${name}`);
+    return true;
+  } catch (e) {
+    console.error(`✗ ${name}: ${e.message}`);
+    return false;
+  }
+}
+
+async function runTests() {
+  let passed = 0;
+  let failed = 0;
+
+  // Test 1: First add sends 1 POST
+  if (await test("First add sends 1 POST", async () => {
+    const stub = createDOMStub({ loggedIn: true, serverItems: [] });
+    const fetchMock = createFetchMock([{ ok: true, data: { count: 1, added: true } }]);
+    const pvb = loadCore(stub, fetchMock);
+
+    pvb.addItem({ variantId: "123", productId: "456", handle: "test" });
+
+    // Wait for fetch
+    await new Promise((r) => setTimeout(r, 50));
+
+    if (fetchMock.calls.length !== 1) {
+      throw new Error(`Expected 1 POST, got ${fetchMock.calls.length}`);
+    }
+    if (fetchMock.calls[0].opts.method !== "POST") {
+      throw new Error(`Expected POST, got ${fetchMock.calls[0].opts.method}`);
+    }
+  })) { passed++; } else { failed++; }
+
+  // Test 2: Add→remove→add fast ends with at most 3 requests
+  if (await test("Add→remove→add ends correctly", async () => {
+    const stub = createDOMStub({ loggedIn: true, serverItems: [] });
+    const responses = [
+      { ok: true, data: { count: 1, added: true } },
+      { ok: true, data: { count: 0, removed: true } },
+      { ok: true, data: { count: 1, added: true } },
+    ];
+    const fetchMock = createFetchMock(responses);
+    const pvb = loadCore(stub, fetchMock);
+
+    pvb.addItem({ variantId: "123", productId: "456", handle: "test" });
+    pvb.removeItem("123");
+    pvb.addItem({ variantId: "123", productId: "456", handle: "test" });
+
+    // Wait for all fetches
+    await new Promise((r) => setTimeout(r, 200));
+
+    if (fetchMock.calls.length > 3) {
+      throw new Error(`Expected at most 3 requests, got ${fetchMock.calls.length}`);
+    }
+
+    // Final state should be saved
+    if (!pvb.hasItem("123")) {
+      throw new Error("Item should be saved at end");
+    }
+  })) { passed++; } else { failed++; }
+
+  // Test 3: Failed POST rolls the overlay back
+  if (await test("Failed POST rolls back overlay", async () => {
+    const stub = createDOMStub({ loggedIn: true, serverItems: [] });
+    const fetchMock = createFetchMock([{ ok: false, error: "TEST_ERROR", code: "TEST_ERROR" }]);
+    const pvb = loadCore(stub, fetchMock);
+
+    let errorEvent = null;
+    stub.window.addEventListener("pvb:error", (e) => { errorEvent = e; });
+
+    pvb.addItem({ variantId: "123", productId: "456", handle: "test" });
+
+    // Initially shows saved (optimistic)
+    if (!pvb.hasItem("123")) {
+      throw new Error("Item should show saved optimistically");
+    }
+
+    // Wait for fetch to fail
+    await new Promise((r) => setTimeout(r, 50));
+
+    // After failure, should be rolled back
+    if (pvb.hasItem("123")) {
+      throw new Error("Item should be rolled back after failure");
+    }
+
+    if (!errorEvent) {
+      throw new Error("Error event should have been dispatched");
+    }
+  })) { passed++; } else { failed++; }
+
+  // Test 4: Reload with unconfirmed entry sends it
+  if (await test("Reload with unconfirmed entry sends it", async () => {
+    // First session: add item but don't wait for response
+    const stub1 = createDOMStub({ loggedIn: true, serverItems: [] });
+    // This fetch will "never complete" (simulating navigation away)
+    const fetchMock1 = createFetchMock([]);
+    fetchMock1.fetch = () => new Promise(() => {}); // Never resolves
+
+    const pvb1 = loadCore(stub1, fetchMock1);
+    pvb1.addItem({ variantId: "789", productId: "999", handle: "test" });
+
+    // Grab the overlay state
+    const overlayJson = stub1.sessionData["pvb:overlay:v1"];
+    if (!overlayJson) {
+      throw new Error("Overlay should be saved to sessionStorage");
+    }
+
+    const overlay = JSON.parse(overlayJson);
+    if (!overlay.adds || overlay.adds.length === 0) {
+      throw new Error("Overlay should have an unconfirmed add");
+    }
+    if (overlay.adds[0].c === true) {
+      throw new Error("Add should be unconfirmed (c !== true)");
+    }
+
+    // Second session: reload with same sessionStorage
+    const stub2 = createDOMStub({ loggedIn: true, serverItems: [] });
+    stub2.sessionData["pvb:overlay:v1"] = overlayJson;
+
+    const fetchMock2 = createFetchMock([{ ok: true, data: { count: 1, added: true } }]);
+    loadCore(stub2, fetchMock2);
+
+    // Wait for retry
+    await new Promise((r) => setTimeout(r, 50));
+
+    if (fetchMock2.calls.length !== 1) {
+      throw new Error(`Expected 1 retry POST, got ${fetchMock2.calls.length}`);
+    }
+  })) { passed++; } else { failed++; }
+
+  // Test 5: Add→remove (fast) ends with server "removed"
+  if (await test("Add→remove fast ends removed", async () => {
+    const stub = createDOMStub({ loggedIn: true, serverItems: [] });
+    const responses = [
+      { ok: true, data: { count: 1, added: true } },
+      { ok: true, data: { count: 0, removed: true } },
+    ];
+    const fetchMock = createFetchMock(responses);
+    const pvb = loadCore(stub, fetchMock);
+
+    pvb.addItem({ variantId: "555", productId: "666", handle: "test" });
+    pvb.removeItem("555");
+
+    // Wait for all fetches
+    await new Promise((r) => setTimeout(r, 200));
+
+    if (fetchMock.calls.length !== 2) {
+      throw new Error(`Expected 2 requests, got ${fetchMock.calls.length}`);
+    }
+
+    // Final state should be removed
+    if (pvb.hasItem("555")) {
+      throw new Error("Item should be removed at end");
+    }
+
+    // No unconfirmed overlay entries
+    const overlayJson = stub.sessionData["pvb:overlay:v1"];
+    const overlay = overlayJson ? JSON.parse(overlayJson) : { adds: [], removes: [] };
+    const unconfirmed = overlay.adds.filter(a => !a.c).concat(overlay.removes.filter(r => !r.c));
+    if (unconfirmed.length > 0) {
+      throw new Error("Should have no unconfirmed overlay entries");
+    }
+  })) { passed++; } else { failed++; }
+
+  // Test 6: Add→remove→add→remove (fast) ends removed with at most 2 requests
+  if (await test("Add→remove→add→remove fast ends removed", async () => {
+    const stub = createDOMStub({ loggedIn: true, serverItems: [] });
+    const responses = [
+      { ok: true, data: { count: 1, added: true } },
+      { ok: true, data: { count: 0, removed: true } },
+    ];
+    const fetchMock = createFetchMock(responses);
+    const pvb = loadCore(stub, fetchMock);
+
+    pvb.addItem({ variantId: "777", productId: "888", handle: "test" });
+    pvb.removeItem("777");
+    pvb.addItem({ variantId: "777", productId: "888", handle: "test" });
+    pvb.removeItem("777");
+
+    // Wait for all fetches
+    await new Promise((r) => setTimeout(r, 200));
+
+    // Should collapse to at most 2 requests (or even 0 if first toggle cancels)
+    if (fetchMock.calls.length > 2) {
+      throw new Error(`Expected at most 2 requests, got ${fetchMock.calls.length}`);
+    }
+
+    // Final state should be removed
+    if (pvb.hasItem("777")) {
+      throw new Error("Item should be removed at end");
+    }
+  })) { passed++; } else { failed++; }
+
+  // Test 7: Network failure - exactly 1 request, 1 error, final state = confirmed
+  if (await test("Network failure: 1 request, no retry", async () => {
+    const stub = createDOMStub({ loggedIn: true, serverItems: [] });
+    let callCount = 0;
+    const rejectingFetch = () => { callCount++; return Promise.reject(new Error("network")); };
+    const fetchMock = { fetch: rejectingFetch, calls: [], getCallCount: () => callCount };
+    const pvb = loadCore(stub, fetchMock);
+
+    let errorCount = 0;
+    stub.window.addEventListener("pvb:error", () => { errorCount++; });
+
+    pvb.addItem({ variantId: "err1", productId: "err1", handle: "test" });
+
+    await new Promise((r) => setTimeout(r, 100));
+
+    if (callCount !== 1) {
+      throw new Error(`Expected 1 request, got ${callCount}`);
+    }
+    if (errorCount !== 1) {
+      throw new Error(`Expected 1 pvb:error, got ${errorCount}`);
+    }
+    // confirmed was false (not in Liquid), so after failure hasItem = false
+    if (pvb.hasItem("err1")) {
+      throw new Error("hasItem should be false (confirmed state)");
+    }
+  })) { passed++; } else { failed++; }
+
+  // Test 8: Confirmed-removed item in Liquid, Save fails, hasItem stays false
+  if (await test("Confirmed-removed item: Save fails, hasItem false", async () => {
+    // serverItems has item, overlay has confirmed remove
+    const stub = createDOMStub({ loggedIn: true, serverItems: [{ v: "liq1", p: "liq1", h: "test" }] });
+    stub.sessionData["pvb:overlay:v1"] = JSON.stringify({
+      adds: [],
+      removes: [{ v: "liq1", ts: Date.now(), c: true }]
+    });
+    const fetchMock = createFetchMock([{ ok: false, code: "TEST_ERROR" }]);
+    const pvb = loadCore(stub, fetchMock);
+
+    // Initially hasItem = false (confirmed removed)
+    if (pvb.hasItem("liq1")) {
+      throw new Error("Initially hasItem should be false (confirmed removed)");
+    }
+
+    pvb.addItem({ variantId: "liq1", productId: "liq1", handle: "test" });
+
+    // Optimistically shows saved
+    if (!pvb.hasItem("liq1")) {
+      throw new Error("After add, hasItem should be true (optimistic)");
+    }
+
+    await new Promise((r) => setTimeout(r, 100));
+
+    // After failure, should rollback to confirmed state (false)
+    if (pvb.hasItem("liq1")) {
+      throw new Error("After failure, hasItem should be false (confirmed state)");
+    }
+  })) { passed++; } else { failed++; }
+
+  // Test 9: 429 response - 1 request, no retry within 5s
+  if (await test("429 response: no retry within 5s", async () => {
+    const stub = createDOMStub({ loggedIn: true, serverItems: [] });
+    const fetchMock = createFetchMock([
+      { ok: false, code: "RATE_LIMITED" },
+      { ok: true, data: { count: 1, added: true } }
+    ]);
+    const pvb = loadCore(stub, fetchMock);
+
+    pvb.addItem({ variantId: "rl1", productId: "rl1", handle: "test" });
+
+    await new Promise((r) => setTimeout(r, 100));
+
+    if (fetchMock.calls.length !== 1) {
+      throw new Error(`Expected 1 request after 429, got ${fetchMock.calls.length}`);
+    }
+
+    // Try again immediately - should be blocked and return ok: false
+    const result = pvb.addItem({ variantId: "rl1", productId: "rl1", handle: "test" });
+
+    await new Promise((r) => setTimeout(r, 100));
+
+    if (fetchMock.calls.length !== 1) {
+      throw new Error(`Expected still 1 request (paused), got ${fetchMock.calls.length}`);
+    }
+    if (result.ok !== false || result.reason !== "rate_limited") {
+      throw new Error(`Expected {ok: false, reason: 'rate_limited'}, got ${JSON.stringify(result)}`);
+    }
+    // hasItem should be false (confirmed state)
+    if (pvb.hasItem("rl1")) {
+      throw new Error("hasItem should be false (confirmed state after 429)");
+    }
+  })) { passed++; } else { failed++; }
+
+  // Test 10: 429 pause, then toggle after 5s works
+  if (await test("429 pause expires after 5s", async () => {
+    const stub = createDOMStub({ loggedIn: true, serverItems: [] });
+    const fetchMock = createFetchMock([
+      { ok: false, code: "RATE_LIMITED" },
+      { ok: true, data: { count: 1, added: true } }
+    ]);
+    const pvb = loadCore(stub, fetchMock);
+
+    // Stub Date.now to control time
+    let fakeTime = Date.now();
+    const realNow = Date.now;
+    Date.now = () => fakeTime;
+
+    try {
+      pvb.addItem({ variantId: "rl2", productId: "rl2", handle: "test" });
+      await new Promise((r) => setTimeout(r, 100));
+
+      // Advance time past 5s pause
+      fakeTime += 6000;
+
+      // Now should be able to add again
+      const result = pvb.addItem({ variantId: "rl2", productId: "rl2", handle: "test" });
+      await new Promise((r) => setTimeout(r, 100));
+
+      if (fetchMock.calls.length !== 2) {
+        throw new Error(`Expected 2 requests (after pause expired), got ${fetchMock.calls.length}`);
+      }
+      if (result.ok !== true) {
+        throw new Error(`Expected ok: true after pause, got ${JSON.stringify(result)}`);
+      }
+    } finally {
+      Date.now = realNow;
+    }
+  })) { passed++; } else { failed++; }
+
+  // Test 11: Second toggle within pause has correct hasItem and overlay
+  if (await test("Second toggle within 429 pause: hasItem = confirmed, overlay consistent", async () => {
+    // Start with confirmed-removed item (in Liquid but overlay has c:true remove)
+    const stub = createDOMStub({ loggedIn: true, serverItems: [{ v: "rl3", p: "rl3", h: "test" }] });
+    stub.sessionData["pvb:overlay:v1"] = JSON.stringify({
+      adds: [],
+      removes: [{ v: "rl3", ts: Date.now(), c: true }]
+    });
+    const fetchMock = createFetchMock([
+      { ok: false, code: "RATE_LIMITED" }
+    ]);
+    const pvb = loadCore(stub, fetchMock);
+
+    // Initially hasItem = false
+    if (pvb.hasItem("rl3")) {
+      throw new Error("Initially hasItem should be false");
+    }
+
+    // First save attempt - gets 429
+    pvb.addItem({ variantId: "rl3", productId: "rl3", handle: "test" });
+    await new Promise((r) => setTimeout(r, 100));
+
+    // After 429, hasItem should be false (confirmed state)
+    if (pvb.hasItem("rl3")) {
+      throw new Error("After 429, hasItem should be false");
+    }
+
+    // Second toggle within pause - should fail early with rate_limited
+    const result = pvb.addItem({ variantId: "rl3", productId: "rl3", handle: "test" });
+
+    if (result.reason !== "rate_limited") {
+      throw new Error(`Expected reason: rate_limited, got ${result.reason}`);
+    }
+    if (pvb.hasItem("rl3")) {
+      throw new Error("After paused toggle, hasItem should still be false");
+    }
+
+    // Check overlay is consistent (should have confirmed remove)
+    const overlayJson = stub.sessionData["pvb:overlay:v1"];
+    const overlay = JSON.parse(overlayJson);
+    const hasConfirmedRemove = overlay.removes.some(r => r.v === "rl3" && r.c);
+    if (!hasConfirmedRemove) {
+      throw new Error("Overlay should have confirmed remove for rl3");
+    }
+  })) { passed++; } else { failed++; }
+
+  console.log(`\n${passed} passed, ${failed} failed`);
+  return failed === 0;
+}
+
+runTests().then((ok) => process.exit(ok ? 0 : 1));

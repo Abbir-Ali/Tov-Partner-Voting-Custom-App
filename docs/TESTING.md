@@ -991,3 +991,135 @@ Creates realistic board data for admin demos. The DB must be cleared first.
 npm run seed:dashboard -- --boards 5000
 npm run seed:dashboard:clear    # remove seed rows only (keeps real boards)
 ```
+
+
+## Wishlist Storage Test (Task 25 / H11b)
+
+### Prerequisites
+
+1. `npm run build:theme` passes (all bundles within limits)
+2. Feature enabled in Admin settings
+3. App embed enabled in theme
+4. `shopify app dev` running
+5. Test customer: 10230090825813 (gid://shopify/Customer/10230090825813)
+
+### Automated test
+
+```bash
+node scripts/wishlist-check.mjs
+```
+
+Expected: All tests pass, original wishlist restored at end.
+
+### Browser test: Guest save
+
+1. Open a PDP in incognito (not logged in)
+2. Click the heart button → saved state
+3. Refresh → still saved (localStorage)
+4. Check localStorage in F12:
+   ```javascript
+   JSON.parse(localStorage.getItem('pvb:board:v1'))
+   // Expected: { items: [{ variantId, productId, handle, addedAt }] }
+   ```
+
+### Browser test: Logged-in save
+
+1. Log in on the storefront as a customer
+2. Visit a PDP, click heart → saved state
+3. Refresh → still saved
+4. Check the customer metafield in admin (Customers → customer → Metafields → $app.wishlist)
+5. Expected: JSON with `v: 1`, `lists` array, items in default list
+
+### Browser test: Guest → login merge
+
+1. As guest: save 2 items
+2. Log in (same browser)
+3. Expected: Both items appear in wishlist
+4. localStorage `pvb:board:v1` cleared
+5. sessionStorage `pvb:overlay:v1` cleared
+
+### Browser test: Optimistic rollback
+
+1. Open DevTools → Network
+2. Set Network to "Offline"
+3. Click heart to save → heart flips, then reverts
+4. Console shows `pvb:error` event
+5. Re-enable network, save works
+
+### Browser test: Full limit
+
+1. In Admin settings, set "Wishlist max items" = 5
+2. Log in, save 5 items
+3. Try 6th → heart doesn't flip, toast shows "Wishlist full"
+
+### API test (F12 console, logged in)
+
+```javascript
+// Add item
+fetch('/apps/board/api/wishlist/item', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({
+    variantId: '12345678901234',
+    productId: '12345678901234',
+    handle: 'test-product'
+  })
+}).then(r => r.json()).then(console.log);
+// Expected: { ok: true, data: { count: N, listId: "default", added: true/false } }
+
+// Remove item
+fetch('/apps/board/api/wishlist/item', {
+  method: 'DELETE',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ variantId: '12345678901234' })
+}).then(r => r.json()).then(console.log);
+// Expected: { ok: true, data: { count: N, listId: "default", removed: true/false } }
+
+// Get wishlist
+fetch('/apps/board/api/wishlist')
+  .then(r => r.json()).then(console.log);
+// Expected: { ok: true, data: { v: 1, lists: [...] } }
+
+// Lists CRUD (stub)
+fetch('/apps/board/api/wishlist/list', { method: 'POST' })
+  .then(r => r.json()).then(console.log);
+// Expected: 501 NOT_IMPLEMENTED
+```
+
+### Idempotency test
+
+```javascript
+// Add same item twice
+const item = { variantId: '111', productId: '111', handle: 'x' };
+await fetch('/apps/board/api/wishlist/item', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(item)
+}).then(r => r.json());
+
+const res = await fetch('/apps/board/api/wishlist/item', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(item)
+}).then(r => r.json());
+console.log(res);
+// Expected: { ok: true, data: { added: false } } (not an error)
+
+// Remove non-existent item
+const del = await fetch('/apps/board/api/wishlist/item', {
+  method: 'DELETE',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ variantId: '999999' })
+}).then(r => r.json());
+console.log(del);
+// Expected: { ok: true, data: { removed: false } } (not an error)
+```
+
+### Guest 401 test
+
+1. Open incognito, visit storefront
+2. F12 console:
+   ```javascript
+   fetch('/apps/board/api/wishlist').then(r => r.json()).then(console.log);
+   // Expected: 401 { ok: false, code: "AUTH_GUEST" }
+   ```

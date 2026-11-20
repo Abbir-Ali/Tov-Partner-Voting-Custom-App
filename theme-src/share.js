@@ -33,7 +33,8 @@
     isLoggedIn: false,
     allowHidePrices: true,
     hidePricesDefault: false,
-    allowGroupLinks: true
+    allowGroupLinks: true,
+    maxItemsPerBoard: 12
   };
 
   // Inject icon sprite once
@@ -66,6 +67,8 @@
     config.allowHidePrices = d.dataset.allowHidePrices !== 'false';
     config.hidePricesDefault = d.dataset.hidePricesDefault === 'true';
     config.allowGroupLinks = d.dataset.allowGroupLinks !== 'false';
+    var maxItems = parseInt(d.dataset.maxItems, 10);
+    if (maxItems > 0) config.maxItemsPerBoard = maxItems;
   }
 
   // Owner name storage
@@ -234,6 +237,7 @@
     form.appendChild(emailField);
 
     form.appendChild(el('div', 'pvb-share-error', { id: 'pvb-general-error' }));
+    form.appendChild(el('div', 'pvb-share-limit-note', { id: 'pvb-limit-note' }));
     form.appendChild(el('div', 'pvb-ineligible-list', { id: 'pvb-ineligible' }));
     body.appendChild(form);
 
@@ -514,7 +518,21 @@
     sheetOverlay.querySelector('#pvb-general-error').dataset.visible = 'false';
     sheetOverlay.querySelector('#pvb-ineligible').dataset.visible = 'false';
 
-    var items = pvb.getItems();
+    var allItems = pvb.getItems();
+    var items = allItems;
+    var limitNote = sheetOverlay.querySelector('#pvb-limit-note');
+
+    // Share the newest maxItemsPerBoard items
+    if (allItems.length > config.maxItemsPerBoard) {
+      items = allItems.slice(-config.maxItemsPerBoard);
+      if (limitNote) {
+        limitNote.textContent = 'Sharing your newest ' + config.maxItemsPerBoard + ' pieces.';
+        limitNote.dataset.visible = 'true';
+      }
+    } else if (limitNote) {
+      limitNote.dataset.visible = 'false';
+    }
+
     var voterNames = getVoterNames();
     var groupVoting = formElement.querySelector('[name="groupVoting"]').checked;
     var payload = {

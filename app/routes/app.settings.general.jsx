@@ -20,6 +20,7 @@ export const loader = async ({ request }) => {
     allowHidePrices: settings.allowHidePrices,
     hidePricesDefault: settings.hidePricesDefault,
     allowGroupLinks: settings.allowGroupLinks,
+    wishlistMaxItems: settings.wishlistMaxItems,
   };
 };
 
@@ -36,6 +37,7 @@ export const action = async ({ request }) => {
     allowHidePrices: formData.get("allowHidePrices"),
     hidePricesDefault: formData.get("hidePricesDefault"),
     allowGroupLinks: formData.get("allowGroupLinks"),
+    wishlistMaxItems: formData.get("wishlistMaxItems"),
   };
 
   const { data, errors } = validateGeneralSettings(input);
@@ -138,6 +140,7 @@ export default function GeneralSettings() {
                 step={1}
                 value={String(settings.maxItemsPerBoard)}
                 error={errors.maxItemsPerBoard}
+                help-text="Limit for sharing. Shopper picks which pieces to include."
               />
               <s-number-field
                 label="Max shares per shopper per day"
@@ -147,6 +150,30 @@ export default function GeneralSettings() {
                 step={1}
                 value={String(settings.maxSharesPerDay)}
                 error={errors.maxSharesPerDay}
+              />
+            </div>
+          </div>
+        </s-section>
+
+        <s-section>
+          <div className="pvb-settings-layout">
+            <div className="pvb-settings-help">
+              <h3>Wishlist Limits</h3>
+              <p>
+                Control how many pieces a shopper can save to their wishlist.
+                This is separate from the board limit above.
+              </p>
+            </div>
+            <div className="pvb-settings-fields">
+              <s-number-field
+                label="Max saved pieces per shopper"
+                name="wishlistMaxItems"
+                min={LIMITS.wishlistMaxItems[0]}
+                max={LIMITS.wishlistMaxItems[1]}
+                step={1}
+                value={String(settings.wishlistMaxItems)}
+                error={errors.wishlistMaxItems}
+                help-text="Total pieces a shopper can save. Guest and logged-in."
               />
             </div>
           </div>

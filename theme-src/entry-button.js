@@ -1,3 +1,2 @@
-// Entry: core + button bundle
-import './core.js';
+// Entry: button-only bundle (core loaded externally)
 import './button.js';

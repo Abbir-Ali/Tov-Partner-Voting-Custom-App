@@ -1,6 +1,6 @@
 /**
  * PVB Button: Save to Board button for PDP.
- * Requires core.js to run first (via window.__pvb).
+ * Requires core.js (waits for pvb:ready if not yet loaded).
  */
 (function () {
   'use strict';
@@ -8,30 +8,34 @@
   if (window.__pvbButton) return;
   window.__pvbButton = true;
 
-  var pvb = window.__pvb;
-  if (!pvb) return;
+  function init() {
+    var pvb = window.__pvb;
+    if (!pvb) return;
 
-  function initSaveButton() {
-    var wrapper = document.querySelector('[data-pvb-save-button]');
-    if (!wrapper) return;
+    initSaveButton(pvb);
+  }
 
-    var btn = wrapper.querySelector('.pvb-save-pill');
-    var labelEl = wrapper.querySelector('.pvb-save-label');
-    var helperEl = wrapper.querySelector('.pvb-save-helper');
-    var viewChip = wrapper.querySelector('.pvb-view-chip');
-    var viewCount = wrapper.querySelector('.pvb-view-count');
+  function initSaveButton(pvb) {
+    var w = document.querySelector('[data-pvb-save-button]');
+    if (!w) return;
+
+    var btn = w.querySelector('.pvb-save-pill');
+    var labelEl = w.querySelector('.pvb-save-label');
+    var helperEl = w.querySelector('.pvb-save-helper');
+    var viewChip = w.querySelector('.pvb-view-chip');
+    var viewCount = w.querySelector('.pvb-view-count');
     if (!btn) return;
 
-    var productId = wrapper.dataset.productId;
-    var handle = wrapper.dataset.productHandle;
-    var labelSave = wrapper.dataset.labelSave || 'Save to Board';
-    var labelSaved = wrapper.dataset.labelSaved || 'Saved to Board';
-    var helperSave = wrapper.dataset.helperSave || 'Not sure yet? Ask someone first.';
-    var helperSaved = wrapper.dataset.helperSaved || 'Ask someone before you buy.';
-    var dataMax = parseInt(wrapper.dataset.maxItems, 10);
-    if (dataMax > 0) pvb.setMaxItems(dataMax);
+    var pid = w.dataset.productId;
+    var handle = w.dataset.productHandle;
+    var labelSave = w.dataset.labelSave || 'Save to Board';
+    var labelSaved = w.dataset.labelSaved || 'Saved to Board';
+    var helperSave = w.dataset.helperSave || 'Not sure yet? Ask someone first.';
+    var helperSaved = w.dataset.helperSaved || 'Ask someone before you buy.';
+    // Note: data-max-items is maxItemsPerBoard (for sharing), not wishlistMaxItems
+    // Don't override maxItems here; it's set from the JSON config
 
-    function getCurrentVariantId() {
+    function getVid() {
       var form = document.querySelector('form[action*="/cart/add"]');
       if (!form) return null;
       var input = form.querySelector('[name="id"]');
@@ -39,19 +43,16 @@
     }
 
     function updateState() {
-      var variantId = getCurrentVariantId();
-      if (!variantId) return;
-
-      var saved = pvb.hasItem(variantId);
+      var vid = getVid();
+      if (!vid) return;
+      var saved = pvb.hasItem(vid);
       var count = pvb.getCount();
       var full = count >= pvb.getMaxItems() && !saved;
-
       btn.setAttribute('aria-pressed', saved ? 'true' : 'false');
       btn.setAttribute('aria-label', saved ? labelSaved : labelSave);
       if (labelEl) labelEl.textContent = saved ? labelSaved : labelSave;
       if (helperEl) helperEl.textContent = saved ? helperSaved : helperSave;
-      wrapper.dataset.full = full ? 'true' : 'false';
-
+      w.dataset.full = full ? 'true' : 'false';
       if (viewChip) {
         viewChip.hidden = !saved;
         if (viewCount) viewCount.textContent = '(' + count + ')';
@@ -59,25 +60,13 @@
     }
 
     btn.addEventListener('click', function () {
-      var variantId = getCurrentVariantId();
-      if (!variantId) return;
-
-      if (pvb.hasItem(variantId)) {
-        pvb.removeItem(variantId);
-        pvb.publishEvent('button_unsave', { variantId: variantId, productId: productId });
+      var vid = getVid();
+      if (!vid) return;
+      if (pvb.hasItem(vid)) {
+        pvb.removeItem(vid);
       } else {
-        var result = pvb.addItem({
-          variantId: variantId,
-          productId: productId,
-          handle: handle
-        });
-        if (!result.ok && result.reason === 'full') {
-          wrapper.dataset.full = 'true';
-          return;
-        }
-        if (result.ok) {
-          pvb.publishEvent('button_save', { variantId: variantId, productId: productId });
-        }
+        var r = pvb.addItem({ variantId: vid, productId: pid, handle: handle });
+        if (!r.ok && r.reason === 'full') { w.dataset.full = 'true'; return; }
       }
       updateState();
     });
@@ -100,24 +89,33 @@
 
     updateState();
 
-    // Button impression tracking: fire once when 50% visible
     if ('IntersectionObserver' in window) {
-      var impressionFired = false;
-      var observer = new IntersectionObserver(function (entries) {
-        if (!impressionFired && entries[0].isIntersecting) {
-          impressionFired = true;
-          var variantId = getCurrentVariantId();
-          pvb.publishEvent('button_impression', { variantId: variantId, productId: productId });
-          observer.disconnect();
+      var fired = false;
+      var obs = new IntersectionObserver(function (e) {
+        if (!fired && e[0].isIntersecting) {
+          fired = true;
+          pvb.publishEvent('button_impression', { variantId: getVid(), productId: pid });
+          obs.disconnect();
         }
       }, { threshold: 0.5 });
-      observer.observe(wrapper);
+      obs.observe(w);
     }
   }
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', initSaveButton);
+  // Wait for core if not ready yet
+  if (window.__pvb) {
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', init);
+    } else {
+      init();
+    }
   } else {
-    initSaveButton();
+    window.addEventListener('pvb:ready', function () {
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+      } else {
+        init();
+      }
+    }, { once: true });
   }
 })();

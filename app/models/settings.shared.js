@@ -32,4 +32,6 @@ export const LIMITS = {
   maxSharesPerDay:     [1, 100],
   copyMaxLength:       200,
   excludeTagMaxLength: 40,
+  wishlistMaxItems:    [1, 500],
+  wishlistMaxLists:    [1, 50],
 };
