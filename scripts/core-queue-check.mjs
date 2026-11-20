@@ -19,6 +19,7 @@ import vm from "vm";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const coreSource = readFileSync(join(__dirname, "..", "theme-src", "core.js"), "utf8");
+const serverSource = readFileSync(join(__dirname, "..", "theme-src", "server.js"), "utf8");
 
 // Minimal DOM stub
 function createDOMStub(config = {}) {
@@ -39,6 +40,9 @@ function createDOMStub(config = {}) {
     addEventListener: (type, handler, opts) => {
       events[type] = events[type] || [];
       events[type].push(handler);
+    },
+    removeEventListener: (type, handler) => {
+      events[type] = (events[type] || []).filter((h) => h !== handler);
     },
     CustomEvent: class CustomEvent {
       constructor(type, opts) {
@@ -101,7 +105,7 @@ function createFetchMock(responses = []) {
   return { fetch, calls, getCallCount: () => callCount };
 }
 
-function loadCore(stub, fetchMock) {
+function loadCore(stub, fetchMock, loadServer = true) {
   // Make CustomEvent available globally in the context
   class CustomEvent {
     constructor(type, opts) {
@@ -127,6 +131,12 @@ function loadCore(stub, fetchMock) {
   });
 
   vm.runInContext(coreSource, context);
+
+  // Load server module for logged-in tests (simulates defer script loading)
+  if (loadServer && stub.window.__pvb?._serverConfig) {
+    vm.runInContext(serverSource, context);
+  }
+
   return stub.window.__pvb;
 }
 
@@ -495,6 +505,45 @@ async function runTests() {
     const hasConfirmedRemove = overlay.removes.some(r => r.v === "rl3" && r.c);
     if (!hasConfirmedRemove) {
       throw new Error("Overlay should have confirmed remove for rl3");
+    }
+  })) { passed++; } else { failed++; }
+
+  // Test 12: Guest mode works with core only (no server module)
+  if (await test("Guest mode works with core only", async () => {
+    const stub = createDOMStub({ loggedIn: false });
+    const fetchMock = createFetchMock([]);
+    const pvb = loadCore(stub, fetchMock, false); // Don't load server
+
+    // Guest add should work via localStorage
+    const result = pvb.addItem({ variantId: "g1", productId: "g1", handle: "test" });
+    if (!result.ok) {
+      throw new Error(`Expected ok: true, got ${JSON.stringify(result)}`);
+    }
+    if (!pvb.hasItem("g1")) {
+      throw new Error("hasItem should be true after add");
+    }
+    if (pvb.getCount() !== 1) {
+      throw new Error(`Expected count 1, got ${pvb.getCount()}`);
+    }
+
+    // Remove should work
+    const removeResult = pvb.removeItem("g1");
+    if (!removeResult.ok) {
+      throw new Error(`Expected remove ok: true, got ${JSON.stringify(removeResult)}`);
+    }
+    if (pvb.hasItem("g1")) {
+      throw new Error("hasItem should be false after remove");
+    }
+
+    // No server requests made
+    if (fetchMock.calls.length !== 0) {
+      throw new Error(`Expected 0 requests (guest mode), got ${fetchMock.calls.length}`);
+    }
+
+    // LocalStorage should have the board
+    const stored = stub.localStorage.getItem("pvb:board:v1");
+    if (!stored) {
+      throw new Error("localStorage should have the board");
     }
   })) { passed++; } else { failed++; }
 

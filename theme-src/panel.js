@@ -338,12 +338,114 @@
     return str;
   }
 
-  function renderSharedRow() {
-    var footer = q('.pvb-drawer-footer'), row = q('.pvb-shared-row'), h, e;
+  var SHARES_KEY = 'pvb:shares:v1';
+  var MY_BOARDS_CACHE_KEY = 'pvb:my-boards:v1';
+  var RECENT_SHARES_KEY = 'pvb:recent-shares';
+  var CACHE_TTL_MS = 60 * 1000; // 60s
+  var RECENT_SHARES_TTL_MS = 120 * 1000; // 2 min
+
+  function isLoggedIn() {
+    var el = document.getElementById('pvb-wishlist-data') || document.getElementById('pvb-wishlist-data-fallback');
+    if (!el) return false;
+    try {
+      var cfg = JSON.parse(el.textContent);
+      return cfg && cfg.loggedIn;
+    } catch (e) { return false; }
+  }
+
+  function getProxyUrl(path) {
+    var root = (window.Shopify && window.Shopify.routes && window.Shopify.routes.root) || '/';
+    return root + 'apps/board/' + path;
+  }
+
+  function getMyBoardsCache() {
+    try {
+      var raw = sessionStorage.getItem(MY_BOARDS_CACHE_KEY);
+      if (raw) {
+        var cached = JSON.parse(raw);
+        if (cached && cached.ts && Date.now() - cached.ts < CACHE_TTL_MS) {
+          return cached.boards;
+        }
+      }
+    } catch (e) { /* ignore */ }
+    return null;
+  }
+
+  function setMyBoardsCache(boards) {
+    try {
+      sessionStorage.setItem(MY_BOARDS_CACHE_KEY, JSON.stringify({ boards: boards, ts: Date.now() }));
+    } catch (e) { /* ignore */ }
+  }
+
+  // Get recent shares from sessionStorage (for immediate display after claim)
+  function getRecentShares() {
+    try {
+      var raw = sessionStorage.getItem(RECENT_SHARES_KEY);
+      if (!raw) return [];
+      var recent = JSON.parse(raw);
+      if (!Array.isArray(recent)) return [];
+      var now = Date.now();
+      // Filter out entries older than 2 min
+      return recent.filter(function (e) {
+        return e && e.claimedAt && (now - e.claimedAt) < RECENT_SHARES_TTL_MS;
+      });
+    } catch (e) { return []; }
+  }
+
+  // Extract path from /results/ onward for URL comparison
+  function getResultsPath(url) {
+    if (!url) return '';
+    var match = url.match(/\/results\/[a-z0-9]{32}\/[a-z0-9]{32}/);
+    return match ? match[0] : url;
+  }
+
+  // Convert sharedAt to timestamp (handles ISO string or number)
+  function toTimestamp(val) {
+    if (typeof val === 'number') return val;
+    if (typeof val === 'string') {
+      var t = new Date(val).getTime();
+      return isNaN(t) ? 0 : t;
+    }
+    return 0;
+  }
+
+  // Merge recent shares with GET results, dedupe by resultsUrl path
+  function mergeWithRecentShares(boards) {
+    var recent = getRecentShares();
+    if (recent.length === 0) return boards;
+    var seen = {};
+    var merged = [];
+    // Add GET results first (they have full data)
+    for (var i = 0; i < boards.length; i++) {
+      var b = boards[i];
+      if (b && b.resultsUrl) {
+        seen[getResultsPath(b.resultsUrl)] = true;
+        merged.push(b);
+      }
+    }
+    // Add recent shares not in GET results (filter index lag)
+    for (var j = 0; j < recent.length; j++) {
+      var r = recent[j];
+      if (r && r.resultsUrl && !seen[getResultsPath(r.resultsUrl)]) {
+        seen[getResultsPath(r.resultsUrl)] = true;
+        merged.push(r);
+      }
+    }
+    // Sort by sharedAt desc (newest first)
+    merged.sort(function (a, b) {
+      return toTimestamp(b.sharedAt) - toTimestamp(a.sharedAt);
+    });
+    return merged;
+  }
+
+  function renderSharedRowFromData(boards) {
+    var footer = q('.pvb-drawer-footer'), row = q('.pvb-shared-row');
     if (!footer) return;
-    try { h = JSON.parse(localStorage.getItem('pvb:shares:v1') || '[]'); } catch (x) { h = []; }
-    if (!h.length) { if (row) row.dataset.visible = 'false'; return; }
-    e = h[0];
+    if (!boards || boards.length === 0) {
+      if (row) row.dataset.visible = 'false';
+      return;
+    }
+    var e = boards[0]; // Most recent board
     if (!row) {
       row = document.createElement('div');
       row.className = 'pvb-shared-row';
@@ -382,8 +484,8 @@
     var line1 = document.createElement('div');
     line1.className = 'pvb-shared-line1';
 
-    // Build "Shared with" text from voterNames array or legacy partnerFirstName
-    var names = e.voterNames || (e.partnerFirstName ? [e.partnerFirstName] : []);
+    // Build "Shared with" text from voterNames array
+    var names = e.voterNames || [];
     var sharedText = 'Shared';
     if (names.length === 1) {
       sharedText = 'Shared with ' + capitalizeFirst(names[0]);
@@ -403,17 +505,49 @@
     textWrap.appendChild(line2);
     row.appendChild(textWrap);
 
-    // View Results link (only if resultsUrl is valid)
-    var base = window.location.origin + ((window.Shopify && window.Shopify.routes && window.Shopify.routes.root) || '/') + 'apps/board/';
-    if (e.resultsUrl && e.resultsUrl.indexOf(base) === 0) {
+    // View Results link
+    var base = window.location.origin + getProxyUrl('');
+    var resultsUrl = e.resultsUrl;
+    if (resultsUrl && (resultsUrl.indexOf('/apps/board/') === 0 || resultsUrl.indexOf(base) === 0)) {
       var link = document.createElement('a');
       link.className = 'pvb-shared-link';
-      link.href = e.resultsUrl;
+      link.href = resultsUrl;
       link.textContent = 'View Results';
       row.appendChild(link);
     }
 
     row.dataset.visible = 'true';
+  }
+
+  function renderSharedRow() {
+    if (isLoggedIn()) {
+      // Check cache first (but always merge with recent shares for immediate display)
+      var cached = getMyBoardsCache();
+      if (cached) {
+        renderSharedRowFromData(mergeWithRecentShares(cached));
+        return;
+      }
+      // Fetch from API
+      fetch(getProxyUrl('api/my-boards'), {
+        headers: { 'Accept': 'application/json' }
+      }).then(function (r) { return r.json(); }).then(function (d) {
+        if (d.ok && d.data && Array.isArray(d.data.boards)) {
+          setMyBoardsCache(d.data.boards);
+          renderSharedRowFromData(mergeWithRecentShares(d.data.boards));
+        } else {
+          // No server boards yet, but may have recent shares
+          renderSharedRowFromData(mergeWithRecentShares([]));
+        }
+      }).catch(function () {
+        // API failed, but may have recent shares
+        renderSharedRowFromData(mergeWithRecentShares([]));
+      });
+    } else {
+      // Guest: use localStorage
+      var h = [];
+      try { h = JSON.parse(localStorage.getItem(SHARES_KEY) || '[]'); } catch (x) { h = []; }
+      renderSharedRowFromData(h);
+    }
   }
 
   // ─── Event Listeners ──────────────────────────────────────────────────────
@@ -450,7 +584,16 @@
 
   window.addEventListener('pvb:saved', renderItems);
   window.addEventListener('pvb:removed', renderItems);
-  window.addEventListener('pvb:shared', renderSharedRow);
+  window.addEventListener('pvb:shared', function() {
+    // Clear cache so new share shows up
+    try { sessionStorage.removeItem(MY_BOARDS_CACHE_KEY); } catch (e) { /* ignore */ }
+    renderSharedRow();
+  });
+  window.addEventListener('pvb:shares-claimed', function() {
+    // Clear cache after claim so server boards show up
+    try { sessionStorage.removeItem(MY_BOARDS_CACHE_KEY); } catch (e) { /* ignore */ }
+    renderSharedRow();
+  });
 
   renderSharedRow();
 

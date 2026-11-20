@@ -1,7 +1,7 @@
 /**
  * PVB Core: storage, events, helpers, max-items logic.
  * Shared state via window.__pvb. Storage modes: guest (localStorage) or
- * server (customer metafield via proxy API + sessionStorage overlay).
+ * server (delegates to _server module for logged-in customers).
  */
 (function () {
   'use strict';
@@ -9,98 +9,23 @@
   if (window.__pvb) return;
 
   var STORAGE_KEY = 'pvb:board:v1';
-  var OVERLAY_KEY = 'pvb:overlay:v1';
-  var OVERLAY_TTL_MS = 10 * 60 * 1000; // 10 minutes
+  var MODE_KEY = 'pvb:mode';
+  var SHARES_KEY = 'pvb:shares:v1';
+  var MY_BOARDS_CACHE_KEY = 'pvb:my-boards:v1';
+  var SESSION_SHARES_KEY = 'pvb:session-shares';
+  var SHARE_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
   var board = { items: [] };
   var maxItems = 200;
   var inMemoryOnly = false;
   var productCache = {};
   var productFetchPromises = {};
   var storageMode = 'guest';
-  // serverItems: array of {v, p, h} objects (variantId, productId, handle)
-  var serverItems = [];
-  // overlay: {adds: [{v, p, h, ts, c}], removes: [{v, ts, c}]}
-  // c = confirmed by server (true once POST/DELETE succeeds)
-  var overlay = { adds: [], removes: [] };
-  // Per-variant toggle queues: variantId -> {wanted: bool|null, confirmed: bool, pending: Promise|null}
-  var toggleQueues = new Map();
+  var serverConfig = null;
 
   function readConfig() {
     var el = document.getElementById('pvb-wishlist-data') || document.getElementById('pvb-wishlist-data-fallback');
     if (!el) return null;
     try { return JSON.parse(el.textContent); } catch (e) { return null; }
-  }
-
-  function initStorageMode() {
-    var cfg = readConfig();
-    if (cfg && cfg.loggedIn) {
-      storageMode = 'server';
-      // Parse items from Liquid: [{v, p, h}]
-      serverItems = [];
-      if (Array.isArray(cfg.items)) {
-        for (var i = 0; i < cfg.items.length; i++) {
-          var it = cfg.items[i];
-          if (it && it.v) {
-            serverItems.push({ v: String(it.v), p: String(it.p || ''), h: String(it.h || '') });
-          }
-        }
-      }
-      if (typeof cfg.maxItems === 'number' && cfg.maxItems > 0) maxItems = cfg.maxItems;
-      loadOverlay();
-      pruneOverlay();
-      checkGuestMerge();
-    }
-  }
-
-  function loadOverlay() {
-    try {
-      var raw = sessionStorage.getItem(OVERLAY_KEY);
-      if (raw) {
-        var p = JSON.parse(raw);
-        if (p && Array.isArray(p.adds) && Array.isArray(p.removes)) overlay = p;
-      }
-    } catch (e) { overlay = { adds: [], removes: [] }; }
-  }
-
-  function saveOverlay() {
-    try { sessionStorage.setItem(OVERLAY_KEY, JSON.stringify(overlay)); } catch (e) { /* ignore */ }
-  }
-
-  function clearOverlay() {
-    overlay = { adds: [], removes: [] };
-    try { sessionStorage.removeItem(OVERLAY_KEY); } catch (e) { /* ignore */ }
-  }
-
-  // Prune overlay: drop expired or confirmed entries that match Liquid state
-  function pruneOverlay() {
-    var now = Date.now();
-    var serverVids = {};
-    for (var i = 0; i < serverItems.length; i++) serverVids[serverItems[i].v] = true;
-    overlay.adds = overlay.adds.filter(function (a) {
-      return now - (a.ts || 0) <= OVERLAY_TTL_MS && !(a.c && serverVids[a.v]);
-    });
-    overlay.removes = overlay.removes.filter(function (r) {
-      return now - (r.ts || 0) <= OVERLAY_TTL_MS && !(r.c && !serverVids[r.v]);
-    });
-    saveOverlay();
-  }
-
-  function retryUnconfirmed() {
-    var now = Date.now();
-    overlay.adds.forEach(function (a) {
-      if (!a.c && now - (a.ts || 0) < OVERLAY_TTL_MS) {
-        var q = initQueue(a.v);
-        q.wanted = true;
-        processQueue(a.v, { variantId: a.v, productId: a.p, handle: a.h });
-      }
-    });
-    overlay.removes.forEach(function (r) {
-      if (!r.c && now - (r.ts || 0) < OVERLAY_TTL_MS) {
-        var q = initQueue(r.v);
-        q.wanted = false;
-        processQueue(r.v, { variantId: r.v, productId: '', handle: '' });
-      }
-    });
   }
 
   function loadBoard() {
@@ -131,178 +56,34 @@
   function setMaxItems(n) { if (typeof n === 'number' && n > 0) maxItems = n; }
   function getMaxItems() { return maxItems; }
 
-  // Build effective item list: server items + overlay adds - overlay removes
-  function getEffectiveItems() {
-    var result = [];
-    var removedVids = {};
-    for (var i = 0; i < overlay.removes.length; i++) removedVids[overlay.removes[i].v] = true;
-
-    // Add server items not in removes
-    for (var j = 0; j < serverItems.length; j++) {
-      var si = serverItems[j];
-      if (!removedVids[si.v]) result.push({ variantId: si.v, productId: si.p, handle: si.h });
-    }
-
-    // Add overlay adds (not already present)
-    var existingVids = {};
-    for (var k = 0; k < result.length; k++) existingVids[result[k].variantId] = true;
-    for (var m = 0; m < overlay.adds.length; m++) {
-      var oa = overlay.adds[m];
-      if (!existingVids[oa.v]) {
-        result.push({ variantId: oa.v, productId: oa.p, handle: oa.h });
-        existingVids[oa.v] = true;
-      }
-    }
-    return result;
-  }
-
   function getItems() {
-    if (storageMode === 'server') {
-      return getEffectiveItems();
+    if (storageMode === 'server' && window.__pvb._server) {
+      return window.__pvb._server.getItems();
     }
     return board.items.slice();
   }
 
   function getCount() {
-    if (storageMode === 'server') {
-      return getEffectiveItems().length;
+    if (storageMode === 'server' && window.__pvb._server) {
+      return window.__pvb._server.getCount();
     }
     return board.items.length;
   }
 
   function hasItem(variantId) {
     var nid = toNumericId(variantId);
-    if (storageMode === 'server') {
-      // Check overlay first
-      for (var i = 0; i < overlay.adds.length; i++) {
-        if (overlay.adds[i].v === nid) return true;
-      }
-      for (var j = 0; j < overlay.removes.length; j++) {
-        if (overlay.removes[j].v === nid) return false;
-      }
-      for (var k = 0; k < serverItems.length; k++) {
-        if (serverItems[k].v === nid) return true;
-      }
-      return false;
+    if (storageMode === 'server' && window.__pvb._server) {
+      return window.__pvb._server.hasItem(nid);
     }
     return board.items.some(function (i) { return toNumericId(i.variantId) === nid; });
   }
 
   function hasProduct(productId) {
     var npid = toNumericId(productId);
-    if (storageMode === 'server') {
-      // Check effective items (Liquid + overlay)
-      var items = getEffectiveItems();
-      for (var i = 0; i < items.length; i++) {
-        if (toNumericId(items[i].productId) === npid) return true;
-      }
-      return false;
+    if (storageMode === 'server' && window.__pvb._server) {
+      return window.__pvb._server.hasProduct(npid);
     }
     return board.items.some(function (i) { return toNumericId(i.productId) === npid; });
-  }
-
-  function getProxyUrl(path) {
-    var root = (window.Shopify && window.Shopify.routes && window.Shopify.routes.root) || '/';
-    return root + 'apps/board/' + path;
-  }
-
-  // Server truth for a variant: in Liquid serverItems OR in a confirmed overlay entry
-  function isServerConfirmed(vid) {
-    for (var j = 0; j < overlay.removes.length; j++) {
-      if (overlay.removes[j].v === vid && overlay.removes[j].c) return false;
-    }
-    for (var i = 0; i < overlay.adds.length; i++) {
-      if (overlay.adds[i].v === vid && overlay.adds[i].c) return true;
-    }
-    for (var k = 0; k < serverItems.length; k++) {
-      if (serverItems[k].v === vid) return true;
-    }
-    return false;
-  }
-
-  function initQueue(vid) {
-    if (!toggleQueues.has(vid)) {
-      toggleQueues.set(vid, { wanted: null, confirmed: isServerConfirmed(vid), pending: null });
-    }
-    return toggleQueues.get(vid);
-  }
-
-  function getQueue(vid) { return initQueue(vid); }
-
-  // Check if vid is in Liquid serverItems
-  function isInLiquid(vid) {
-    for (var k = 0; k < serverItems.length; k++) {
-      if (serverItems[k].v === vid) return true;
-    }
-    return false;
-  }
-
-  // Sync overlay to match confirmed state (called after success or failure)
-  function syncOverlay(vid, confirmed, item) {
-    // Remove all overlay entries for this vid
-    overlay.adds = overlay.adds.filter(function (a) { return a.v !== vid; });
-    overlay.removes = overlay.removes.filter(function (r) { return r.v !== vid; });
-    // If confirmed differs from Liquid, add a c:true entry
-    var inLiquid = isInLiquid(vid);
-    if (confirmed && !inLiquid) {
-      overlay.adds.push({ v: vid, p: toNumericId(item.productId), h: item.handle || '', ts: Date.now(), c: true });
-    } else if (!confirmed && inLiquid) {
-      overlay.removes.push({ v: vid, ts: Date.now(), c: true });
-    }
-    saveOverlay();
-  }
-
-  var rateLimitPause = {};
-
-  function isPaused(vid, act) {
-    if (rateLimitPause[vid] && Date.now() < rateLimitPause[vid]) {
-      dispatchEvent('pvb:error', { action: act, variantId: vid, error: 'RATE_LIMITED' });
-      return true;
-    }
-    return false;
-  }
-
-  function processQueue(vid, item) {
-    var q = getQueue(vid);
-    if (q.pending) return;
-    if (q.wanted === null || q.wanted === q.confirmed) { q.wanted = null; return; }
-    // Skip if rate-limited (safety net: sync overlay)
-    if (rateLimitPause[vid] && Date.now() < rateLimitPause[vid]) {
-      q.wanted = null; syncOverlay(vid, q.confirmed, item);
-      dispatchEvent(q.confirmed ? 'pvb:saved' : 'pvb:removed', { variantId: vid, count: getCount() });
-      return;
-    }
-
-    var add = q.wanted && !q.confirmed;
-    q.pending = fetch(getProxyUrl('api/wishlist/item'), {
-      method: add ? 'POST' : 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(add
-        ? { variantId: vid, productId: toNumericId(item.productId), handle: item.handle || '', saveType: item.saveType || 'manual' }
-        : { variantId: vid, productId: toNumericId(item.productId) })
-    }).then(function (r) { return r.json(); }).then(function (d) {
-      q.pending = null;
-      if (d.ok) {
-        q.confirmed = add;
-        syncOverlay(vid, add, item);
-        processQueue(vid, item);
-      } else {
-        // Failure: stop, don't retry
-        q.wanted = null;
-        syncOverlay(vid, q.confirmed, item);
-        dispatchEvent('pvb:error', { action: add ? 'add' : 'remove', variantId: vid, error: d.code });
-        dispatchEvent(q.confirmed ? 'pvb:saved' : 'pvb:removed', { variantId: vid, count: getCount() });
-        // 429: pause this variant for 5s
-        if (d.code === 'RATE_LIMITED') rateLimitPause[vid] = Date.now() + 5000;
-      }
-    }).catch(function () {
-      q.pending = null;
-      // Network failure: stop, don't retry
-      q.wanted = null;
-      syncOverlay(vid, q.confirmed, item);
-      dispatchEvent('pvb:error', { action: add ? 'add' : 'remove', variantId: vid, error: 'network' });
-      dispatchEvent(q.confirmed ? 'pvb:saved' : 'pvb:removed', { variantId: vid, count: getCount() });
-    });
   }
 
   function addItem(item) {
@@ -311,26 +92,8 @@
     if (hasItem(nid)) return { ok: false, reason: 'duplicate' };
     if (getCount() >= maxItems) return { ok: false, reason: 'full' };
 
-    if (storageMode === 'server') {
-      if (isPaused(nid, 'add')) return { ok: false, reason: 'rate_limited' };
-      var q = getQueue(nid);
-
-      // Optimistic: update overlay immediately (unconfirmed)
-      var foundRemove = false;
-      for (var ri = 0; ri < overlay.removes.length; ri++) {
-        if (overlay.removes[ri].v === nid) { foundRemove = true; overlay.removes.splice(ri, 1); break; }
-      }
-      if (!foundRemove) {
-        overlay.adds.push({ v: nid, p: toNumericId(item.productId), h: item.handle || '', ts: Date.now(), c: false });
-      }
-      saveOverlay();
-      dispatchEvent('pvb:saved', { variantId: nid, count: getCount() });
-      publishEvent('button_save', { variantId: nid, productId: item.productId });
-
-      // Queue the request
-      q.wanted = true;
-      processQueue(nid, item);
-      return { ok: true };
+    if (storageMode === 'server' && window.__pvb._server) {
+      return window.__pvb._server.addItem(item, maxItems);
     }
 
     board.items.push({
@@ -347,35 +110,8 @@
     var nid = toNumericId(variantId);
     if (!hasItem(nid)) return { ok: false, reason: 'not_found' };
 
-    if (storageMode === 'server') {
-      // Get productId from effective items if not provided
-      var pid = productId;
-      if (!pid) {
-        var items = getEffectiveItems();
-        for (var i = 0; i < items.length; i++) {
-          if (items[i].variantId === nid) { pid = items[i].productId; break; }
-        }
-      }
-
-      if (isPaused(nid, 'remove')) return { ok: false, reason: 'rate_limited' };
-      var q = getQueue(nid);
-
-      // Optimistic: update overlay immediately (unconfirmed)
-      var foundAdd = false;
-      for (var ai = 0; ai < overlay.adds.length; ai++) {
-        if (overlay.adds[ai].v === nid) { foundAdd = true; overlay.adds.splice(ai, 1); break; }
-      }
-      if (!foundAdd) {
-        overlay.removes.push({ v: nid, ts: Date.now(), c: false });
-      }
-      saveOverlay();
-      dispatchEvent('pvb:removed', { variantId: nid, count: getCount() });
-      publishEvent('button_unsave', { variantId: nid, productId: pid });
-
-      // Queue the request
-      q.wanted = false;
-      processQueue(nid, { variantId: nid, productId: pid, handle: '' });
-      return { ok: true };
+    if (storageMode === 'server' && window.__pvb._server) {
+      return window.__pvb._server.removeItem(variantId, productId);
     }
 
     var idx = board.items.findIndex(function (i) { return toNumericId(i.variantId) === nid; });
@@ -386,42 +122,6 @@
     dispatchEvent('pvb:removed', { variantId: nid, count: getCount() });
     publishEvent('button_unsave', { variantId: nid, productId: rem.productId });
     return { ok: true };
-  }
-
-  function checkGuestMerge() {
-    if (storageMode !== 'server') return;
-    var gi = [];
-    try {
-      var raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        var p = JSON.parse(raw);
-        if (p && Array.isArray(p.items) && p.items.length > 0) gi = p.items;
-      }
-    } catch (e) { return; }
-    if (gi.length === 0) return;
-
-    fetch(getProxyUrl('api/wishlist/merge'), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ items: gi })
-    }).then(function (r) { return r.json(); }).then(function (d) {
-      if (d.ok) {
-        clearGuestStorage(); clearOverlay();
-        // Add merged items to serverItems
-        gi.forEach(function (i) {
-          var vid = toNumericId(i.variantId);
-          var found = false;
-          for (var k = 0; k < serverItems.length; k++) {
-            if (serverItems[k].v === vid) { found = true; break; }
-          }
-          if (!found) {
-            serverItems.push({ v: vid, p: toNumericId(i.productId), h: i.handle || '' });
-          }
-        });
-        dispatchEvent('pvb:merged', d.data);
-        publishEvent('wishlist_guest_merged', d.data);
-      }
-    }).catch(function () {});
   }
 
   function dispatchEvent(name, detail) {
@@ -535,14 +235,79 @@
     }
   }
 
-  initStorageMode();
-  if (storageMode === 'guest') loadBoard();
-  if (storageMode === 'server') retryUnconfirmed();
-
   function publishEvent(type, data) {
     if (window.Shopify && window.Shopify.analytics && window.Shopify.analytics.publish) {
       window.Shopify.analytics.publish('pvb_' + type, data || {});
     }
+  }
+
+  // Extract results path for share tracking
+  function getResultsPath(url) {
+    if (!url) return '';
+    var m = url.match(/\/results\/[a-z0-9]{32}\/[a-z0-9]{32}/);
+    return m ? m[0] : '';
+  }
+
+  // Track shares made in this browser session (for claim safety)
+  function trackSessionShare(resultsUrl) {
+    var path = getResultsPath(resultsUrl);
+    if (!path) return;
+    try {
+      var raw = sessionStorage.getItem(SESSION_SHARES_KEY);
+      var paths = raw ? JSON.parse(raw) : [];
+      if (!Array.isArray(paths)) paths = [];
+      if (paths.indexOf(path) === -1) {
+        paths.push(path);
+        sessionStorage.setItem(SESSION_SHARES_KEY, JSON.stringify(paths));
+      }
+    } catch (e) { /* ignore */ }
+  }
+
+  // Age out old entries from share history (>30 days)
+  function ageOutOldShares() {
+    try {
+      var raw = localStorage.getItem(SHARES_KEY);
+      if (!raw) return;
+      var history = JSON.parse(raw);
+      if (!Array.isArray(history)) return;
+      var now = Date.now();
+      var fresh = history.filter(function (e) {
+        return e && e.sharedAt && (now - e.sharedAt) < SHARE_MAX_AGE_MS;
+      });
+      if (fresh.length !== history.length) {
+        if (fresh.length > 0) {
+          localStorage.setItem(SHARES_KEY, JSON.stringify(fresh));
+        } else {
+          localStorage.removeItem(SHARES_KEY);
+        }
+      }
+    } catch (e) { /* ignore */ }
+  }
+
+  // Check config and determine mode
+  var cfg = readConfig();
+  if (cfg && cfg.loggedIn) {
+    storageMode = 'server';
+    serverConfig = cfg;
+    if (typeof cfg.maxItems === 'number' && cfg.maxItems > 0) maxItems = cfg.maxItems;
+  } else {
+    loadBoard();
+    // Age out old share history entries (>30 days)
+    ageOutOldShares();
+    // Track shares made in this session for claim safety
+    window.addEventListener('pvb:shared', function (e) {
+      if (e.detail && e.detail.resultsUrl) {
+        trackSessionShare(e.detail.resultsUrl);
+      }
+    });
+    // Logout cleanup: if previous mode was server, clear share history
+    try {
+      if (localStorage.getItem(MODE_KEY) === 'server') {
+        localStorage.removeItem(SHARES_KEY);
+        localStorage.removeItem(MODE_KEY);
+        sessionStorage.removeItem(MY_BOARDS_CACHE_KEY);
+      }
+    } catch (e) { /* ignore */ }
   }
 
   window.__pvb = {
@@ -550,10 +315,29 @@
     hasItem: hasItem, hasProduct: hasProduct, addItem: addItem, removeItem: removeItem,
     dispatchEvent: dispatchEvent, publishEvent: publishEvent, fetchProduct: fetchProduct,
     findVariant: findVariant, toNumericId: toNumericId, escapeHtml: escapeHtml,
-    safeImageUrl: safeImageUrl, formatMoney: formatMoney, lockScroll: lockScroll, unlockScroll: unlockScroll
+    safeImageUrl: safeImageUrl, formatMoney: formatMoney, lockScroll: lockScroll, unlockScroll: unlockScroll,
+    // For server module init
+    _storageKey: STORAGE_KEY,
+    _clearGuestStorage: clearGuestStorage,
+    _serverConfig: serverConfig
   };
   window.PVBBoard = window.__pvb;
 
-  // Signal that core is ready (button.js and pill.js wait for this)
-  window.dispatchEvent(new CustomEvent('pvb:ready'));
+  // Ready signal: guest right away, server after _server registers
+  if (storageMode === 'guest') {
+    dispatchEvent('pvb:ready');
+  } else {
+    // Server mode: wait for server module to load and init
+    window.addEventListener('pvb:server-loaded', function onServerLoaded() {
+      window.removeEventListener('pvb:server-loaded', onServerLoaded);
+      if (window.__pvb._server && window.__pvb._serverConfig) {
+        window.__pvb._server.init(
+          window.__pvb._serverConfig,
+          window.__pvb._storageKey,
+          window.__pvb._clearGuestStorage
+        );
+      }
+      dispatchEvent('pvb:ready');
+    });
+  }
 })();

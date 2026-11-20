@@ -615,3 +615,79 @@ export async function setPartnerOpenedAt(shop, boardHandle) {
 }
 
 
+
+/**
+ * List boards for a customer (for "Shared with..." row).
+ * Filters SHARED/VOTED, sorts by sharedAt desc, returns newest `limit` boards.
+ * Loads voters only for returned boards (fast path when limit=1).
+ * Skips boards with malformed data (logs handleRef).
+ *
+ * @param {object} opts
+ * @param {object} opts.admin - Admin client
+ * @param {string} opts.customerId - Numeric customer ID
+ * @param {string} opts.pathPrefix - App proxy path prefix for URL building
+ * @param {number} [opts.limit=1] - Max boards to return (1-10, default 1)
+ * @returns {Promise<{ boards: object[] }>}
+ */
+export async function listCustomerBoards({ admin, customerId, pathPrefix, limit = 1 }) {
+  const { getBoardVoters } = await import("./voter.server.js");
+  const { buildOwnerResultsUrl } = await import("../utils/urls.server.js");
+  const { tokenRef } = await import("../utils/tokens.server.js");
+
+  // Clamp limit to 1-10
+  const maxBoards = Math.max(1, Math.min(10, limit));
+
+  // Get boards by customer_id (filter uses numeric id)
+  // Note: filter index has ~3s lag; very recent boards may be missing
+  const result = await findMany(admin, "pvb_board", { customerId }, { first: 20 });
+
+  // Sort by sharedAt desc (newest first) then take maxBoards
+  const sorted = result.items
+    .filter((b) => b.status === "SHARED" || b.status === "VOTED")
+    .sort((a, b) => {
+      const aTime = a.sharedAt ? new Date(a.sharedAt).getTime() : 0;
+      const bTime = b.sharedAt ? new Date(b.sharedAt).getTime() : 0;
+      return bTime - aTime;
+    })
+    .slice(0, maxBoards);
+
+  // Build response - load voters only for the boards we return
+  const boards = [];
+  for (const board of sorted) {
+    try {
+      // Validate items array (skip malformed boards)
+      if (!Array.isArray(board.items)) {
+        log.warn("listCustomerBoards.skip_malformed", {
+          handleRef: tokenRef(board.handle),
+          reason: "items_not_array",
+        });
+        continue;
+      }
+
+      const voters = await getBoardVoters(admin, board.handle, board.voterHandles || []);
+      const personalVoters = voters.filter((v) => v.kind === "PERSONAL");
+
+      boards.push({
+        boardRef: board.boardRef,
+        voterNames: personalVoters.map((v) => v.firstName).filter(Boolean),
+        voterAvatars: personalVoters.map((v) => v.avatarKey).filter(Boolean),
+        hasGroupLink: !!board.groupToken,
+        itemCount: board.items.length,
+        sharedAt: board.sharedAt,
+        resultsUrl: buildOwnerResultsUrl({
+          pathPrefix,
+          shareToken: board.handle,
+          ownerToken: board.ownerToken,
+        }),
+      });
+    } catch (err) {
+      // Log and skip malformed boards
+      log.warn("listCustomerBoards.skip_error", {
+        handleRef: tokenRef(board.handle),
+        error: err.message,
+      });
+    }
+  }
+
+  return { boards };
+}

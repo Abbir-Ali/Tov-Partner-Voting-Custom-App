@@ -14,3 +14,6 @@
   "maxItems": {{ config_raw.wishlistMaxItems | default: 200 }}
 }
 </script>
+{% if customer %}
+<script src="{{ 'pvb-server.js' | asset_url }}" defer></script>
+{% endif %}

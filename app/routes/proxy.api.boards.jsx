@@ -8,6 +8,7 @@ import {
 } from "../models/board.server.js";
 import { fetchVariants, checkEligibility } from "../services/products.server.js";
 import { creatorKey } from "../utils/tokens.server.js";
+import { buildOwnerResultsUrl, buildVoterUrl, buildGroupUrl } from "../utils/urls.server.js";
 import { recordEvent } from "../models/events.server.js";
 import { withTiming } from "../lib/timing.server.js";
 import { log } from "../utils/log.server.js";
@@ -158,7 +159,7 @@ export const action = async ({ request }) => {
   // voterTokens returns { token, firstName, avatarKey } from createPersonalVoters
   const links = voterTokens.map(({ firstName, token, avatarKey }) => ({
     name: firstName,
-    url: `https://${shop}${pathPrefix}/${token}`,
+    url: buildVoterUrl({ shop, pathPrefix, voterToken: token }),
     kind: "personal",
     avatarKey: avatarKey || "ava",
   }));
@@ -166,7 +167,7 @@ export const action = async ({ request }) => {
   if (groupToken) {
     links.push({
       name: null,
-      url: `https://${shop}${pathPrefix}/${shareToken}/group/${groupToken}`,
+      url: buildGroupUrl({ shop, pathPrefix, shareToken, groupToken }),
       kind: "group",
     });
   }
@@ -176,15 +177,15 @@ export const action = async ({ request }) => {
   // The shareToken IS the board handle (first voter's token).
   const response = {
     boardRef:   board.boardRef, // Public 16-char identifier for share_channel events
-    shareUrl:   `https://${shop}${pathPrefix}/${shareToken}`, // First voter's link for backward compat
-    resultsUrl: `https://${shop}${pathPrefix}/results/${shareToken}/${ownerToken}`,
+    shareUrl:   buildVoterUrl({ shop, pathPrefix, voterToken: shareToken }), // First voter's link for backward compat
+    resultsUrl: buildOwnerResultsUrl({ shop, pathPrefix, shareToken, ownerToken }),
     expiresAt:  board.expiresAt,
     links,
   };
 
   // Include group link when enabled (backward compat)
   if (groupToken) {
-    response.groupUrl = `https://${shop}${pathPrefix}/${shareToken}/group/${groupToken}`;
+    response.groupUrl = buildGroupUrl({ shop, pathPrefix, shareToken, groupToken });
   }
 
   return json(response, 201);
