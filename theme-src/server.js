@@ -256,6 +256,8 @@
   var SHARES_KEY = 'pvb:shares:v1';
   var MODE_KEY = 'pvb:mode';
   var MY_BOARDS_CACHE_KEY = 'pvb:my-boards:v1';
+  var RECENT_SHARES_KEY = 'pvb:recent-shares';
+  var SESSION_SHARES_KEY = 'pvb:session-shares';
 
   function checkGuestMerge(STORAGE_KEY, clearGuestStorage) {
     var gi = [];
@@ -292,28 +294,55 @@
   }
 
   // Claim guest share history on login
+  // Only claim entries made in this browser session (shared-computer safety)
   function claimGuestShares() {
     var history = [];
     try {
       var raw = localStorage.getItem(SHARES_KEY);
       if (raw) history = JSON.parse(raw);
-    } catch (e) { return; }
-    if (!Array.isArray(history) || history.length === 0) return;
+    } catch (e) { history = []; }
 
-    // Real URL format: /apps/board/results/{shareToken}/{ownerToken}
-    // Both tokens are 32-char lowercase [a-z0-9]
+    // Get session shares (paths tracked in this browser session)
+    var sessionPaths = [];
+    try {
+      var sp = sessionStorage.getItem(SESSION_SHARES_KEY);
+      if (sp) sessionPaths = JSON.parse(sp);
+      if (!Array.isArray(sessionPaths)) sessionPaths = [];
+    } catch (e) { sessionPaths = []; }
+
+    // Build map of session paths for quick lookup
+    var sessionPathSet = {};
+    for (var s = 0; s < sessionPaths.length; s++) {
+      sessionPathSet[sessionPaths[s]] = true;
+    }
+
+    // Extract path from URL
+    function getPath(url) {
+      if (!url) return '';
+      var m = url.match(/\/results\/[a-z0-9]{32}\/[a-z0-9]{32}/);
+      return m ? m[0] : '';
+    }
+
+    // Only claim entries from this session
     var TOKEN_REGEX = /^[a-z0-9]{32}$/;
     var boards = [];
+    var claimableHistory = [];
     for (var i = 0; i < history.length && boards.length < 10; i++) {
       var entry = history[i];
-      if (entry && entry.resultsUrl) {
-        // Extract from /results/{shareToken}/{ownerToken}
-        var match = entry.resultsUrl.match(/\/results\/([a-z0-9]{32})\/([a-z0-9]{32})/);
-        if (match && TOKEN_REGEX.test(match[1]) && TOKEN_REGEX.test(match[2])) {
-          boards.push({ handle: match[1], ownerToken: match[2] });
-        }
+      if (!entry || !entry.resultsUrl) continue;
+      var path = getPath(entry.resultsUrl);
+      if (!path || !sessionPathSet[path]) continue;
+      claimableHistory.push(entry);
+      var match = entry.resultsUrl.match(/\/results\/([a-z0-9]{32})\/([a-z0-9]{32})/);
+      if (match && TOKEN_REGEX.test(match[1]) && TOKEN_REGEX.test(match[2])) {
+        boards.push({ handle: match[1], ownerToken: match[2], path: path });
       }
     }
+
+    // Always clear local history on login (security: don't keep other users' shares)
+    try { localStorage.removeItem(SHARES_KEY); } catch (e) { /* ignore */ }
+    try { sessionStorage.removeItem(SESSION_SHARES_KEY); } catch (e) { /* ignore */ }
+
     if (boards.length === 0) return;
 
     fetch(getProxyUrl('api/my-boards'), {
@@ -321,12 +350,40 @@
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ boards: boards })
     }).then(function (r) { return r.json(); }).then(function (d) {
-      if (d.ok) {
-        // Clear local share history after claim
-        try { localStorage.removeItem(SHARES_KEY); } catch (e) { /* ignore */ }
+      if (d.ok && d.data) {
+        // Only save accepted entries to recent-shares
+        var acceptedPaths = {};
+        if (Array.isArray(d.data.acceptedPaths)) {
+          for (var j = 0; j < d.data.acceptedPaths.length; j++) {
+            acceptedPaths[d.data.acceptedPaths[j]] = true;
+          }
+        }
+        try {
+          var now = Date.now();
+          var recent = [];
+          for (var k = 0; k < claimableHistory.length; k++) {
+            var e = claimableHistory[k];
+            var p = getPath(e.resultsUrl);
+            if (p && acceptedPaths[p]) {
+              recent.push({
+                voterNames: e.voterNames || [],
+                voterAvatars: e.voterAvatars || [],
+                hasGroupLink: e.hasGroupLink || false,
+                resultsUrl: e.resultsUrl,
+                sharedAt: e.sharedAt || now,
+                claimedAt: now
+              });
+            }
+          }
+          if (recent.length > 0) {
+            sessionStorage.setItem(RECENT_SHARES_KEY, JSON.stringify(recent));
+          }
+        } catch (e) { /* ignore */ }
         // Clear my-boards cache to force refresh
         try { sessionStorage.removeItem(MY_BOARDS_CACHE_KEY); } catch (e) { /* ignore */ }
-        pvb.dispatchEvent('pvb:shares-claimed', d.data);
+        if (d.data.claimed > 0) {
+          pvb.dispatchEvent('pvb:shares-claimed', d.data);
+        }
       }
     }).catch(function () { /* ignore */ });
   }
@@ -364,6 +421,36 @@
     _getQueues: function () { return toggleQueues; },
     _getRateLimitPause: function () { return rateLimitPause; }
   };
+
+  // When a share happens while logged in, move entry to recent-shares for immediate display
+  window.addEventListener('pvb:shared', function () {
+    try {
+      var raw = localStorage.getItem(SHARES_KEY);
+      if (!raw) return;
+      var history = JSON.parse(raw);
+      if (!Array.isArray(history) || history.length === 0) return;
+      var now = Date.now();
+      var recent = [];
+      for (var i = 0; i < history.length; i++) {
+        var entry = history[i];
+        if (entry && entry.resultsUrl) {
+          recent.push({
+            voterNames: entry.voterNames || [],
+            voterAvatars: entry.voterAvatars || [],
+            hasGroupLink: entry.hasGroupLink || false,
+            resultsUrl: entry.resultsUrl,
+            sharedAt: entry.sharedAt || now,
+            claimedAt: now
+          });
+        }
+      }
+      if (recent.length > 0) {
+        sessionStorage.setItem(RECENT_SHARES_KEY, JSON.stringify(recent));
+      }
+      localStorage.removeItem(SHARES_KEY);
+      sessionStorage.removeItem(MY_BOARDS_CACHE_KEY);
+    } catch (err) { /* ignore */ }
+  });
 
   // Signal server module loaded
   pvb.dispatchEvent('pvb:server-loaded');

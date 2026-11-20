@@ -155,8 +155,9 @@ export const action = async ({ request }) => {
     const admin = await getAdminClient(shop);
     let claimed = 0;
     let skipped = 0;
+    const acceptedPaths = [];
 
-    for (const { handle, ownerToken } of boards) {
+    for (const { handle, ownerToken, path } of boards) {
       // Load board by handle
       const board = await getByHandle(admin, "pvb_board", handle);
 
@@ -173,8 +174,14 @@ export const action = async ({ request }) => {
         continue;
       }
 
+      // Build path if not provided
+      const resultPath = path || `/results/${handle}/${ownerToken}`;
+
       if (board.customerId) {
-        // Already owned - skip (even if by this customer)
+        // Already owned - check if by this customer (still counts as accepted)
+        if (board.customerId === customerGid || board.customerId === customerId) {
+          acceptedPaths.push(resultPath);
+        }
         log.info("my-boards.claim_already_owned", { shop, handleRef: tokenRef(handle) });
         skipped++;
         continue;
@@ -184,10 +191,11 @@ export const action = async ({ request }) => {
       await update(admin, "pvb_board", board.id, { customerId: customerGid });
       log.info("my-boards.claimed", { shop, handleRef: tokenRef(handle), customerId });
       claimed++;
+      acceptedPaths.push(resultPath);
     }
 
     log.info("my-boards.claim_result", { shop, customerId, claimed, skipped });
 
-    return json({ ok: true, data: { claimed, skipped } });
+    return json({ ok: true, data: { claimed, skipped, acceptedPaths } });
   });
 };

@@ -588,7 +588,7 @@
       note: payload.note,
       itemCount: pvb.getCount()
     };
-    pvb.dispatchEvent('pvb:shared', { count: pvb.getCount() });
+    pvb.dispatchEvent('pvb:shared', { count: pvb.getCount(), resultsUrl: responseData.resultsUrl });
     if (currentShareData.links.length === 1 && currentShareData.links[0].kind === 'personal') {
       showSendScreen(currentShareData.links[0]);
     } else {

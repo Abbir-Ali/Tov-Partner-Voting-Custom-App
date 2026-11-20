@@ -340,7 +340,9 @@
 
   var SHARES_KEY = 'pvb:shares:v1';
   var MY_BOARDS_CACHE_KEY = 'pvb:my-boards:v1';
+  var RECENT_SHARES_KEY = 'pvb:recent-shares';
   var CACHE_TTL_MS = 60 * 1000; // 60s
+  var RECENT_SHARES_TTL_MS = 120 * 1000; // 2 min
 
   function isLoggedIn() {
     var el = document.getElementById('pvb-wishlist-data') || document.getElementById('pvb-wishlist-data-fallback');
@@ -373,6 +375,67 @@
     try {
       sessionStorage.setItem(MY_BOARDS_CACHE_KEY, JSON.stringify({ boards: boards, ts: Date.now() }));
     } catch (e) { /* ignore */ }
+  }
+
+  // Get recent shares from sessionStorage (for immediate display after claim)
+  function getRecentShares() {
+    try {
+      var raw = sessionStorage.getItem(RECENT_SHARES_KEY);
+      if (!raw) return [];
+      var recent = JSON.parse(raw);
+      if (!Array.isArray(recent)) return [];
+      var now = Date.now();
+      // Filter out entries older than 2 min
+      return recent.filter(function (e) {
+        return e && e.claimedAt && (now - e.claimedAt) < RECENT_SHARES_TTL_MS;
+      });
+    } catch (e) { return []; }
+  }
+
+  // Extract path from /results/ onward for URL comparison
+  function getResultsPath(url) {
+    if (!url) return '';
+    var match = url.match(/\/results\/[a-z0-9]{32}\/[a-z0-9]{32}/);
+    return match ? match[0] : url;
+  }
+
+  // Convert sharedAt to timestamp (handles ISO string or number)
+  function toTimestamp(val) {
+    if (typeof val === 'number') return val;
+    if (typeof val === 'string') {
+      var t = new Date(val).getTime();
+      return isNaN(t) ? 0 : t;
+    }
+    return 0;
+  }
+
+  // Merge recent shares with GET results, dedupe by resultsUrl path
+  function mergeWithRecentShares(boards) {
+    var recent = getRecentShares();
+    if (recent.length === 0) return boards;
+    var seen = {};
+    var merged = [];
+    // Add GET results first (they have full data)
+    for (var i = 0; i < boards.length; i++) {
+      var b = boards[i];
+      if (b && b.resultsUrl) {
+        seen[getResultsPath(b.resultsUrl)] = true;
+        merged.push(b);
+      }
+    }
+    // Add recent shares not in GET results (filter index lag)
+    for (var j = 0; j < recent.length; j++) {
+      var r = recent[j];
+      if (r && r.resultsUrl && !seen[getResultsPath(r.resultsUrl)]) {
+        seen[getResultsPath(r.resultsUrl)] = true;
+        merged.push(r);
+      }
+    }
+    // Sort by sharedAt desc (newest first)
+    merged.sort(function (a, b) {
+      return toTimestamp(b.sharedAt) - toTimestamp(a.sharedAt);
+    });
+    return merged;
   }
 
   function renderSharedRowFromData(boards) {
@@ -458,10 +521,10 @@
 
   function renderSharedRow() {
     if (isLoggedIn()) {
-      // Check cache first
+      // Check cache first (but always merge with recent shares for immediate display)
       var cached = getMyBoardsCache();
       if (cached) {
-        renderSharedRowFromData(cached);
+        renderSharedRowFromData(mergeWithRecentShares(cached));
         return;
       }
       // Fetch from API
@@ -470,12 +533,14 @@
       }).then(function (r) { return r.json(); }).then(function (d) {
         if (d.ok && d.data && Array.isArray(d.data.boards)) {
           setMyBoardsCache(d.data.boards);
-          renderSharedRowFromData(d.data.boards);
+          renderSharedRowFromData(mergeWithRecentShares(d.data.boards));
         } else {
-          renderSharedRowFromData([]);
+          // No server boards yet, but may have recent shares
+          renderSharedRowFromData(mergeWithRecentShares([]));
         }
       }).catch(function () {
-        renderSharedRowFromData([]);
+        // API failed, but may have recent shares
+        renderSharedRowFromData(mergeWithRecentShares([]));
       });
     } else {
       // Guest: use localStorage

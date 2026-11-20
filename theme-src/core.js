@@ -12,6 +12,8 @@
   var MODE_KEY = 'pvb:mode';
   var SHARES_KEY = 'pvb:shares:v1';
   var MY_BOARDS_CACHE_KEY = 'pvb:my-boards:v1';
+  var SESSION_SHARES_KEY = 'pvb:session-shares';
+  var SHARE_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
   var board = { items: [] };
   var maxItems = 200;
   var inMemoryOnly = false;
@@ -239,6 +241,49 @@
     }
   }
 
+  // Extract results path for share tracking
+  function getResultsPath(url) {
+    if (!url) return '';
+    var m = url.match(/\/results\/[a-z0-9]{32}\/[a-z0-9]{32}/);
+    return m ? m[0] : '';
+  }
+
+  // Track shares made in this browser session (for claim safety)
+  function trackSessionShare(resultsUrl) {
+    var path = getResultsPath(resultsUrl);
+    if (!path) return;
+    try {
+      var raw = sessionStorage.getItem(SESSION_SHARES_KEY);
+      var paths = raw ? JSON.parse(raw) : [];
+      if (!Array.isArray(paths)) paths = [];
+      if (paths.indexOf(path) === -1) {
+        paths.push(path);
+        sessionStorage.setItem(SESSION_SHARES_KEY, JSON.stringify(paths));
+      }
+    } catch (e) { /* ignore */ }
+  }
+
+  // Age out old entries from share history (>30 days)
+  function ageOutOldShares() {
+    try {
+      var raw = localStorage.getItem(SHARES_KEY);
+      if (!raw) return;
+      var history = JSON.parse(raw);
+      if (!Array.isArray(history)) return;
+      var now = Date.now();
+      var fresh = history.filter(function (e) {
+        return e && e.sharedAt && (now - e.sharedAt) < SHARE_MAX_AGE_MS;
+      });
+      if (fresh.length !== history.length) {
+        if (fresh.length > 0) {
+          localStorage.setItem(SHARES_KEY, JSON.stringify(fresh));
+        } else {
+          localStorage.removeItem(SHARES_KEY);
+        }
+      }
+    } catch (e) { /* ignore */ }
+  }
+
   // Check config and determine mode
   var cfg = readConfig();
   if (cfg && cfg.loggedIn) {
@@ -247,6 +292,14 @@
     if (typeof cfg.maxItems === 'number' && cfg.maxItems > 0) maxItems = cfg.maxItems;
   } else {
     loadBoard();
+    // Age out old share history entries (>30 days)
+    ageOutOldShares();
+    // Track shares made in this session for claim safety
+    window.addEventListener('pvb:shared', function (e) {
+      if (e.detail && e.detail.resultsUrl) {
+        trackSessionShare(e.detail.resultsUrl);
+      }
+    });
     // Logout cleanup: if previous mode was server, clear share history
     try {
       if (localStorage.getItem(MODE_KEY) === 'server') {
