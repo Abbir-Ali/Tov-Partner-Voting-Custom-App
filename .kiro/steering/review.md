@@ -11,6 +11,7 @@ Use this checklist for every handoff review. Report findings only; do not edit c
 ## Architecture
 
 - **Client/server**: No client file imports `*.server.js`.
+- **Imports**: `node scripts/routes-import-check.mjs` passes (catches broken imports that lint misses).
 - **Errors**: No unhandled throw becomes a 500 on public routes (proxy, pixel); errors log a code, not `err.message`.
 - **Metaobjects**: Hot paths use handles, not filters (~3s index lag); writes send only changed fields; cache updated on write.
 

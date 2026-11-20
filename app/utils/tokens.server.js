@@ -43,3 +43,16 @@ export function tokenRef(token) {
   if (!token) return "none";
   return crypto.createHash("sha256").update(token).digest("hex").slice(0, 8);
 }
+
+/**
+ * Timing-safe token comparison.
+ * @param {string} a - First token
+ * @param {string} b - Second token
+ * @returns {boolean} True if tokens match
+ */
+export function tokensMatch(a, b) {
+  if (typeof a !== "string" || typeof b !== "string") return false;
+  if (a.length !== b.length) return false;
+  const enc = new TextEncoder();
+  return crypto.timingSafeEqual(enc.encode(a), enc.encode(b));
+}

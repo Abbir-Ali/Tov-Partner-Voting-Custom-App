@@ -41,6 +41,27 @@ export function validateVoterName(name) {
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
 /**
+ * Normalize voterHandles: parse if string, filter non-strings, default to [].
+ * Handles legacy boards with malformed data (e.g. "[]" stored as string).
+ */
+function normalizeVoterHandles(voterHandles) {
+  if (Array.isArray(voterHandles)) {
+    return voterHandles.filter((h) => typeof h === "string" && h);
+  }
+  if (typeof voterHandles === "string") {
+    try {
+      const parsed = JSON.parse(voterHandles);
+      if (Array.isArray(parsed)) {
+        return parsed.filter((h) => typeof h === "string" && h);
+      }
+    } catch {
+      // Not valid JSON, ignore
+    }
+  }
+  return [];
+}
+
+/**
  * Get all voters for a board (personal from voter_handles + group from filter).
  * Personal voters loaded in parallel; group filter runs in parallel with them.
  * Memoized per request via AsyncLocalStorage.
@@ -56,9 +77,12 @@ export async function getBoardVoters(admin, boardHandle, voterHandles = []) {
   const { memoize } = await import("../lib/timing.server.js");
   const cacheKey = `voters:${boardHandle}`;
 
+  // Normalize voterHandles (handles legacy string or malformed data)
+  const handles = normalizeVoterHandles(voterHandles);
+
   return memoize(cacheKey, async () => {
     // Run personal voter loads and group filter in parallel
-    const personalPromises = voterHandles.map((token) =>
+    const personalPromises = handles.map((token) =>
       getByHandle(admin, "pvb_voter", token).then((voter) =>
         voter ? { ...voter, id: token, token } : null
       )

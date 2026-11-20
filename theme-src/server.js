@@ -1,0 +1,370 @@
+/**
+ * PVB Server Mode: overlay, queue, merge for logged-in customers.
+ * Registers as window.__pvb._server; core delegates to it.
+ */
+(function () {
+  'use strict';
+
+  var pvb = window.__pvb;
+  if (!pvb || pvb._server) return;
+
+  var OVERLAY_KEY = 'pvb:overlay:v1';
+  var OVERLAY_TTL_MS = 10 * 60 * 1000;
+
+  // Server items from Liquid (passed in by init)
+  var serverItems = [];
+  // Overlay: {adds: [{v, p, h, ts, c}], removes: [{v, ts, c}]}
+  var overlay = { adds: [], removes: [] };
+  // Per-variant queues: vid -> {wanted, confirmed, pending}
+  var toggleQueues = new Map();
+  // 429 pause: vid -> resume timestamp
+  var rateLimitPause = {};
+
+  function loadOverlay() {
+    try {
+      var raw = sessionStorage.getItem(OVERLAY_KEY);
+      if (raw) {
+        var p = JSON.parse(raw);
+        if (p && Array.isArray(p.adds) && Array.isArray(p.removes)) overlay = p;
+      }
+    } catch (e) { overlay = { adds: [], removes: [] }; }
+  }
+
+  function saveOverlay() {
+    try { sessionStorage.setItem(OVERLAY_KEY, JSON.stringify(overlay)); } catch (e) { /* ignore */ }
+  }
+
+  function clearOverlay() {
+    overlay = { adds: [], removes: [] };
+    try { sessionStorage.removeItem(OVERLAY_KEY); } catch (e) { /* ignore */ }
+  }
+
+  function pruneOverlay() {
+    var now = Date.now();
+    var serverVids = {};
+    for (var i = 0; i < serverItems.length; i++) serverVids[serverItems[i].v] = true;
+    overlay.adds = overlay.adds.filter(function (a) {
+      return now - (a.ts || 0) <= OVERLAY_TTL_MS && !(a.c && serverVids[a.v]);
+    });
+    overlay.removes = overlay.removes.filter(function (r) {
+      return now - (r.ts || 0) <= OVERLAY_TTL_MS && !(r.c && !serverVids[r.v]);
+    });
+    saveOverlay();
+  }
+
+  function isInLiquid(vid) {
+    for (var k = 0; k < serverItems.length; k++) {
+      if (serverItems[k].v === vid) return true;
+    }
+    return false;
+  }
+
+  function isServerConfirmed(vid) {
+    for (var j = 0; j < overlay.removes.length; j++) {
+      if (overlay.removes[j].v === vid && overlay.removes[j].c) return false;
+    }
+    for (var i = 0; i < overlay.adds.length; i++) {
+      if (overlay.adds[i].v === vid && overlay.adds[i].c) return true;
+    }
+    return isInLiquid(vid);
+  }
+
+  function initQueue(vid) {
+    if (!toggleQueues.has(vid)) {
+      toggleQueues.set(vid, { wanted: null, confirmed: isServerConfirmed(vid), pending: null });
+    }
+    return toggleQueues.get(vid);
+  }
+
+  function syncOverlay(vid, confirmed, item) {
+    overlay.adds = overlay.adds.filter(function (a) { return a.v !== vid; });
+    overlay.removes = overlay.removes.filter(function (r) { return r.v !== vid; });
+    var inLiquid = isInLiquid(vid);
+    if (confirmed && !inLiquid) {
+      overlay.adds.push({ v: vid, p: pvb.toNumericId(item.productId), h: item.handle || '', ts: Date.now(), c: true });
+    } else if (!confirmed && inLiquid) {
+      overlay.removes.push({ v: vid, ts: Date.now(), c: true });
+    }
+    saveOverlay();
+  }
+
+  function isPaused(vid, act) {
+    if (rateLimitPause[vid] && Date.now() < rateLimitPause[vid]) {
+      pvb.dispatchEvent('pvb:error', { action: act, variantId: vid, error: 'RATE_LIMITED' });
+      return true;
+    }
+    return false;
+  }
+
+  function getProxyUrl(path) {
+    var root = (window.Shopify && window.Shopify.routes && window.Shopify.routes.root) || '/';
+    return root + 'apps/board/' + path;
+  }
+
+  function processQueue(vid, item) {
+    var q = initQueue(vid);
+    if (q.pending) return;
+    if (q.wanted === null || q.wanted === q.confirmed) { q.wanted = null; return; }
+    if (rateLimitPause[vid] && Date.now() < rateLimitPause[vid]) {
+      q.wanted = null; syncOverlay(vid, q.confirmed, item);
+      pvb.dispatchEvent(q.confirmed ? 'pvb:saved' : 'pvb:removed', { variantId: vid, count: getCount() });
+      return;
+    }
+
+    var add = q.wanted && !q.confirmed;
+    q.pending = fetch(getProxyUrl('api/wishlist/item'), {
+      method: add ? 'POST' : 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(add
+        ? { variantId: vid, productId: pvb.toNumericId(item.productId), handle: item.handle || '', saveType: item.saveType || 'manual' }
+        : { variantId: vid, productId: pvb.toNumericId(item.productId) })
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      q.pending = null;
+      if (d.ok) {
+        q.confirmed = add;
+        syncOverlay(vid, add, item);
+        processQueue(vid, item);
+      } else {
+        q.wanted = null;
+        syncOverlay(vid, q.confirmed, item);
+        pvb.dispatchEvent('pvb:error', { action: add ? 'add' : 'remove', variantId: vid, error: d.code });
+        pvb.dispatchEvent(q.confirmed ? 'pvb:saved' : 'pvb:removed', { variantId: vid, count: getCount() });
+        if (d.code === 'RATE_LIMITED') rateLimitPause[vid] = Date.now() + 5000;
+      }
+    }).catch(function () {
+      q.pending = null;
+      q.wanted = null;
+      syncOverlay(vid, q.confirmed, item);
+      pvb.dispatchEvent('pvb:error', { action: add ? 'add' : 'remove', variantId: vid, error: 'network' });
+      pvb.dispatchEvent(q.confirmed ? 'pvb:saved' : 'pvb:removed', { variantId: vid, count: getCount() });
+    });
+  }
+
+  function retryUnconfirmed() {
+    var now = Date.now();
+    overlay.adds.forEach(function (a) {
+      if (!a.c && now - (a.ts || 0) < OVERLAY_TTL_MS) {
+        var q = initQueue(a.v);
+        q.wanted = true;
+        processQueue(a.v, { variantId: a.v, productId: a.p, handle: a.h });
+      }
+    });
+    overlay.removes.forEach(function (r) {
+      if (!r.c && now - (r.ts || 0) < OVERLAY_TTL_MS) {
+        var q = initQueue(r.v);
+        q.wanted = false;
+        processQueue(r.v, { variantId: r.v, productId: '', handle: '' });
+      }
+    });
+  }
+
+  // Build effective items: serverItems + overlay adds - overlay removes
+  function getEffectiveItems() {
+    var result = [];
+    var removedVids = {};
+    for (var i = 0; i < overlay.removes.length; i++) removedVids[overlay.removes[i].v] = true;
+    for (var j = 0; j < serverItems.length; j++) {
+      var si = serverItems[j];
+      if (!removedVids[si.v]) result.push({ variantId: si.v, productId: si.p, handle: si.h });
+    }
+    var existingVids = {};
+    for (var k = 0; k < result.length; k++) existingVids[result[k].variantId] = true;
+    for (var m = 0; m < overlay.adds.length; m++) {
+      var oa = overlay.adds[m];
+      if (!existingVids[oa.v]) {
+        result.push({ variantId: oa.v, productId: oa.p, handle: oa.h });
+        existingVids[oa.v] = true;
+      }
+    }
+    return result;
+  }
+
+  function getItems() { return getEffectiveItems(); }
+  function getCount() { return getEffectiveItems().length; }
+
+  function hasItem(variantId) {
+    var nid = pvb.toNumericId(variantId);
+    for (var i = 0; i < overlay.adds.length; i++) {
+      if (overlay.adds[i].v === nid) return true;
+    }
+    for (var j = 0; j < overlay.removes.length; j++) {
+      if (overlay.removes[j].v === nid) return false;
+    }
+    return isInLiquid(nid);
+  }
+
+  function hasProduct(productId) {
+    var npid = pvb.toNumericId(productId);
+    var items = getEffectiveItems();
+    for (var i = 0; i < items.length; i++) {
+      if (pvb.toNumericId(items[i].productId) === npid) return true;
+    }
+    return false;
+  }
+
+  function addItem(item, maxItems) {
+    var nid = pvb.toNumericId(item.variantId);
+    if (hasItem(nid)) return { ok: false, reason: 'duplicate' };
+    if (getCount() >= maxItems) return { ok: false, reason: 'full' };
+    if (isPaused(nid, 'add')) return { ok: false, reason: 'rate_limited' };
+
+    var q = initQueue(nid);
+    var foundRemove = false;
+    for (var ri = 0; ri < overlay.removes.length; ri++) {
+      if (overlay.removes[ri].v === nid) { foundRemove = true; overlay.removes.splice(ri, 1); break; }
+    }
+    if (!foundRemove) {
+      overlay.adds.push({ v: nid, p: pvb.toNumericId(item.productId), h: item.handle || '', ts: Date.now(), c: false });
+    }
+    saveOverlay();
+    pvb.dispatchEvent('pvb:saved', { variantId: nid, count: getCount() });
+    pvb.publishEvent('button_save', { variantId: nid, productId: item.productId });
+    q.wanted = true;
+    processQueue(nid, item);
+    return { ok: true };
+  }
+
+  function removeItem(variantId, productId) {
+    var nid = pvb.toNumericId(variantId);
+    if (!hasItem(nid)) return { ok: false, reason: 'not_found' };
+
+    var pid = productId;
+    if (!pid) {
+      var items = getEffectiveItems();
+      for (var i = 0; i < items.length; i++) {
+        if (items[i].variantId === nid) { pid = items[i].productId; break; }
+      }
+    }
+
+    if (isPaused(nid, 'remove')) return { ok: false, reason: 'rate_limited' };
+    var q = initQueue(nid);
+    var foundAdd = false;
+    for (var ai = 0; ai < overlay.adds.length; ai++) {
+      if (overlay.adds[ai].v === nid) { foundAdd = true; overlay.adds.splice(ai, 1); break; }
+    }
+    if (!foundAdd) {
+      overlay.removes.push({ v: nid, ts: Date.now(), c: false });
+    }
+    saveOverlay();
+    pvb.dispatchEvent('pvb:removed', { variantId: nid, count: getCount() });
+    pvb.publishEvent('button_unsave', { variantId: nid, productId: pid });
+    q.wanted = false;
+    processQueue(nid, { variantId: nid, productId: pid, handle: '' });
+    return { ok: true };
+  }
+
+  var SHARES_KEY = 'pvb:shares:v1';
+  var MODE_KEY = 'pvb:mode';
+  var MY_BOARDS_CACHE_KEY = 'pvb:my-boards:v1';
+
+  function checkGuestMerge(STORAGE_KEY, clearGuestStorage) {
+    var gi = [];
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        var p = JSON.parse(raw);
+        if (p && Array.isArray(p.items) && p.items.length > 0) gi = p.items;
+      }
+    } catch (e) { return; }
+    if (gi.length === 0) return;
+
+    fetch(getProxyUrl('api/wishlist/merge'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ items: gi })
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      if (d.ok) {
+        clearGuestStorage(); clearOverlay();
+        gi.forEach(function (item) {
+          var vid = pvb.toNumericId(item.variantId);
+          var found = false;
+          for (var k = 0; k < serverItems.length; k++) {
+            if (serverItems[k].v === vid) { found = true; break; }
+          }
+          if (!found) {
+            serverItems.push({ v: vid, p: pvb.toNumericId(item.productId), h: item.handle || '' });
+          }
+        });
+        pvb.dispatchEvent('pvb:merged', d.data);
+        pvb.publishEvent('wishlist_guest_merged', d.data);
+      }
+    }).catch(function () {});
+  }
+
+  // Claim guest share history on login
+  function claimGuestShares() {
+    var history = [];
+    try {
+      var raw = localStorage.getItem(SHARES_KEY);
+      if (raw) history = JSON.parse(raw);
+    } catch (e) { return; }
+    if (!Array.isArray(history) || history.length === 0) return;
+
+    // Real URL format: /apps/board/results/{shareToken}/{ownerToken}
+    // Both tokens are 32-char lowercase [a-z0-9]
+    var TOKEN_REGEX = /^[a-z0-9]{32}$/;
+    var boards = [];
+    for (var i = 0; i < history.length && boards.length < 10; i++) {
+      var entry = history[i];
+      if (entry && entry.resultsUrl) {
+        // Extract from /results/{shareToken}/{ownerToken}
+        var match = entry.resultsUrl.match(/\/results\/([a-z0-9]{32})\/([a-z0-9]{32})/);
+        if (match && TOKEN_REGEX.test(match[1]) && TOKEN_REGEX.test(match[2])) {
+          boards.push({ handle: match[1], ownerToken: match[2] });
+        }
+      }
+    }
+    if (boards.length === 0) return;
+
+    fetch(getProxyUrl('api/my-boards'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ boards: boards })
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      if (d.ok) {
+        // Clear local share history after claim
+        try { localStorage.removeItem(SHARES_KEY); } catch (e) { /* ignore */ }
+        // Clear my-boards cache to force refresh
+        try { sessionStorage.removeItem(MY_BOARDS_CACHE_KEY); } catch (e) { /* ignore */ }
+        pvb.dispatchEvent('pvb:shares-claimed', d.data);
+      }
+    }).catch(function () { /* ignore */ });
+  }
+
+  function init(cfg, STORAGE_KEY, clearGuestStorage) {
+    serverItems = [];
+    if (Array.isArray(cfg.items)) {
+      for (var i = 0; i < cfg.items.length; i++) {
+        var it = cfg.items[i];
+        if (it && it.v) {
+          serverItems.push({ v: String(it.v), p: String(it.p || ''), h: String(it.h || '') });
+        }
+      }
+    }
+    loadOverlay();
+    pruneOverlay();
+    checkGuestMerge(STORAGE_KEY, clearGuestStorage);
+    retryUnconfirmed();
+    claimGuestShares();
+    // Mark mode as server for logout detection
+    try { localStorage.setItem(MODE_KEY, 'server'); } catch (e) { /* ignore */ }
+  }
+
+  // Expose for tests
+  pvb._server = {
+    init: init,
+    getItems: getItems,
+    getCount: getCount,
+    hasItem: hasItem,
+    hasProduct: hasProduct,
+    addItem: addItem,
+    removeItem: removeItem,
+    // For tests
+    _getOverlay: function () { return overlay; },
+    _getQueues: function () { return toggleQueues; },
+    _getRateLimitPause: function () { return rateLimitPause; }
+  };
+
+  // Signal server module loaded
+  pvb.dispatchEvent('pvb:server-loaded');
+})();

@@ -10,6 +10,15 @@ import { log } from "../utils/log.server.js";
 const asyncStorage = new AsyncLocalStorage();
 
 /**
+ * Scrub tokens from error messages to avoid leaking secrets in logs.
+ * Tokens are 32-char lowercase alphanumeric.
+ */
+function scrubTokens(str) {
+  if (typeof str !== "string") return str;
+  return str.replace(/\b[a-z0-9]{32}\b/g, "[token]");
+}
+
+/**
  * Start timing a request. Wrap the handler in this.
  * @param {string} route - Route identifier
  * @param {Function} fn - Async function to run
@@ -23,8 +32,21 @@ export async function withTiming(route, fn) {
     memo: new Map(), // Per-request memoization cache
   };
   return asyncStorage.run(context, async () => {
+    let error = null;
     try {
       return await fn();
+    } catch (err) {
+      error = err;
+      // Log route.error with scrubbed message and first stack line
+      const stack = err.stack || "";
+      const firstStackLine = stack.split("\n").find((l) => l.trim().startsWith("at ")) || "";
+      log.error("route.error", {
+        route: context.route,
+        name: err.name || "Error",
+        message: scrubTokens(err.message || ""),
+        stack: scrubTokens(firstStackLine.trim()),
+      });
+      throw err;
     } finally {
       const totalMs = Math.round(performance.now() - context.start);
       const callCount = context.calls.length;
@@ -37,6 +59,7 @@ export async function withTiming(route, fn) {
         callCount,
         callMs,
         calls: context.calls.map((c) => ({ name: c.name, ms: Math.round(c.ms) })),
+        error: error ? error.name : null,
       });
     }
   });
