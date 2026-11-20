@@ -6,7 +6,7 @@ import {
 import { log } from "../utils/log.server.js";
 
 // Bump this when the storefront config shape changes.
-export const CONFIG_VERSION = 3;
+export const CONFIG_VERSION = 4;
 
 /**
  * Syncs storefront config to the app metafield (theme extensions read this).
@@ -33,6 +33,7 @@ export async function syncStorefrontConfig(admin, shop) {
       configVersion: CONFIG_VERSION,
       enabled: settings.enabled,
       maxItemsPerBoard: settings.maxItemsPerBoard,
+      wishlistMaxItems: settings.wishlistMaxItems,
       excludeTag: settings.excludeTag,
       allowHidePrices: settings.allowHidePrices,
       hidePricesDefault: settings.hidePricesDefault,

@@ -102,6 +102,9 @@ function getDefaultSettings() {
     pixelSyncedAt: null,
     pixelKey: null,
     pixelIngestUrl: null,
+    // Wishlist limits
+    wishlistMaxItems: 200,
+    wishlistMaxLists: 10,
     // Storefront sync fields
     storefrontSyncedVersion: null,
     storefrontSyncedAt: null,
@@ -310,6 +313,14 @@ export function validateGeneralSettings(input) {
   data.boardExpiryDays = validateInt("boardExpiryDays", input.boardExpiryDays, LIMITS.boardExpiryDays);
   data.maxItemsPerBoard = validateInt("maxItemsPerBoard", input.maxItemsPerBoard, LIMITS.maxItemsPerBoard);
   data.maxSharesPerDay = validateInt("maxSharesPerDay", input.maxSharesPerDay, LIMITS.maxSharesPerDay);
+
+  // Wishlist limits
+  if (input.wishlistMaxItems !== undefined) {
+    data.wishlistMaxItems = validateInt("wishlistMaxItems", input.wishlistMaxItems, LIMITS.wishlistMaxItems);
+  }
+  if (input.wishlistMaxLists !== undefined) {
+    data.wishlistMaxLists = validateInt("wishlistMaxLists", input.wishlistMaxLists, LIMITS.wishlistMaxLists);
+  }
 
   const tag = String(input.excludeTag ?? "").trim();
   if (tag.length > LIMITS.excludeTagMaxLength) {

@@ -1,6 +1,7 @@
 {% comment %}
   Save to Board button — app block for product pages.
   JS loaded via schema; no inline script.
+  Wishlist data passed via JSON script tag (no customer ID exposed).
 {% endcomment %}
 
 {% assign config_raw = app.metafields.pvb.config.value %}
@@ -21,6 +22,10 @@
   {% endif %}
 
   {% unless is_excluded %}
+  {% comment %} Load core.js externally (schema JS can't import it) {% endcomment %}
+  <script src="{{ 'pvb-core.js' | asset_url }}" defer></script>
+  {% comment %} Wishlist data fallback if drawer not present {% endcomment %}
+  {% render 'pvb-wishlist-data-fallback', config_raw: config_raw %}
   <div
     class="pvb-save-button"
     data-pvb-save-button

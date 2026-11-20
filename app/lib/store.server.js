@@ -45,6 +45,8 @@ const FIELD_SCHEMAS = {
     pixel_synced_at: "date_time",
     pixel_key: "single_line_text_field",
     pixel_ingest_url: "single_line_text_field",
+    wishlist_max_items: "number_integer",
+    wishlist_max_lists: "number_integer",
   },
   pvb_board: {
     shop: "single_line_text_field",

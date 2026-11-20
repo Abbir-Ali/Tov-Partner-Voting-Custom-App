@@ -1,6 +1,6 @@
 /**
  * PVB Pill: floating pill + lazy panel loader.
- * Requires core.js to run first (via window.__pvb).
+ * Requires core.js (waits for pvb:ready if not yet loaded).
  * Loads panel.js on demand when opened.
  */
 (function () {
@@ -9,15 +9,19 @@
   if (window.__pvbPill) return;
   window.__pvbPill = true;
 
-  var pvb = window.__pvb;
-  if (!pvb) return;
-
   var panelLoading = false;
   var panelLoaded = false;
   var panelUrl = '';
   var pendingOpen = false;
 
-  function initPill() {
+  function init() {
+    var pvb = window.__pvb;
+    if (!pvb) return;
+
+    initPill(pvb);
+  }
+
+  function initPill(pvb) {
     var drawer = document.querySelector('[data-pvb-drawer]');
     if (!drawer) return;
 
@@ -26,8 +30,8 @@
     var pillLabel = drawer.querySelector('.pvb-pill-label');
     if (!pill) return;
 
-    var dataMax = parseInt(drawer.dataset.maxItems, 10);
-    if (dataMax > 0) pvb.setMaxItems(dataMax);
+    // Note: data-max-items is maxItemsPerBoard (for sharing), not wishlistMaxItems
+    // Don't override maxItems here; it's set from the JSON config
     panelUrl = drawer.dataset.panelAssetUrl || '';
     var originalLabel = pillLabel ? pillLabel.textContent : '';
 
@@ -124,9 +128,20 @@
     updatePill();
   }
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', initPill);
+  // Wait for core if not ready yet
+  if (window.__pvb) {
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', init);
+    } else {
+      init();
+    }
   } else {
-    initPill();
+    window.addEventListener('pvb:ready', function () {
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+      } else {
+        init();
+      }
+    }, { once: true });
   }
 })();
