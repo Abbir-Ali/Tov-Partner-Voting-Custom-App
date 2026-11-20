@@ -618,25 +618,30 @@ export async function setPartnerOpenedAt(shop, boardHandle) {
 
 /**
  * List boards for a customer (for "Shared with..." row).
- * Filters SHARED/VOTED, sorts by sharedAt desc, returns newest 10.
+ * Filters SHARED/VOTED, sorts by sharedAt desc, returns newest `limit` boards.
+ * Loads voters only for returned boards (fast path when limit=1).
  * Skips boards with malformed data (logs handleRef).
  *
  * @param {object} opts
  * @param {object} opts.admin - Admin client
  * @param {string} opts.customerId - Numeric customer ID
  * @param {string} opts.pathPrefix - App proxy path prefix for URL building
+ * @param {number} [opts.limit=1] - Max boards to return (1-10, default 1)
  * @returns {Promise<{ boards: object[] }>}
  */
-export async function listCustomerBoards({ admin, customerId, pathPrefix }) {
+export async function listCustomerBoards({ admin, customerId, pathPrefix, limit = 1 }) {
   const { getBoardVoters } = await import("./voter.server.js");
   const { buildOwnerResultsUrl } = await import("../utils/urls.server.js");
   const { tokenRef } = await import("../utils/tokens.server.js");
+
+  // Clamp limit to 1-10
+  const maxBoards = Math.max(1, Math.min(10, limit));
 
   // Get boards by customer_id (filter uses numeric id)
   // Note: filter index has ~3s lag; very recent boards may be missing
   const result = await findMany(admin, "pvb_board", { customerId }, { first: 20 });
 
-  // Sort by sharedAt desc (newest first) then take 10
+  // Sort by sharedAt desc (newest first) then take maxBoards
   const sorted = result.items
     .filter((b) => b.status === "SHARED" || b.status === "VOTED")
     .sort((a, b) => {
@@ -644,9 +649,9 @@ export async function listCustomerBoards({ admin, customerId, pathPrefix }) {
       const bTime = b.sharedAt ? new Date(b.sharedAt).getTime() : 0;
       return bTime - aTime;
     })
-    .slice(0, 10);
+    .slice(0, maxBoards);
 
-  // Build response with only what the row needs
+  // Build response - load voters only for the boards we return
   const boards = [];
   for (const board of sorted) {
     try {

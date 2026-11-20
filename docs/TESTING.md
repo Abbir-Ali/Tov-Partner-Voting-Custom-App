@@ -1,5 +1,24 @@
 # Testing Reference
 
+## Test Customer Setup
+
+Automated tests (my-boards-check, etc.) use a dedicated test customer to avoid polluting real customer data.
+
+**Test customer:**
+- Email: `pvb-test+myboards@example.com`
+- Tag: `pvb-test`
+- Numeric ID: Set in `.env` as `TEST_CUSTOMER_ID`
+
+**Setup:**
+1. Run `node scripts/create-test-customer.mjs` to create or find the test customer
+2. Add the numeric ID to `.env`: `TEST_CUSTOMER_ID=<id>`
+3. Verify: `node scripts/my-boards-check.mjs` should pass
+
+**Safety:**
+- `my-boards-check.mjs` refuses to run if `TEST_CUSTOMER_ID` is missing or equals `10230090825813` (Abbir's real customer)
+- Read-only tests against the real customer are allowed (no writes)
+- `wishlist-check.mjs` is allowed to write to the real customer because it restores the metafield exactly
+
 ## Environments
 
 - **Dev store:** abbir-official-dev-store.myshopify.com

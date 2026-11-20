@@ -61,6 +61,8 @@ export const loader = async ({ request }) => {
     const shop = url.searchParams.get("shop") ?? "";
     const pathPrefix = url.searchParams.get("path_prefix") ?? "";
     const customerId = url.searchParams.get("logged_in_customer_id") || null;
+    const limitParam = url.searchParams.get("limit");
+    const limit = limitParam ? parseInt(limitParam, 10) : 1;
 
     if (!shop) {
       return json({ ok: false, error: "setup", code: "SETUP" }, 503);
@@ -72,7 +74,7 @@ export const loader = async ({ request }) => {
     }
 
     const admin = await getAdminClient(shop);
-    const { boards } = await listCustomerBoards({ admin, customerId, pathPrefix });
+    const { boards } = await listCustomerBoards({ admin, customerId, pathPrefix, limit });
 
     log.info("my-boards.list", { shop, customerId, count: boards.length });
 
