@@ -76,3 +76,5 @@ Related docs: `docs/SWYM-PARITY-PLAN.md` (what to build), `docs/METAOBJECTS-PLAN
 ## Backlog
 
 - Vote bundle near limit (37.3 KB of 40 KB); trim before adding new vote-page features.
+- `pvb-core.js` is 9,969 / 10,000 B. Before H12/H13, move server-mode code (queue, overlay, merge) into a lazy chunk loaded only for logged-in shoppers.
+- Share history (`pvb:shares:v1`) lives in browser localStorage, so after logout or on a shared computer another person sees "Shared with…" and the owner View Results link. For logged-in shoppers, keep the history on the server (boards by customer_id) and clear local history on login/logout. Do it in H12.
