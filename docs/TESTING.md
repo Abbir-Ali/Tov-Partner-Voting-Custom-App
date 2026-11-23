@@ -22,7 +22,7 @@ Automated tests (my-boards-check, etc.) use a dedicated test customer to avoid p
 - One-off cleanup scripts live in `scripts/oneoff/` (git-ignored, never committed)
 
 **Wishlist checks:**
-- `node scripts/lists-check.mjs`: list CRUD, multi-list items, `removeEverywhere`, model validation (incl. short handle `rug`), `orphanedItems` on delete, merge `firstAdd`. Expect `20 passed, 0 failed`.
+- `node scripts/lists-check.mjs`: list CRUD, multi-list items, `removeEverywhere`, model validation (incl. short handle `rug`), `orphanedItems` on delete, merge `firstAdd`. Expect `21 passed, 0 failed`.
 - `node scripts/storefront-json-check.mjs`: fetches a PDP and parses every `pvb-*` JSON script tag. Without a storefront login it skips (`1 skipped`); then check in the browser that the tags parse.
 
 ## Environments
@@ -32,6 +32,8 @@ Automated tests (my-boards-check, etc.) use a dedicated test customer to avoid p
 - **Admin settings:** https://admin.shopify.com/store/abbir-official-dev-store/apps/partner-voting-board/app/settings
 - **Storefront proxy root:** https://abbir-official-dev-store.myshopify.com/apps/board
 - **Wishlist page:** https://abbir-official-dev-store.myshopify.com/apps/board/wishlist (View A: lists + Projects; `?list=<id>` is View B). Guest shows "Guest Shopper" and a Log In prompt; logged in shows the first name and Create New List. Rebuild with `npm run build:vote` after editing `app/wishlist-page/`.
+- **Collection hearts:** enable the "Wishlist Hearts" app embed (Theme editor → App embeds), then open https://abbir-official-dev-store.myshopify.com/collections/all. Each card gets a heart (top-right). Logged in: empty heart → "Add to List" picker (My Wishlist pre-checked) → toast "Added to 1 list · View List". Filled heart in other lists → picker; default-only → removes with toast "Removed from My Wishlist". Guest: toggle + toast, no picker.
+- **Picker API:** `GET /apps/board/api/wishlist/list?variantId=<id>` adds `has` per list.
   (shows "Proxy is working" until the vote page exists)
 - **API:**
   - `POST /apps/board/api/boards` — create and share a board

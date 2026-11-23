@@ -49,6 +49,8 @@
 .pvb-wl-price{font-size:14px;margin:0 0 6px;min-height:20px}
 .pvb-wl-price s{color:var(--t);margin-left:4px}
 .pvb-wl-item .pvb-wl-btn{margin-top:auto;width:100%;padding:0 10px}
+.pvb-wl-lists{align-self:flex-start;background:none;border:0;padding:4px 0;margin:0 0 6px;font:700 11px Montserrat,Helvetica,Arial,sans-serif;text-transform:uppercase;letter-spacing:.045em;color:var(--n);text-decoration:underline;cursor:pointer}
+.pvb-wl-all-m{display:none}
 .pvb-wl-x{position:absolute;top:14px;left:14px;z-index:2;width:30px;height:30px;border-radius:50%;border:0;background:var(--c);color:var(--pvb-heart);font-size:20px;line-height:1;cursor:pointer}
 .is-loading .pvb-wl-img,.is-loading .pvb-wl-ptitle,.is-loading .pvb-wl-price{background:#e9e2da;border-radius:8px;animation:pvbwl 1.2s ease-in-out infinite}
 @keyframes pvbwl{50%{opacity:.5}}
@@ -62,5 +64,5 @@
 .pvb-wl-actions{display:flex;justify-content:flex-end;gap:8px}
 
 @media (min-width:750px){.pvb-wl{padding:48px 32px 80px}.pvb-wl-grid{grid-template-columns:repeat(4,1fr);gap:16px}}
-@media (max-width:749px){.pvb-wl-title{font-size:30px}.pvb-wl-all{order:9;width:100%;margin:8px 0 0}}
+@media (max-width:749px){.pvb-wl-title{font-size:30px}.pvb-wl-all{display:none}.pvb-wl-all-m{display:flex;position:sticky;bottom:12px;z-index:5;width:100%;margin-top:16px;box-shadow:0 6px 20px rgba(63,61,62,.25)}}
 @media (prefers-reduced-motion:reduce){.is-loading .pvb-wl-img,.is-loading .pvb-wl-ptitle,.is-loading .pvb-wl-price{animation:none}}

@@ -908,11 +908,13 @@ export async function deleteList(admin, customerId, listId) {
  * Get lists metadata.
  * @param {Object} admin - Admin client
  * @param {string} customerId - Customer GID
+ * @param {string|null} variantId - When set, each list gets `has` for this variant
  * @returns {Promise<{ok: boolean, data?: Object, error?: string}>}
  */
-export async function getLists(admin, customerId) {
+export async function getLists(admin, customerId, variantId = null) {
   const { data: wishlist } = await getWishlistWithDigest(admin, customerId);
   const wl = isValidWishlistShape(wishlist) ? wishlist : buildDefaultWishlist();
+  const vid = variantId ? String(variantId) : null;
 
   const lists = wl.lists.map((l) => ({
     id: l.id,
@@ -922,6 +924,8 @@ export async function getLists(admin, customerId) {
     count: l.items.length,
     updatedAt: l.updatedAt || l.createdAt,
     thumbnails: l.items.slice(0, 2).map((i) => i.handle),
+    // Per-list membership for the "Add to List" picker
+    ...(vid ? { has: l.items.some((i) => i.variantId === vid) } : {}),
   }));
 
   return { ok: true, data: { lists } };

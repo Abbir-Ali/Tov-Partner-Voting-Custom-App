@@ -221,8 +221,10 @@
     if (!name) return;
     var btn = form.querySelector("button");
     btn.disabled = true;
+    btn.textContent = "Saving…";
     api("wishlist/list", "POST", { name: name }).then(function (d) {
       btn.disabled = false;
+      btn.textContent = "Create";
       if (d.ok && d.data && d.data.list) {
         lists.push({ id: d.data.list.id, name: d.data.list.name, items: [] });
         renderLists();
@@ -257,8 +259,11 @@
         return '<div class="pvb-wl-item is-loading" data-vid="' + esc(it.variantId) + '" data-handle="' + esc(it.handle) + '">' +
           '<button class="pvb-wl-x" aria-label="Remove" data-remove>&times;</button>' +
           '<div class="pvb-wl-img"></div><p class="pvb-wl-ptitle">&nbsp;</p><p class="pvb-wl-var">&nbsp;</p>' +
-          '<p class="pvb-wl-price">&nbsp;</p><button class="pvb-wl-btn pvb-wl-add" disabled>Add to Cart</button></div>';
-      }).join("") + "</div>";
+          '<p class="pvb-wl-price">&nbsp;</p>' +
+          (loggedIn ? '<button class="pvb-wl-lists" data-lists>Lists</button>' : "") +
+          '<button class="pvb-wl-btn pvb-wl-add" disabled>Add to Cart</button></div>';
+      }).join("") + "</div>" +
+        '<button class="pvb-wl-btn pvb-wl-all-m" data-all>Add All to Cart</button>';
     }
     root.innerHTML = html;
     var handles = list.items.map(function (it) { return it.handle; });
@@ -342,6 +347,37 @@
     });
   }
 
+  // Same picker as the storefront hearts (pvb-list-picker.js via core)
+  function openLists(btn) {
+    var card = btn.closest(".pvb-wl-item");
+    var p = products[card.getAttribute("data-handle")];
+    var v = variantOf(p, card.getAttribute("data-vid"));
+    var list = findList(currentListId());
+    var it = list && list.items.filter(function (x) { return String(x.variantId) === card.getAttribute("data-vid"); })[0];
+    if (!it || !window.__pvb || !window.__pvb.openPicker) return note("Lists are not available right now.");
+    window.__pvb.openPicker({
+      variantId: it.variantId, productId: it.productId, handle: it.handle,
+      title: p ? p.title : it.handle, variantTitle: v && v.title !== "Default Title" ? v.title : ""
+    }, {}, btn).catch(function () { note("Lists are not available right now."); });
+  }
+
+  // Keep page lists in step with picker changes
+  window.addEventListener("pvb:lists-changed", function (e) {
+    var d = e.detail || {};
+    var item = d.item || {};
+    var vid = String(item.variantId);
+    (d.changes || []).forEach(function (c) {
+      var l = findList(c.id);
+      if (!l) {
+        l = { id: c.id, name: (d.names && d.names[c.id]) || "New List", items: [] };
+        lists.push(l);
+      }
+      l.items = l.items.filter(function (x) { return String(x.variantId) !== vid; });
+      if (c.add) l.items.push({ variantId: vid, productId: String(item.productId || ""), handle: item.handle });
+    });
+    render();
+  });
+
   // ---------- modal (custom, focus trap, Escape) ----------
 
   function modal(title, bodyHtml, confirmLabel, onConfirm) {
@@ -377,7 +413,11 @@
         var okBtn = e.target.closest("[data-ok]");
         if (okBtn.disabled) return;
         okBtn.disabled = true;
-        onConfirm(wrap, function () { close(); }, function () { okBtn.disabled = false; });
+        okBtn.textContent = "Saving…";
+        onConfirm(wrap, function () { close(); }, function () {
+          okBtn.disabled = false;
+          okBtn.textContent = confirmLabel;
+        });
       }
     });
     (wrap.querySelector("input") || wrap.querySelector("[data-ok]")).focus();
@@ -416,6 +456,7 @@
     else if (t.hasAttribute("data-back")) go(null);
     else if (t.hasAttribute("data-remove")) removeItem(t.closest(".pvb-wl-item"));
     else if (t.hasAttribute("data-all")) addAll(t);
+    else if (t.hasAttribute("data-lists")) openLists(t);
     else if (t.hasAttribute("data-kebab")) {
       var pop = t.nextElementSibling;
       pop.hidden = !pop.hidden;

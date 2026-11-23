@@ -270,6 +270,59 @@
     }
   }
 
+  var assetLoads = {};
+
+  // Lazy-load a bundle listed on #pvb-assets (data-picker, data-toast)
+  function loadAsset(key) {
+    if (!assetLoads[key]) {
+      assetLoads[key] = new Promise(function (resolve, reject) {
+        var el = document.getElementById('pvb-assets');
+        var src = el && el.getAttribute('data-' + key);
+        if (!src) return reject(new Error('no asset'));
+        var s = document.createElement('script');
+        s.src = src;
+        s.onload = resolve;
+        s.onerror = function () { delete assetLoads[key]; reject(new Error('load')); };
+        document.head.appendChild(s);
+      });
+    }
+    return assetLoads[key];
+  }
+
+  function wishlistUrl(listId) {
+    return getShopifyRoot() + 'apps/board/wishlist' + (listId ? '?list=' + encodeURIComponent(listId) : '');
+  }
+
+  function toast(text, listId) {
+    loadAsset('toast').then(function () {
+      // listId: undefined = no link, '' = all lists, id = that list
+      window.__pvbToast.show(text, listId == null ? '' : wishlistUrl(listId));
+    }, function () { /* toast is optional */ });
+  }
+
+  function openPicker(item, opts, origin) {
+    return loadAsset('picker').then(function () { window.__pvbPicker.open(item, opts || {}, origin); });
+  }
+
+  // One entry point for every heart (PDP pill, collection cards, wishlist page).
+  // Logged in: empty or multi-list opens the picker; default-only removes.
+  // Guest: one list, so toggle and toast.
+  function tapHeart(item, origin) {
+    var vid = toNumericId(item.variantId);
+    var saved = hasItem(vid);
+    var srv = storageMode === 'server' && window.__pvb._server;
+    if (srv && (!saved || srv.inOtherList(vid))) {
+      return loadAsset('picker').then(function () {
+        window.__pvbPicker.open(item, { preselectDefault: !saved }, origin);
+      }, function () {
+        return saved ? removeItem(vid, item.productId) : addItem(item);
+      });
+    }
+    var r = saved ? removeItem(vid, item.productId) : addItem(item);
+    if (r.ok) toast(saved ? 'Removed from My Wishlist' : 'Added to 1 list', saved ? undefined : 'default');
+    return Promise.resolve(r);
+  }
+
   // Extract results path for share tracking
   function getResultsPath(url) {
     if (!url) return '';
@@ -347,6 +400,8 @@
     dispatchEvent: dispatchEvent, publishEvent: publishEvent, fetchProduct: fetchProduct,
     findVariant: findVariant, toNumericId: toNumericId, escapeHtml: escapeHtml,
     safeImageUrl: safeImageUrl, formatMoney: formatMoney, lockScroll: lockScroll, unlockScroll: unlockScroll,
+    tapHeart: tapHeart, toast: toast, loadAsset: loadAsset, openPicker: openPicker, wishlistUrl: wishlistUrl,
+    isLoggedIn: function () { return storageMode === 'server'; },
     // For server module init
     _storageKey: STORAGE_KEY,
     _clearGuestStorage: clearGuestStorage,

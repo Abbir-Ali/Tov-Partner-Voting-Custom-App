@@ -1,0 +1,93 @@
+{% comment %}
+  Wishlist Hearts: app embed that adds a heart to product cards
+  (collection, search, home grids). JS loaded via schema.
+  Core, wishlist data and the server module load here too, so the
+  hearts work without the drawer embed. Duplicates with the drawer
+  are harmless (core and server guard against double init).
+{% endcomment %}
+
+{% assign config_raw = app.metafields.pvb.config.value %}
+{% if config_raw != blank and config_raw.enabled and block.settings.enabled %}
+  <script src="{{ 'pvb-core.js' | asset_url }}" defer></script>
+  {% render 'pvb-wishlist-data-fallback', config_raw: config_raw %}
+  <div
+    hidden
+    data-pvb-plp
+    data-card="{{ block.settings.card_selector | escape }}"
+    data-mount="{{ block.settings.mount_selector | escape }}"
+    data-position="{{ block.settings.position }}"
+    data-x="{{ block.settings.offset_x }}"
+    data-y="{{ block.settings.offset_y }}"
+    data-hide-swym="{{ block.settings.hide_swym }}"
+  ></div>
+{% endif %}
+
+{% schema %}
+{
+  "name": "Wishlist Hearts",
+  "target": "body",
+  "javascript": "pvb-plp.js",
+  "stylesheet": "pvb-board.css",
+  "settings": [
+    {
+      "type": "checkbox",
+      "id": "enabled",
+      "label": "Show hearts on product cards",
+      "default": true
+    },
+    {
+      "type": "text",
+      "id": "card_selector",
+      "label": "Product card selector",
+      "info": "CSS selector for one product card.",
+      "default": "product-card.tov-card, .product-card-wrapper"
+    },
+    {
+      "type": "text",
+      "id": "mount_selector",
+      "label": "Heart container selector",
+      "info": "Element inside the card that holds the heart (usually the image).",
+      "default": ".tov-card__media, .card__inner"
+    },
+    {
+      "type": "select",
+      "id": "position",
+      "label": "Position",
+      "options": [
+        { "value": "top-right", "label": "Top right" },
+        { "value": "top-left", "label": "Top left" },
+        { "value": "bottom-right", "label": "Bottom right" },
+        { "value": "bottom-left", "label": "Bottom left" }
+      ],
+      "default": "top-right"
+    },
+    {
+      "type": "range",
+      "id": "offset_x",
+      "label": "Horizontal offset",
+      "min": 0,
+      "max": 40,
+      "step": 2,
+      "unit": "px",
+      "default": 0
+    },
+    {
+      "type": "range",
+      "id": "offset_y",
+      "label": "Vertical offset",
+      "min": 0,
+      "max": 40,
+      "step": 2,
+      "unit": "px",
+      "default": 0
+    },
+    {
+      "type": "checkbox",
+      "id": "hide_swym",
+      "label": "Hide Swym wishlist hearts",
+      "info": "Turn on when switching from Swym.",
+      "default": false
+    }
+  ]
+}
+{% endschema %}

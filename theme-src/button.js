@@ -62,13 +62,12 @@
     btn.addEventListener('click', function () {
       var vid = getVid();
       if (!vid) return;
-      if (pvb.hasItem(vid)) {
-        pvb.removeItem(vid);
-      } else {
-        var r = pvb.addItem({ variantId: vid, productId: pid, handle: handle });
-        if (!r.ok && r.reason === 'full') { w.dataset.full = 'true'; return; }
-      }
-      updateState();
+      // Shared heart logic: picker when logged in, toggle + toast for guests
+      var title = (document.querySelector('h1') || {}).textContent || '';
+      pvb.tapHeart({ variantId: vid, productId: pid, handle: handle, title: title.trim() }, btn).then(function (r) {
+        if (r && !r.ok && r.reason === 'full') w.dataset.full = 'true';
+        updateState();
+      });
     });
 
     if (viewChip) {

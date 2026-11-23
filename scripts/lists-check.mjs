@@ -462,6 +462,21 @@ async function runTests() {
     if (flags[fresh.variantId] !== true) throw new Error("New item should be firstAdd");
   })) { passed++; } else { failed++; }
 
+  // Test 21: getLists with a variant reports per-list membership (picker)
+  if (await test("getLists variantId adds has per list", async () => {
+    await resetWishlist();
+    const created = await createList(admin, CUSTOMER_ID, "Picker Test", maxLists);
+    if (!created.ok) throw new Error(`createList failed: ${created.error}`);
+    const item = { variantId: "9990000000023", productId: "9990000000023", handle: "pvb-test-picker" };
+    await addItem(admin, CUSTOMER_ID, item, created.data.list.id, 200);
+    const result = await getLists(admin, CUSTOMER_ID, item.variantId);
+    const has = Object.fromEntries(result.data.lists.map((l) => [l.id, l.has]));
+    if (has.default !== false) throw new Error("default should be has:false");
+    if (has[created.data.list.id] !== true) throw new Error("new list should be has:true");
+    const plain = await getLists(admin, CUSTOMER_ID);
+    if ("has" in plain.data.lists[0]) throw new Error("has should be absent without variantId");
+  })) { passed++; } else { failed++; }
+
   console.log(`\n${passed} passed, ${failed} failed`);
   return failed === 0;
 }
