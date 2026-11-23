@@ -31,6 +31,7 @@ Automated tests (my-boards-check, etc.) use a dedicated test customer to avoid p
 - **Admin app:** https://admin.shopify.com/store/abbir-official-dev-store/apps/partner-voting-board/app
 - **Admin settings:** https://admin.shopify.com/store/abbir-official-dev-store/apps/partner-voting-board/app/settings
 - **Storefront proxy root:** https://abbir-official-dev-store.myshopify.com/apps/board
+- **Wishlist page:** https://abbir-official-dev-store.myshopify.com/apps/board/wishlist (View A: lists + Projects; `?list=<id>` is View B). Guest shows "Guest Shopper" and a Log In prompt; logged in shows the first name and Create New List. Rebuild with `npm run build:vote` after editing `app/wishlist-page/`.
   (shows "Proxy is working" until the vote page exists)
 - **API:**
   - `POST /apps/board/api/boards` — create and share a board
