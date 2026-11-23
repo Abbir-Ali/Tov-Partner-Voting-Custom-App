@@ -11,7 +11,7 @@ import {
 import { withTiming } from "../lib/timing.server.js";
 import { checkWrite } from "../lib/rate-limit.server.js";
 import { log } from "../utils/log.server.js";
-import { LIST_ID_PATTERN, isPlainObject } from "../lib/validation.shared.js";
+import { ID_PATTERN, LIST_ID_PATTERN, isPlainObject } from "../lib/validation.shared.js";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 const MAX_BODY_BYTES = 4 * 1024;
@@ -111,7 +111,10 @@ export const loader = async ({ request }) => {
       return json({ ok: false, error: "disabled", code: "DISABLED" }, 404);
     }
 
-    const result = await getLists(admin, customerGid);
+    // Optional ?variantId= adds per-list membership (picker)
+    const variantParam = url.searchParams.get("variantId") || "";
+    const variantId = ID_PATTERN.test(variantParam) ? variantParam : null;
+    const result = await getLists(admin, customerGid, variantId);
 
     if (!result.ok) {
       return json({ ok: false, error: result.error, code: result.error }, 500);

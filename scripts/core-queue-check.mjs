@@ -73,7 +73,8 @@ function createDOMStub(config = {}) {
           v: item.v,
           p: item.p,
           h: item.h,
-          ...(item.d !== undefined ? { d: item.d } : {})
+          ...(item.d !== undefined ? { d: item.d } : {}),
+          ...(item.o !== undefined ? { o: item.o } : {})
         }));
         return {
           textContent: JSON.stringify(items),
@@ -602,6 +603,78 @@ async function runTests() {
     if (infoEvent) {
       throw new Error("pvb:info should NOT be dispatched on second tap");
     }
+  })) { passed++; } else { failed++; }
+
+  // Test 14: picker adds to a second list: one POST with listId, item now multi-list
+  if (await test("setLists adds to another list and marks inOtherList", async () => {
+    const stub = createDOMStub({ loggedIn: true, serverItems: [{ v: "123456", p: "789012", h: "test-prod", d: 1 }] });
+    const fetchMock = createFetchMock([{ ok: true, data: { added: true } }]);
+    const pvb = loadCore(stub, fetchMock);
+    if (pvb._server.inOtherList("123456")) throw new Error("Should start default-only");
+    const item = { variantId: "123456", productId: "789012", handle: "test-prod" };
+    const done = await pvb._server.setLists(item, { default: true, l_aaaaaaaa: false }, [{ id: "l_aaaaaaaa", add: true }]);
+    if (done.length !== 1) throw new Error(`Expected 1 done change, got ${done.length}`);
+    if (fetchMock.calls.length !== 1) throw new Error(`Expected 1 request, got ${fetchMock.calls.length}`);
+    const body = JSON.parse(fetchMock.calls[0].opts.body);
+    if (fetchMock.calls[0].opts.method !== "POST" || body.listId !== "l_aaaaaaaa") throw new Error("Wrong request");
+    if (!pvb.hasItem("123456") || !pvb._server.inOtherList("123456")) throw new Error("Should be saved and in another list");
+  })) { passed++; } else { failed++; }
+
+  // Test 15: picker unchecks every list: heart empties
+  if (await test("setLists removing all lists empties the heart", async () => {
+    const stub = createDOMStub({ loggedIn: true, serverItems: [{ v: "123456", p: "789012", h: "test-prod", d: 1, o: 1 }] });
+    const fetchMock = createFetchMock([{ ok: true, data: { removed: true } }, { ok: true, data: { removed: true } }]);
+    const pvb = loadCore(stub, fetchMock);
+    let removedEvent = false;
+    stub.window.addEventListener("pvb:removed", () => { removedEvent = true; });
+    const item = { variantId: "123456", productId: "789012", handle: "test-prod" };
+    await pvb._server.setLists(item, { default: true, l_aaaaaaaa: true }, [{ id: "default", add: false }, { id: "l_aaaaaaaa", add: false }]);
+    if (fetchMock.calls.length !== 2) throw new Error(`Expected 2 requests, got ${fetchMock.calls.length}`);
+    if (pvb.hasItem("123456") || pvb.hasHandle("test-prod")) throw new Error("Heart should be empty");
+    if (!removedEvent) throw new Error("pvb:removed should fire");
+  })) { passed++; } else { failed++; }
+
+  // Test 16: a failed change keeps the old membership
+  if (await test("setLists failed POST keeps state", async () => {
+    const stub = createDOMStub({ loggedIn: true, serverItems: [] });
+    const fetchMock = createFetchMock([{ ok: false, code: "UPSTREAM" }]);
+    const pvb = loadCore(stub, fetchMock);
+    const item = { variantId: "123456", productId: "789012", handle: "test-prod" };
+    const done = await pvb._server.setLists(item, { default: false }, [{ id: "default", add: true }]);
+    if (done.length !== 0) throw new Error("No change should be done");
+    if (pvb.hasItem("123456")) throw new Error("Heart should stay empty");
+  })) { passed++; } else { failed++; }
+
+  // Test 17: logged in, default-only saved item: tap removes (no picker)
+  if (await test("tapHeart default-only removes with one DELETE", async () => {
+    const stub = createDOMStub({ loggedIn: true, serverItems: [{ v: "123456", p: "789012", h: "test-prod", d: 1 }] });
+    const fetchMock = createFetchMock([{ ok: true, data: { removed: true } }]);
+    const pvb = loadCore(stub, fetchMock);
+    const r = await pvb.tapHeart({ variantId: "123456", productId: "789012", handle: "test-prod" });
+    if (!r.ok) throw new Error("Remove should succeed");
+    await new Promise((res) => setTimeout(res, 10));
+    if (fetchMock.calls.length !== 1 || fetchMock.calls[0].opts.method !== "DELETE") throw new Error("Expected one DELETE");
+  })) { passed++; } else { failed++; }
+
+  // Test 18: picker bundle missing: empty heart falls back to a plain save
+  if (await test("tapHeart falls back to save when picker cannot load", async () => {
+    const stub = createDOMStub({ loggedIn: true, serverItems: [] });
+    const fetchMock = createFetchMock([{ ok: true, data: { added: true } }]);
+    const pvb = loadCore(stub, fetchMock);
+    await pvb.tapHeart({ variantId: "123456", productId: "789012", handle: "test-prod" });
+    await new Promise((res) => setTimeout(res, 10));
+    if (!pvb.hasItem("123456")) throw new Error("Should be saved");
+    if (fetchMock.calls.length !== 1 || fetchMock.calls[0].opts.method !== "POST") throw new Error("Expected one POST");
+  })) { passed++; } else { failed++; }
+
+  // Test 19: guest tap saves locally, no network
+  if (await test("tapHeart guest saves to localStorage", async () => {
+    const stub = createDOMStub({ loggedIn: false });
+    const fetchMock = createFetchMock([]);
+    const pvb = loadCore(stub, fetchMock);
+    await pvb.tapHeart({ variantId: "123456", productId: "789012", handle: "test-prod" });
+    if (!pvb.hasHandle("test-prod")) throw new Error("Should be saved");
+    if (fetchMock.calls.length !== 0) throw new Error("Guest should not call the API");
   })) { passed++; } else { failed++; }
 
   console.log(`\n${passed} passed, ${failed} failed`);

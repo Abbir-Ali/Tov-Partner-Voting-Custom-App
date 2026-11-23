@@ -12,7 +12,7 @@
   var OVERLAY_TTL_MS = 10 * 60 * 1000;
 
   // Server items from Liquid (passed in by init)
-  // Each item: {v, p, h, d} where d=1 means in default list
+  // Each item: {v, p, h, d, o}: d=1 in default list, o=1 also in another list
   var serverItems = [];
   // Overlay: {adds: [{v, p, h, ts, c}], removes: [{v, ts, c}]}
   var overlay = { adds: [], removes: [] };
@@ -259,8 +259,8 @@
     var nid = pvb.toNumericId(variantId);
     if (!hasItem(nid)) return { ok: false, reason: 'not_found' };
 
-    // Check if item is only in other lists (not in default)
-    // If so, do nothing yet - picker (H12c4) will handle
+    // Safety net: an item only in other lists is not removed here.
+    // Heart taps route such items to the picker (pvb.tapHeart) instead.
     if (isInLiquid(nid) && !isInDefaultList(nid)) {
       // Check overlay - if there's a confirmed add, it's in default now
       var inDefaultViaOverlay = false;
@@ -303,6 +303,52 @@
     q.wanted = false;
     processQueue(nid, { variantId: nid, productId: pid, handle: '' });
     return { ok: true };
+  }
+
+  // True when the variant is in a list other than default (heart tap opens the picker)
+  function inOtherList(variantId) {
+    var nid = pvb.toNumericId(variantId);
+    for (var i = 0; i < serverItems.length; i++) {
+      if (serverItems[i].v === nid) return serverItems[i].o === 1 && hasItem(nid);
+    }
+    return false;
+  }
+
+  // Picker changes [{id, add}] run one by one, then local state follows the server.
+  // has: {listId: bool} before the change; updated with each success.
+  function setLists(item, has, changes) {
+    var vid = pvb.toNumericId(item.variantId);
+    var q = initQueue(vid);
+    var done = [];
+    // Hold the variant queue so other taps wait for the picker changes
+    var run = Promise.resolve(q.pending).then(function () {
+      return changes.reduce(function (prev, c) {
+        return prev.then(function () {
+          return fetch(getProxyUrl('api/wishlist/item'), {
+            method: c.add ? 'POST' : 'DELETE',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ variantId: vid, productId: pvb.toNumericId(item.productId), handle: item.handle || '', listId: c.id })
+          }).then(function (r) { return r.json(); }).then(function (d) {
+            if (d.ok) { has[c.id] = c.add; done.push(c); }
+          }, function () {});
+        });
+      }, Promise.resolve());
+    }).then(function () {
+      var any = false, other = false;
+      for (var k in has) if (has[k]) { any = true; if (k !== 'default') other = true; }
+      serverItems = serverItems.filter(function (x) { return x.v !== vid; });
+      if (any) serverItems.push({ v: vid, p: pvb.toNumericId(item.productId), h: item.handle || '', d: has['default'] ? 1 : 0, o: other ? 1 : 0 });
+      overlay.adds = overlay.adds.filter(function (a) { return a.v !== vid; });
+      overlay.removes = overlay.removes.filter(function (r) { return r.v !== vid; });
+      saveOverlay();
+      q.confirmed = any;
+      q.pending = null;
+      pvb.dispatchEvent(any ? 'pvb:saved' : 'pvb:removed', { variantId: vid, count: getCount() });
+      processQueue(vid, item);
+      return done;
+    });
+    q.pending = run;
+    return run;
   }
 
   var SHARES_KEY = 'pvb:shares:v1';
@@ -450,7 +496,8 @@
             v: String(it.v),
             p: String(it.p || ''),
             h: String(it.h || ''),
-            d: it.d === 1 ? 1 : 0
+            d: it.d === 1 ? 1 : 0,
+            o: it.o === 1 ? 1 : 0
           });
         }
       }
@@ -473,6 +520,8 @@
     hasHandle: hasHandle,
     addItem: addItem,
     removeItem: removeItem,
+    inOtherList: inOtherList,
+    setLists: setLists,
     // For tests
     _getOverlay: function () { return overlay; },
     _getQueues: function () { return toggleQueues; },

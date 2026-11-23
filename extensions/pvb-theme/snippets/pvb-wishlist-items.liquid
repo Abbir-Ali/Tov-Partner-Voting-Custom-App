@@ -3,20 +3,25 @@
   Outputs its own <script> tag to avoid Shopify's HTML comments
   around {% render %} breaking the JSON in parent elements.
   
-  Items: {v, p, h, d} where d:1 means item is in default list.
+  Items: {v, p, h, d, o} where d:1 means item is in default list
+  and o:1 means it is also in another list (picker opens on tap).
   De-dupe uses comma-wrapping: seen starts with "," and each check
   uses ",<vid>," to avoid partial matches (e.g. "123" vs "4123").
 {% endcomment %}
 {% assign wishlist_lists = customer.metafields['$app'].wishlist.value.lists %}
 {% assign seen_variants = ',' %}
 {% assign union_items = '' %}
-{% assign default_list = wishlist_lists | first %}
 {% assign default_vids = ',' %}
-{% if default_list %}
-  {% for item in default_list.items %}
-    {% assign default_vids = default_vids | append: item.variantId | append: ',' %}
+{% assign other_vids = ',' %}
+{% for list in wishlist_lists %}
+  {% for item in list.items %}
+    {% if list.id == 'default' %}
+      {% assign default_vids = default_vids | append: item.variantId | append: ',' %}
+    {% else %}
+      {% assign other_vids = other_vids | append: item.variantId | append: ',' %}
+    {% endif %}
   {% endfor %}
-{% endif %}
+{% endfor %}
 {% for list in wishlist_lists %}
   {% for item in list.items %}
     {% assign vid_check = ',' | append: item.variantId | append: ',' %}
@@ -26,15 +31,21 @@
         {% assign union_items = union_items | append: '|||' %}
       {% endif %}
       {% assign in_default_check = ',' | append: item.variantId | append: ',' %}
+      {% assign union_items = union_items | append: item.variantId | append: '::' | append: item.productId | append: '::' | append: item.handle %}
       {% if default_vids contains in_default_check %}
-        {% assign union_items = union_items | append: item.variantId | append: '::' | append: item.productId | append: '::' | append: item.handle | append: '::1' %}
+        {% assign union_items = union_items | append: '::1' %}
       {% else %}
-        {% assign union_items = union_items | append: item.variantId | append: '::' | append: item.productId | append: '::' | append: item.handle | append: '::0' %}
+        {% assign union_items = union_items | append: '::0' %}
+      {% endif %}
+      {% if other_vids contains in_default_check %}
+        {% assign union_items = union_items | append: '::1' %}
+      {% else %}
+        {% assign union_items = union_items | append: '::0' %}
       {% endif %}
     {% endunless %}
   {% endfor %}
 {% endfor %}
 {% assign union_arr = union_items | split: '|||' %}
 <script type="application/json" id="pvb-wishlist-items">
-[{% for entry in union_arr %}{% assign parts = entry | split: '::' %}{"v":{{ parts[0] | json }},"p":{{ parts[1] | json }},"h":{{ parts[2] | json }}{% if parts[3] == '1' %},"d":1{% endif %}}{% unless forloop.last %},{% endunless %}{% endfor %}]
+[{% for entry in union_arr %}{% assign parts = entry | split: '::' %}{"v":{{ parts[0] | json }},"p":{{ parts[1] | json }},"h":{{ parts[2] | json }}{% if parts[3] == '1' %},"d":1{% endif %}{% if parts[4] == '1' %},"o":1{% endif %}}{% unless forloop.last %},{% endunless %}{% endfor %}]
 </script>
