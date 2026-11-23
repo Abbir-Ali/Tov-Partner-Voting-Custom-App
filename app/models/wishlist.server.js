@@ -18,6 +18,11 @@ const MAX_RETRIES = 3;
 const DEFAULT_MAX_ITEMS = 200;
 const DEFAULT_MAX_LISTS = 10;
 
+// Digest races are retryable (409); any other write error is a hard failure (503)
+function failCode(lastError) {
+  return lastError === "DIGEST_MISMATCH" ? "CONFLICT_RETRY" : "UPSTREAM";
+}
+
 // Name validation: 1-40 chars, no control characters
 const NAME_MIN = 1;
 const NAME_MAX = 40;
@@ -374,7 +379,7 @@ export async function addItem(admin, customerId, item, listId = "default", maxIt
     }
 
     log.error("wishlist.add_failed", { error: lastError });
-    return { ok: false, error: "CONFLICT_RETRY" };
+    return { ok: false, error: failCode(lastError) };
   } finally {
     release();
   }
@@ -445,7 +450,7 @@ export async function removeItem(admin, customerId, variantId, listId = "default
     }
 
     log.error("wishlist.remove_failed", { error: lastError });
-    return { ok: false, error: "CONFLICT_RETRY" };
+    return { ok: false, error: failCode(lastError) };
   } finally {
     release();
   }
@@ -499,6 +504,10 @@ export async function mergeItems(admin, customerId, items, maxItems = DEFAULT_MA
 
       // Track existing variant IDs
       const existingIds = new Set(list.items.map((i) => i.variantId));
+      // Variants already in other lists; a merged item outside this set is a first add
+      const otherIds = new Set(
+        wl.lists.filter((l) => l.id !== "default").flatMap((l) => l.items.map((i) => i.variantId)),
+      );
       let merged = 0;
       let duplicates = 0;
       const mergedItems = [];
@@ -541,7 +550,7 @@ export async function mergeItems(admin, customerId, items, maxItems = DEFAULT_MA
         list.items.push(newItem);
         existingIds.add(vid);
         merged++;
-        mergedItems.push({ variantId: vid, productId: String(item.productId || "") });
+        mergedItems.push({ variantId: vid, productId: String(item.productId || ""), firstAdd: !otherIds.has(vid) });
       }
 
       // Skip write if nothing new was merged
@@ -577,7 +586,7 @@ export async function mergeItems(admin, customerId, items, maxItems = DEFAULT_MA
     }
 
     log.error("wishlist.merge_failed", { error: lastError });
-    return { ok: false, error: "CONFLICT_RETRY" };
+    return { ok: false, error: failCode(lastError) };
   } finally {
     release();
   }
@@ -726,7 +735,7 @@ export async function createList(admin, customerId, name, maxLists = DEFAULT_MAX
     }
 
     log.error("wishlist.list_create_failed", { error: lastError });
-    return { ok: false, error: "CONFLICT_RETRY" };
+    return { ok: false, error: failCode(lastError) };
   } finally {
     release();
   }
@@ -823,7 +832,7 @@ export async function renameList(admin, customerId, listId, name) {
     }
 
     log.error("wishlist.list_rename_failed", { error: lastError });
-    return { ok: false, error: "CONFLICT_RETRY" };
+    return { ok: false, error: failCode(lastError) };
   } finally {
     release();
   }
@@ -862,13 +871,19 @@ export async function deleteList(admin, customerId, listId) {
       const removedItems = removedList.items.length;
       wishlist.lists.splice(idx, 1);
 
+      // Items not kept in any other list; caller drops them from the saver index
+      const keptIds = new Set(wishlist.lists.flatMap((l) => l.items.map((i) => i.variantId)));
+      const orphanedItems = removedList.items
+        .filter((i) => !keptIds.has(i.variantId))
+        .map((i) => ({ variantId: i.variantId, productId: i.productId }));
+
       const result = await setWishlistWithDigest(admin, customerId, wishlist, compareDigest);
 
       if (result.ok) {
         log.info("wishlist.list_deleted", { customerId: customerId.slice(-8), listId, removedItems });
         return {
           ok: true,
-          data: { removedItems },
+          data: { removedItems, orphanedItems },
         };
       }
 
@@ -883,7 +898,7 @@ export async function deleteList(admin, customerId, listId) {
     }
 
     log.error("wishlist.list_delete_failed", { error: lastError });
-    return { ok: false, error: "CONFLICT_RETRY" };
+    return { ok: false, error: failCode(lastError) };
   } finally {
     release();
   }
@@ -914,7 +929,8 @@ export async function getLists(admin, customerId) {
 
 /**
  * Remove a variant from all lists (for picker "remove everywhere").
- * Updates saver index.
+ * Does not touch the saver index; the caller must call
+ * updateSaverIndex(..., "remove") with the returned productId.
  * @param {Object} admin - Admin client
  * @param {string} customerId - Customer GID
  * @param {string} variantId - Variant ID
@@ -980,7 +996,7 @@ export async function removeEverywhere(admin, customerId, variantId) {
     }
 
     log.error("wishlist.remove_everywhere_failed", { error: lastError });
-    return { ok: false, error: "CONFLICT_RETRY" };
+    return { ok: false, error: failCode(lastError) };
   } finally {
     release();
   }

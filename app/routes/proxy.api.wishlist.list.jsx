@@ -2,6 +2,7 @@ import { authenticate } from "../shopify.server.js";
 import { getAdminClient } from "../services/admin-token.server.js";
 import { getSettings } from "../models/settings.server.js";
 import {
+  updateSaverIndex,
   createList,
   renameList,
   deleteList,
@@ -10,7 +11,7 @@ import {
 import { withTiming } from "../lib/timing.server.js";
 import { checkWrite } from "../lib/rate-limit.server.js";
 import { log } from "../utils/log.server.js";
-import { LIST_ID_PATTERN } from "../lib/validation.shared.js";
+import { LIST_ID_PATTERN, isPlainObject } from "../lib/validation.shared.js";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 const MAX_BODY_BYTES = 4 * 1024;
@@ -22,9 +23,72 @@ function json(body, status = 200, extraHeaders = {}) {
   });
 }
 
+// Run a handler; Admin API failures become 503, auth responses pass through
+function guarded(label, fn) {
+  return withTiming(label, async () => {
+    try {
+      return await fn();
+    } catch (err) {
+      if (err instanceof Response) throw err;
+      log.error("list.upstream_error", { route: label, code: err?.code || "unknown" });
+      return json({ ok: false, error: "upstream", code: "UPSTREAM" }, 503);
+    }
+  });
+}
+
+/**
+ * Shared checks for list writes: auth, shop, login, rate limit, JSON body.
+ * @returns {Promise<{response: Response} | {shop: string, customerGid: string, body: Object}>}
+ */
+async function readWriteRequest(request) {
+  await authenticate.public.appProxy(request);
+
+  const url = new URL(request.url);
+  const shop = url.searchParams.get("shop") ?? "";
+  const customerId = url.searchParams.get("logged_in_customer_id") || null;
+
+  if (!shop) {
+    return { response: json({ ok: false, error: "setup", code: "SETUP" }, 503) };
+  }
+  if (!customerId) {
+    return { response: json({ ok: false, error: "not_logged_in", code: "AUTH_GUEST" }, 401) };
+  }
+  if (!checkWrite(customerId)) {
+    log.warn("list.rate_limited");
+    return { response: json({ ok: false, error: "rate_limited", code: "RATE_LIMITED" }, 429) };
+  }
+
+  const contentType = request.headers.get("content-type") ?? "";
+  if (!contentType.includes("application/json")) {
+    return { response: json({ ok: false, error: "invalid", code: "INVALID_CONTENT_TYPE" }, 400) };
+  }
+
+  let rawText;
+  try {
+    rawText = await request.text();
+  } catch {
+    return { response: json({ ok: false, error: "invalid", code: "INVALID_BODY" }, 400) };
+  }
+  if (new TextEncoder().encode(rawText).length > MAX_BODY_BYTES) {
+    return { response: json({ ok: false, error: "invalid", code: "BODY_TOO_LARGE" }, 400) };
+  }
+
+  let body;
+  try {
+    body = JSON.parse(rawText);
+  } catch {
+    return { response: json({ ok: false, error: "invalid", code: "INVALID_JSON" }, 400) };
+  }
+  if (!isPlainObject(body)) {
+    return { response: json({ ok: false, error: "invalid", code: "INVALID_JSON" }, 400) };
+  }
+
+  return { shop, customerGid: `gid://shopify/Customer/${customerId}`, body };
+}
+
 // GET /apps/board/wishlist/list - get all lists
 export const loader = async ({ request }) => {
-  return withTiming("GET /wishlist/list", async () => {
+  return guarded("GET /wishlist/list", async () => {
     await authenticate.public.appProxy(request);
 
     const url = new URL(request.url);
@@ -89,52 +153,10 @@ export const action = async ({ request }) => {
 };
 
 async function handleCreate(request) {
-  return withTiming("POST /wishlist/list", async () => {
-    await authenticate.public.appProxy(request);
-
-    const url = new URL(request.url);
-    const shop = url.searchParams.get("shop") ?? "";
-    const customerId = url.searchParams.get("logged_in_customer_id") || null;
-
-    if (!shop) {
-      return json({ ok: false, error: "setup", code: "SETUP" }, 503);
-    }
-
-    if (!customerId) {
-      return json({ ok: false, error: "not_logged_in", code: "AUTH_GUEST" }, 401);
-    }
-
-    if (!checkWrite(customerId)) {
-      log.warn("list.rate_limited", { customerId: customerId.slice(-6) });
-      return json({ ok: false, error: "rate_limited", code: "RATE_LIMITED" }, 429);
-    }
-
-    const customerGid = `gid://shopify/Customer/${customerId}`;
-
-    // Content-type guard
-    const contentType = request.headers.get("content-type") ?? "";
-    if (!contentType.includes("application/json")) {
-      return json({ ok: false, error: "invalid", code: "INVALID_CONTENT_TYPE" }, 400);
-    }
-
-    // Read and validate body
-    let rawText;
-    try {
-      rawText = await request.text();
-    } catch {
-      return json({ ok: false, error: "invalid", code: "INVALID_BODY" }, 400);
-    }
-
-    if (new TextEncoder().encode(rawText).length > MAX_BODY_BYTES) {
-      return json({ ok: false, error: "invalid", code: "BODY_TOO_LARGE" }, 400);
-    }
-
-    let body;
-    try {
-      body = JSON.parse(rawText);
-    } catch {
-      return json({ ok: false, error: "invalid", code: "INVALID_JSON" }, 400);
-    }
+  return guarded("POST /wishlist/list", async () => {
+    const req = await readWriteRequest(request);
+    if (req.response) return req.response;
+    const { shop, customerGid, body } = req;
 
     const { name } = body;
     if (typeof name !== "string") {
@@ -171,52 +193,10 @@ async function handleCreate(request) {
 }
 
 async function handleRename(request) {
-  return withTiming("PATCH /wishlist/list", async () => {
-    await authenticate.public.appProxy(request);
-
-    const url = new URL(request.url);
-    const shop = url.searchParams.get("shop") ?? "";
-    const customerId = url.searchParams.get("logged_in_customer_id") || null;
-
-    if (!shop) {
-      return json({ ok: false, error: "setup", code: "SETUP" }, 503);
-    }
-
-    if (!customerId) {
-      return json({ ok: false, error: "not_logged_in", code: "AUTH_GUEST" }, 401);
-    }
-
-    if (!checkWrite(customerId)) {
-      log.warn("list.rate_limited", { customerId: customerId.slice(-6) });
-      return json({ ok: false, error: "rate_limited", code: "RATE_LIMITED" }, 429);
-    }
-
-    const customerGid = `gid://shopify/Customer/${customerId}`;
-
-    // Content-type guard
-    const contentType = request.headers.get("content-type") ?? "";
-    if (!contentType.includes("application/json")) {
-      return json({ ok: false, error: "invalid", code: "INVALID_CONTENT_TYPE" }, 400);
-    }
-
-    // Read and validate body
-    let rawText;
-    try {
-      rawText = await request.text();
-    } catch {
-      return json({ ok: false, error: "invalid", code: "INVALID_BODY" }, 400);
-    }
-
-    if (new TextEncoder().encode(rawText).length > MAX_BODY_BYTES) {
-      return json({ ok: false, error: "invalid", code: "BODY_TOO_LARGE" }, 400);
-    }
-
-    let body;
-    try {
-      body = JSON.parse(rawText);
-    } catch {
-      return json({ ok: false, error: "invalid", code: "INVALID_JSON" }, 400);
-    }
+  return guarded("PATCH /wishlist/list", async () => {
+    const req = await readWriteRequest(request);
+    if (req.response) return req.response;
+    const { shop, customerGid, body } = req;
 
     const { id, name, visibility } = body;
 
@@ -262,52 +242,10 @@ async function handleRename(request) {
 }
 
 async function handleDelete(request) {
-  return withTiming("DELETE /wishlist/list", async () => {
-    await authenticate.public.appProxy(request);
-
-    const url = new URL(request.url);
-    const shop = url.searchParams.get("shop") ?? "";
-    const customerId = url.searchParams.get("logged_in_customer_id") || null;
-
-    if (!shop) {
-      return json({ ok: false, error: "setup", code: "SETUP" }, 503);
-    }
-
-    if (!customerId) {
-      return json({ ok: false, error: "not_logged_in", code: "AUTH_GUEST" }, 401);
-    }
-
-    if (!checkWrite(customerId)) {
-      log.warn("list.rate_limited", { customerId: customerId.slice(-6) });
-      return json({ ok: false, error: "rate_limited", code: "RATE_LIMITED" }, 429);
-    }
-
-    const customerGid = `gid://shopify/Customer/${customerId}`;
-
-    // Content-type guard
-    const contentType = request.headers.get("content-type") ?? "";
-    if (!contentType.includes("application/json")) {
-      return json({ ok: false, error: "invalid", code: "INVALID_CONTENT_TYPE" }, 400);
-    }
-
-    // Read and validate body
-    let rawText;
-    try {
-      rawText = await request.text();
-    } catch {
-      return json({ ok: false, error: "invalid", code: "INVALID_BODY" }, 400);
-    }
-
-    if (new TextEncoder().encode(rawText).length > MAX_BODY_BYTES) {
-      return json({ ok: false, error: "invalid", code: "BODY_TOO_LARGE" }, 400);
-    }
-
-    let body;
-    try {
-      body = JSON.parse(rawText);
-    } catch {
-      return json({ ok: false, error: "invalid", code: "INVALID_JSON" }, 400);
-    }
+  return guarded("DELETE /wishlist/list", async () => {
+    const req = await readWriteRequest(request);
+    if (req.response) return req.response;
+    const { shop, customerGid, body } = req;
 
     const { id } = body;
 
@@ -333,10 +271,20 @@ async function handleDelete(request) {
       return json({ ok: false, error: result.error, code: result.error }, status);
     }
 
-    // Note: saver index updates should be handled for removed items
-    // but deleteList removes all items at once, so we skip for now
-    // (the items are gone from lists, saver index will be stale until next add/remove)
+    // Drop items that left every list from the saver index (after response)
+    const { orphanedItems, ...data } = result.data;
+    dropFromSaverIndex(admin, customerGid, orphanedItems);
 
-    return json({ ok: true, data: result.data });
+    return json({ ok: true, data });
   });
+}
+
+// Sequential so a large list does not burst the Admin API
+function dropFromSaverIndex(admin, customerGid, items = []) {
+  (async () => {
+    for (const item of items) {
+      if (!item.productId) continue;
+      await updateSaverIndex(admin, item.productId, customerGid, item.variantId, "remove");
+    }
+  })().catch(() => {});
 }

@@ -19,6 +19,7 @@ import {
   removeItem,
   removeEverywhere,
   isInAnyList,
+  mergeItems,
 } from "../app/models/wishlist.server.js";
 import { getByHandle } from "../app/lib/store.server.js";
 import { getSettings } from "../app/models/settings.server.js";
@@ -427,6 +428,38 @@ async function runTests() {
     const result = await addItem(admin, CUSTOMER_ID, { variantId: "9990000000018", productId: "9990000000018", handle: "rug" }, "default", 200);
     if (!result.ok) throw new Error(`Short handle rejected: ${result.error}`);
     if (!result.data.added) throw new Error("Item should be added");
+  })) { passed++; } else { failed++; }
+
+  // Test 19: deleteList reports only items that left every list
+  if (await test("deleteList returns orphanedItems", async () => {
+    await resetWishlist();
+    const created = await createList(admin, CUSTOMER_ID, "Orphan Test", maxLists);
+    if (!created.ok) throw new Error(`createList failed: ${created.error}`);
+    const listId = created.data.list.id;
+    const shared = { variantId: "9990000000019", productId: "9990000000019", handle: "pvb-test-shared" };
+    const only = { variantId: "9990000000020", productId: "9990000000020", handle: "pvb-test-only" };
+    await addItem(admin, CUSTOMER_ID, shared, "default", 200);
+    await addItem(admin, CUSTOMER_ID, shared, listId, 200);
+    await addItem(admin, CUSTOMER_ID, only, listId, 200);
+    const result = await deleteList(admin, CUSTOMER_ID, listId);
+    if (!result.ok) throw new Error(`deleteList failed: ${result.error}`);
+    const ids = result.data.orphanedItems.map((i) => i.variantId);
+    if (ids.length !== 1 || ids[0] !== only.variantId) throw new Error(`Wrong orphanedItems: ${ids.join(",")}`);
+  })) { passed++; } else { failed++; }
+
+  // Test 20: mergeItems flags first adds (not already in another list)
+  if (await test("mergeItems marks firstAdd", async () => {
+    await resetWishlist();
+    const created = await createList(admin, CUSTOMER_ID, "Merge Test", maxLists);
+    if (!created.ok) throw new Error(`createList failed: ${created.error}`);
+    const inOther = { variantId: "9990000000021", productId: "9990000000021", handle: "pvb-test-other" };
+    await addItem(admin, CUSTOMER_ID, inOther, created.data.list.id, 200);
+    const fresh = { variantId: "9990000000022", productId: "9990000000022", handle: "pvb-test-fresh" };
+    const result = await mergeItems(admin, CUSTOMER_ID, [inOther, fresh], 200);
+    if (!result.ok) throw new Error(`mergeItems failed: ${result.error}`);
+    const flags = Object.fromEntries(result.data.mergedItems.map((i) => [i.variantId, i.firstAdd]));
+    if (flags[inOther.variantId] !== false) throw new Error("Item in other list should not be firstAdd");
+    if (flags[fresh.variantId] !== true) throw new Error("New item should be firstAdd");
   })) { passed++; } else { failed++; }
 
   console.log(`\n${passed} passed, ${failed} failed`);

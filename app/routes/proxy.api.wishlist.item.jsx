@@ -5,7 +5,7 @@ import { addItem, removeItem, updateSaverIndex, isInAnyList } from "../models/wi
 import { withTiming } from "../lib/timing.server.js";
 import { checkWrite } from "../lib/rate-limit.server.js";
 import { log } from "../utils/log.server.js";
-import { ID_PATTERN, HANDLE_PATTERN, LIST_ID_PATTERN, SAVE_TYPES } from "../lib/validation.shared.js";
+import { ID_PATTERN, HANDLE_PATTERN, LIST_ID_PATTERN, SAVE_TYPES, isPlainObject } from "../lib/validation.shared.js";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 const MAX_BODY_BYTES = 4 * 1024;
@@ -115,6 +115,9 @@ async function handleAdd(request) {
     } catch {
       return json({ ok: false, error: "invalid", code: "INVALID_JSON" }, 400);
     }
+    if (!isPlainObject(body)) {
+      return json({ ok: false, error: "invalid", code: "INVALID_JSON" }, 400);
+    }
 
     // Validate item
     const validation = validateItem(body);
@@ -215,6 +218,9 @@ async function handleRemove(request) {
     try {
       body = JSON.parse(rawText);
     } catch {
+      return json({ ok: false, error: "invalid", code: "INVALID_JSON" }, 400);
+    }
+    if (!isPlainObject(body)) {
       return json({ ok: false, error: "invalid", code: "INVALID_JSON" }, 400);
     }
 
