@@ -78,3 +78,4 @@ Related docs: `docs/SWYM-PARITY-PLAN.md` (what to build), `docs/METAOBJECTS-PLAN
 - Vote bundle near limit (37.3 KB of 40 KB); trim before adding new vote-page features.
 - pvb-share.js is 27,705 / 28,000 B. Any share-sheet change in H12 needs a size plan first.
 - my-boards first request ~5 s through the dev tunnel (1–2 s server). Re-measure on production hosting.
+- Heart colour picker in Settings (with the layout/template settings work).
