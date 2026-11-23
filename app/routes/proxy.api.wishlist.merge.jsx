@@ -1,40 +1,22 @@
 import { authenticate } from "../shopify.server.js";
 import { getAdminClient } from "../services/admin-token.server.js";
 import { getSettings } from "../models/settings.server.js";
-import { mergeItems, updateSaverIndex } from "../models/wishlist.server.js";
+import { mergeItems, updateSaverIndex, isInAnyList } from "../models/wishlist.server.js";
 import { withTiming } from "../lib/timing.server.js";
+import { checkWrite } from "../lib/rate-limit.server.js";
 import { log } from "../utils/log.server.js";
+import { ID_PATTERN, HANDLE_PATTERN } from "../lib/validation.shared.js";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 const MAX_BODY_BYTES = 50 * 1024;
 const MAX_MERGE_ITEMS = 400;
 
-// Input validation patterns
-const ID_PATTERN = /^\d{1,20}$/;
-const HANDLE_PATTERN = /^[a-z0-9][a-z0-9-]{0,254}$/;
-
-// Rate limit (shared with item route via import would be better, but keep simple)
-const RATE_LIMIT_WINDOW_MS = 60 * 1000;
-const RATE_LIMIT_MAX = 60;
-const rateLimitCounters = new Map();
 
 function toNumeric(id) {
   if (!id) return "";
   const s = String(id);
   const m = s.match(/(\d+)$/);
   return m ? m[1] : s;
-}
-
-function checkRateLimit(customerId) {
-  const now = Date.now();
-  let entry = rateLimitCounters.get(customerId);
-  if (!entry || now - entry.windowStart >= RATE_LIMIT_WINDOW_MS) {
-    entry = { windowStart: now, count: 0 };
-    rateLimitCounters.set(customerId, entry);
-  }
-  if (entry.count >= RATE_LIMIT_MAX) return false;
-  entry.count++;
-  return true;
 }
 
 function json(body, status = 200, extraHeaders = {}) {
@@ -70,7 +52,7 @@ export const action = async ({ request }) => {
     }
 
     // Rate limit (merge counts as one write)
-    if (!checkRateLimit(customerId)) {
+    if (!checkWrite(customerId)) {
       log.warn("wishlist.rate_limited", { customerId: customerId.slice(-6) });
       return json({ ok: false, error: "rate_limited", code: "RATE_LIMITED" }, 429);
     }
@@ -152,10 +134,15 @@ export const action = async ({ request }) => {
       return json({ ok: false, error: result.error, code: result.error }, status);
     }
 
-    // Update saver index for merged items (async, after response)
+    // Update saver index for merged items (async, only on first add)
     if (result.data.merged > 0 && result.data.mergedItems) {
       for (const item of result.data.mergedItems) {
-        updateSaverIndex(admin, item.productId, customerGid, item.variantId, "add").catch(() => {});
+        // Check if this is the first entry (merge always goes to default list)
+        isInAnyList(admin, customerGid, item.variantId).then(({ listIds }) => {
+          if (listIds.length === 1) {
+            updateSaverIndex(admin, item.productId, customerGid, item.variantId, "add").catch(() => {});
+          }
+        }).catch(() => {});
       }
     }
 

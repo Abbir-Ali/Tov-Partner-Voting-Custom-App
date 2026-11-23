@@ -15,9 +15,15 @@ Automated tests (my-boards-check, etc.) use a dedicated test customer to avoid p
 3. Verify: `node scripts/my-boards-check.mjs` should pass
 
 **Safety:**
-- `my-boards-check.mjs` refuses to run if `TEST_CUSTOMER_ID` is missing or equals `10230090825813` (Abbir's real customer)
+- `my-boards-check.mjs`, `store-check.mjs`, `wishlist-check.mjs` and `lists-check.mjs` refuse to run if `TEST_CUSTOMER_ID` is missing or equals `10230090825813` (Abbir's real customer)
 - Read-only tests against the real customer are allowed (no writes)
-- `wishlist-check.mjs` is allowed to write to the real customer because it restores the metafield exactly
+- `wishlist-check.mjs` and `lists-check.mjs` restore the test customer's wishlist in a `finally` block
+- `debug-my-boards.mjs` needs `TEST_CUSTOMER_ID` or a customer id argument (no default)
+- One-off cleanup scripts live in `scripts/oneoff/` (git-ignored, never committed)
+
+**Wishlist checks:**
+- `node scripts/lists-check.mjs`: list CRUD, multi-list items, `removeEverywhere`, model validation (incl. short handle `rug`). Expect `18 passed, 0 failed`.
+- `node scripts/storefront-json-check.mjs`: fetches a PDP and parses every `pvb-*` JSON script tag. Without a storefront login it skips (`1 skipped`); then check in the browser that the tags parse.
 
 ## Environments
 

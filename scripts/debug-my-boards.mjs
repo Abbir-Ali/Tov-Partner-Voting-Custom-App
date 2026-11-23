@@ -2,6 +2,9 @@
 /**
  * Debug script to reproduce the GET /my-boards 500 error.
  * Runs the loader logic directly against a real customer.
+ * 
+ * Usage: node scripts/debug-my-boards.mjs [customer_id]
+ * Requires: TEST_CUSTOMER_ID in .env or customer_id argument
  */
 
 import { config } from "dotenv";
@@ -17,7 +20,19 @@ const { getBoardVoters } = await import("../app/models/voter.server.js");
 const { buildOwnerResultsUrl } = await import("../app/utils/urls.server.js");
 
 const shop = process.env.TEST_SHOP || "abbir-official-dev-store.myshopify.com";
-const customerId = process.env.TEST_CUSTOMER_ID || "10230090825813";
+
+// Require customer ID from CLI arg or TEST_CUSTOMER_ID env var
+const cliCustomerId = process.argv[2];
+const envCustomerId = process.env.TEST_CUSTOMER_ID;
+const customerId = cliCustomerId || envCustomerId;
+
+if (!customerId) {
+  console.error("❌ Customer ID required.");
+  console.error("   Usage: node scripts/debug-my-boards.mjs <customer_id>");
+  console.error("   Or set TEST_CUSTOMER_ID in .env");
+  process.exit(1);
+}
+
 const pathPrefix = "/apps/board";
 
 async function main() {

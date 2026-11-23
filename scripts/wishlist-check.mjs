@@ -2,9 +2,9 @@
 /**
  * Wishlist storage tests via Admin API.
  * Uses model functions against dev store.
- * Customer: 10230090825813
  *
  * Usage: node scripts/wishlist-check.mjs
+ * Requires: TEST_CUSTOMER_ID in .env (refuses to run if set to 10230090825813)
  */
 
 import "dotenv/config";
@@ -19,9 +19,25 @@ import { getByHandle } from "../app/lib/store.server.js";
 
 // Use same shop source as board-check
 const SHOP = process.env.TEST_SHOP || "abbir-official-dev-store.myshopify.com";
-const CUSTOMER_ID = "gid://shopify/Customer/10230090825813";
-const TEST_VARIANT = "45678901234567";
-const TEST_PRODUCT = "12345678901234";
+const REAL_CUSTOMER_ID = "10230090825813"; // Abbir's real customer - READ ONLY
+const testCustomerId = process.env.TEST_CUSTOMER_ID;
+
+if (!testCustomerId) {
+  console.error("❌ TEST_CUSTOMER_ID not set in .env");
+  console.error("   Create a dedicated test customer for automated tests.");
+  process.exit(1);
+}
+
+if (testCustomerId === REAL_CUSTOMER_ID) {
+  console.error("❌ TEST_CUSTOMER_ID must not be the real customer (10230090825813)");
+  console.error("   Create a separate test customer for destructive tests.");
+  process.exit(1);
+}
+
+const CUSTOMER_ID = `gid://shopify/Customer/${testCustomerId}`;
+// Use realistic-looking test IDs to make bad data easy to spot
+const TEST_VARIANT = "9990000000001";
+const TEST_PRODUCT = "9990000000002";
 
 let admin;
 let originalWishlist = null;
@@ -132,7 +148,7 @@ async function runTests() {
         {
           variantId: TEST_VARIANT,
           productId: TEST_PRODUCT,
-          handle: "test-product",
+          handle: "pvb-test-product",
           saveType: "manual",
         },
         "default",
@@ -156,7 +172,7 @@ async function runTests() {
         {
           variantId: TEST_VARIANT,
           productId: TEST_PRODUCT,
-          handle: "test-product",
+          handle: "pvb-test-product",
         },
         "default",
         200
@@ -187,7 +203,7 @@ async function runTests() {
   // Test 5: Remove missing (idempotent - should return removed: false)
   if (
     await test("Remove missing returns removed: false", async () => {
-      const result = await removeItem(admin, CUSTOMER_ID, "99999999999", "default");
+      const result = await removeItem(admin, CUSTOMER_ID, "9990000099999", "default");
       if (!result.ok) throw new Error(`Remove failed: ${result.error}`);
       if (result.data.removed !== false)
         throw new Error(`Expected removed=false, got ${result.data.removed}`);
@@ -205,7 +221,7 @@ async function runTests() {
       await addItem(
         admin,
         CUSTOMER_ID,
-        { variantId: "111", productId: "111", handle: "p1" },
+        { variantId: "9990000000111", productId: "9990000000111", handle: "pvb-test-merge-1" },
         "default",
         200
       );
@@ -215,9 +231,9 @@ async function runTests() {
         admin,
         CUSTOMER_ID,
         [
-          { variantId: "111", productId: "111", handle: "p1", addedAt: Date.now() },
-          { variantId: "222", productId: "222", handle: "p2", addedAt: Date.now() },
-          { variantId: "333", productId: "333", handle: "p3", addedAt: Date.now() },
+          { variantId: "9990000000111", productId: "9990000000111", handle: "pvb-test-merge-1", addedAt: Date.now() },
+          { variantId: "9990000000222", productId: "9990000000222", handle: "pvb-test-merge-2", addedAt: Date.now() },
+          { variantId: "9990000000333", productId: "9990000000333", handle: "pvb-test-merge-3", addedAt: Date.now() },
         ],
         200
       );
@@ -239,7 +255,7 @@ async function runTests() {
       const result = await addItem(
         admin,
         CUSTOMER_ID,
-        { variantId: "999", productId: "999", handle: "x" },
+        { variantId: "9990000000999", productId: "9990000000999", handle: "pvb-test-notfound" },
         "nonexistent-list",
         200
       );
@@ -260,14 +276,14 @@ async function runTests() {
       await addItem(
         admin,
         CUSTOMER_ID,
-        { variantId: "a1", productId: "a1", handle: "x" },
+        { variantId: "9990000001001", productId: "9990000001001", handle: "pvb-test-limit-1" },
         "default",
         2
       );
       await addItem(
         admin,
         CUSTOMER_ID,
-        { variantId: "a2", productId: "a2", handle: "x" },
+        { variantId: "9990000001002", productId: "9990000001002", handle: "pvb-test-limit-2" },
         "default",
         2
       );
@@ -276,7 +292,7 @@ async function runTests() {
       const result = await addItem(
         admin,
         CUSTOMER_ID,
-        { variantId: "a3", productId: "a3", handle: "x" },
+        { variantId: "9990000001003", productId: "9990000001003", handle: "pvb-test-limit-3" },
         "default",
         2
       );
@@ -326,7 +342,7 @@ async function runTests() {
       await addItem(
         admin,
         CUSTOMER_ID,
-        { variantId: "saver-test-123", productId: "saver-product-456", handle: "x" },
+        { variantId: "9990000002001", productId: "9990000002002", handle: "pvb-test-saver" },
         "default",
         200
       );
@@ -335,7 +351,7 @@ async function runTests() {
       await new Promise((r) => setTimeout(r, 1000));
 
       // Check saver index
-      const entry = await getByHandle(admin, "pvb_product_savers", "saver-product-456");
+      const entry = await getByHandle(admin, "pvb_product_savers", "9990000002002");
       // Entry may not exist yet (async), so just check it doesn't throw
       if (entry && !Array.isArray(entry.savers)) {
         throw new Error("savers must be array");
@@ -384,13 +400,13 @@ async function runTests() {
   if (
     await test("Parallel adds both persist", async () => {
       // Clear test items first
-      await removeItem(admin, CUSTOMER_ID, "parallel-1", "default");
-      await removeItem(admin, CUSTOMER_ID, "parallel-2", "default");
+      await removeItem(admin, CUSTOMER_ID, "9990000003001", "default");
+      await removeItem(admin, CUSTOMER_ID, "9990000003002", "default");
 
       // Add two items in parallel
       const [r1, r2] = await Promise.all([
-        addItem(admin, CUSTOMER_ID, { variantId: "parallel-1", productId: "p1", handle: "x" }, "default", 200),
-        addItem(admin, CUSTOMER_ID, { variantId: "parallel-2", productId: "p2", handle: "x" }, "default", 200),
+        addItem(admin, CUSTOMER_ID, { variantId: "9990000003001", productId: "9990000003001", handle: "pvb-test-parallel-1" }, "default", 200),
+        addItem(admin, CUSTOMER_ID, { variantId: "9990000003002", productId: "9990000003002", handle: "pvb-test-parallel-2" }, "default", 200),
       ]);
 
       // Both should succeed (possibly with retry)
@@ -400,8 +416,8 @@ async function runTests() {
       // Check both items persisted
       const wl = await getWishlist(admin, CUSTOMER_ID);
       const items = wl.lists[0].items;
-      const has1 = items.some((i) => i.variantId === "parallel-1");
-      const has2 = items.some((i) => i.variantId === "parallel-2");
+      const has1 = items.some((i) => i.variantId === "9990000003001");
+      const has2 = items.some((i) => i.variantId === "9990000003002");
       if (!has1 || !has2) {
         throw new Error(`Parallel items not both present: has1=${has1}, has2=${has2}`);
       }
@@ -451,9 +467,9 @@ async function runTests() {
             // Do a direct write first (this changes the digest)
             const wl = await getWishlist({ graphql: originalGraphql }, CUSTOMER_ID);
             wl.lists[0].items.push({
-              variantId: "999000002",
-              productId: "999000002",
-              handle: "conflict-marker",
+              variantId: "9990000004002",
+              productId: "9990000004002",
+              handle: "pvb-test-conflict",
               addedAt: new Date().toISOString(),
               saveType: "manual"
             });
@@ -486,7 +502,7 @@ async function runTests() {
         const result = await addItem(
           admin,
           CUSTOMER_ID,
-          { variantId: "999000001", productId: "999000001", handle: "stale-test" },
+          { variantId: "9990000004001", productId: "9990000004001", handle: "pvb-test-stale" },
           "default",
           200
         );
@@ -499,20 +515,20 @@ async function runTests() {
 
         // Verify the conflict marker is still there (not overwritten)
         const finalWl = await getWishlist({ graphql: originalGraphql }, CUSTOMER_ID);
-        const hasConflict = finalWl.lists[0].items.some(i => i.variantId === "999000002");
+        const hasConflict = finalWl.lists[0].items.some(i => i.variantId === "9990000004002");
         if (!hasConflict) {
           throw new Error("Conflict marker should still be present (not overwritten)");
         }
 
         // Verify our item is saved
-        const hasOurs = finalWl.lists[0].items.some(i => i.variantId === "999000001");
+        const hasOurs = finalWl.lists[0].items.some(i => i.variantId === "9990000004001");
         if (!hasOurs) {
           throw new Error("Our item should be saved after retry");
         }
 
         // Cleanup
-        await removeItem({ graphql: originalGraphql }, CUSTOMER_ID, "999000001", "default");
-        await removeItem({ graphql: originalGraphql }, CUSTOMER_ID, "999000002", "default");
+        await removeItem({ graphql: originalGraphql }, CUSTOMER_ID, "9990000004001", "default");
+        await removeItem({ graphql: originalGraphql }, CUSTOMER_ID, "9990000004002", "default");
       } finally {
         // Restore original graphql
         admin.graphql = originalGraphql;
@@ -529,16 +545,14 @@ async function runTests() {
 }
 
 async function main() {
+  let success = false;
   try {
     await setup();
-    const success = await runTests();
+    success = await runTests();
+  } finally {
     await teardown();
-    process.exit(success ? 0 : 1);
-  } catch (e) {
-    console.error("Fatal error:", e);
-    await teardown();
-    process.exit(1);
   }
+  process.exit(success ? 0 : 1);
 }
 
 main();

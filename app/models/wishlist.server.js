@@ -8,12 +8,65 @@
  * @module wishlist.server
  */
 
+import crypto from "node:crypto";
 import { acquireLock } from "../lib/keyed-lock.server.js";
 import { recordCall } from "../lib/timing.server.js";
 import { log } from "../utils/log.server.js";
+import { HANDLE_PATTERN, REAL_ID_PATTERN } from "../lib/validation.shared.js";
 
 const MAX_RETRIES = 3;
 const DEFAULT_MAX_ITEMS = 200;
+const DEFAULT_MAX_LISTS = 10;
+
+// Name validation: 1-40 chars, no control characters
+const NAME_MIN = 1;
+const NAME_MAX = 40;
+// Match any control char (C0 0x00-0x1F, C1 0x7F-0x9F)
+// eslint-disable-next-line no-control-regex
+const CONTROL_CHAR_RE = /[\x00-\x1F\x7F-\x9F]/;
+
+/**
+ * Generate a new list ID: l_ + 8 lowercase alphanumeric chars.
+ */
+function newListId() {
+  const chars = "abcdefghijklmnopqrstuvwxyz0123456789";
+  let result = "";
+  while (result.length < 8) {
+    const byte = crypto.randomBytes(1)[0];
+    if (byte < 252) {
+      result += chars[byte % 36];
+    }
+  }
+  return "l_" + result;
+}
+
+/**
+ * Generate a new listRef: 16-char base64url.
+ */
+function newListRef() {
+  return crypto.randomBytes(12).toString("base64url");
+}
+
+/**
+ * Validate and normalize a list name.
+ * @returns {{ ok: true, name: string } | { ok: false, reason: string }}
+ */
+function validateName(raw) {
+  if (typeof raw !== "string") {
+    return { ok: false, reason: "name must be a string" };
+  }
+  const name = raw.trim();
+  if (name.length < NAME_MIN) {
+    return { ok: false, reason: "name too short" };
+  }
+  if (name.length > NAME_MAX) {
+    return { ok: false, reason: "name too long (max 40)" };
+  }
+  if (CONTROL_CHAR_RE.test(name)) {
+    return { ok: false, reason: "name contains invalid characters" };
+  }
+  return { ok: true, name };
+}
 
 // Default list shape
 const DEFAULT_WISHLIST = {
@@ -23,8 +76,9 @@ const DEFAULT_WISHLIST = {
       id: "default",
       name: "My Wishlist",
       visibility: "private",
-      shareHandle: null,
+      listRef: null,
       createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
       items: [],
     },
   ],
@@ -162,6 +216,36 @@ function isValidWishlistShape(data) {
 }
 
 /**
+ * Ensure the default list has a listRef (for future sharing).
+ * Returns true if a listRef was added (caller should write).
+ */
+function ensureDefaultListRef(wishlist) {
+  const defList = wishlist.lists.find((l) => l.id === "default");
+  if (defList && !defList.listRef) {
+    defList.listRef = newListRef();
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Build a default wishlist shape.
+ */
+function buildDefaultWishlist() {
+  return {
+    ...DEFAULT_WISHLIST,
+    lists: [
+      {
+        ...DEFAULT_WISHLIST.lists[0],
+        listRef: newListRef(),
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      },
+    ],
+  };
+}
+
+/**
  * Get customer wishlist. Returns default shape if missing or malformed (no write).
  * @param {Object} admin - Admin client
  * @param {string} customerId - Customer GID
@@ -176,15 +260,35 @@ export async function getWishlist(admin, customerId) {
   }
 
   // Return default shape without creating (first add creates it)
-  return {
-    ...DEFAULT_WISHLIST,
-    lists: [
-      {
-        ...DEFAULT_WISHLIST.lists[0],
-        createdAt: new Date().toISOString(),
-      },
-    ],
-  };
+  return buildDefaultWishlist();
+}
+
+/**
+ * Validate item input for wishlist operations.
+ * @param {Object} item - { variantId, productId, handle }
+ * @returns {{ ok: true } | { ok: false, reason: string }}
+ */
+function validateItem(item) {
+  if (!item) return { ok: false, reason: "item required" };
+  
+  const vid = String(item.variantId || "");
+  const pid = String(item.productId || "");
+  const handle = String(item.handle || "");
+  
+  // variantId and productId must be numeric and at least 10 digits
+  if (!REAL_ID_PATTERN.test(vid)) {
+    return { ok: false, reason: "variantId must be numeric (10+ digits)" };
+  }
+  if (!REAL_ID_PATTERN.test(pid)) {
+    return { ok: false, reason: "productId must be numeric (10+ digits)" };
+  }
+  
+  // handle uses the same shared pattern as the routes
+  if (handle && !HANDLE_PATTERN.test(handle)) {
+    return { ok: false, reason: "handle must be valid Shopify handle" };
+  }
+  
+  return { ok: true };
 }
 
 /**
@@ -197,6 +301,12 @@ export async function getWishlist(admin, customerId) {
  * @returns {Promise<{ok: boolean, data?: Object, error?: string}>}
  */
 export async function addItem(admin, customerId, item, listId = "default", maxItems = DEFAULT_MAX_ITEMS) {
+  // Validate item
+  const validation = validateItem(item);
+  if (!validation.ok) {
+    return { ok: false, error: "INVALID_ITEM", details: validation.reason };
+  }
+  
   const release = await acquireLock(`wishlist:${customerId}`);
 
   try {
@@ -206,17 +316,7 @@ export async function addItem(admin, customerId, item, listId = "default", maxIt
       const { data: wishlist, compareDigest } = await getWishlistWithDigest(admin, customerId);
 
       // Initialize if missing or malformed
-      const wl = isValidWishlistShape(wishlist)
-        ? wishlist
-        : {
-            ...DEFAULT_WISHLIST,
-            lists: [
-              {
-                ...DEFAULT_WISHLIST.lists[0],
-                createdAt: new Date().toISOString(),
-              },
-            ],
-          };
+      const wl = isValidWishlistShape(wishlist) ? wishlist : buildDefaultWishlist();
 
       // Find the list
       const list = wl.lists.find((l) => l.id === listId);
@@ -239,6 +339,9 @@ export async function addItem(admin, customerId, item, listId = "default", maxIt
         return { ok: false, error: "LIST_FULL" };
       }
 
+      // Ensure default listRef if needed (on first write)
+      ensureDefaultListRef(wl);
+
       // Add the item
       list.items.push({
         variantId: String(item.variantId),
@@ -247,6 +350,7 @@ export async function addItem(admin, customerId, item, listId = "default", maxIt
         addedAt: new Date().toISOString(),
         saveType: item.saveType || "manual",
       });
+      list.updatedAt = new Date().toISOString();
 
       // Write with optimistic concurrency
       const result = await setWishlistWithDigest(admin, customerId, wl, compareDigest);
@@ -317,6 +421,7 @@ export async function removeItem(admin, customerId, variantId, listId = "default
 
       // Remove the item
       list.items.splice(idx, 1);
+      list.updatedAt = new Date().toISOString();
 
       // Write with optimistic concurrency
       const result = await setWishlistWithDigest(admin, customerId, wishlist, compareDigest);
@@ -359,6 +464,20 @@ export async function mergeItems(admin, customerId, items, maxItems = DEFAULT_MA
     return { ok: false, error: "INVALID_ITEMS" };
   }
 
+  // Validate all items and filter out invalid ones (but warn)
+  const validItems = [];
+  for (const item of items) {
+    const validation = validateItem(item);
+    if (validation.ok) {
+      validItems.push(item);
+    }
+    // Invalid items are silently skipped (they came from guest storage)
+  }
+
+  if (validItems.length === 0) {
+    return { ok: false, error: "INVALID_ITEMS" };
+  }
+
   const release = await acquireLock(`wishlist:${customerId}`);
 
   try {
@@ -368,22 +487,15 @@ export async function mergeItems(admin, customerId, items, maxItems = DEFAULT_MA
       const { data: wishlist, compareDigest } = await getWishlistWithDigest(admin, customerId);
 
       // Initialize if missing or malformed
-      const wl = isValidWishlistShape(wishlist)
-        ? wishlist
-        : {
-            ...DEFAULT_WISHLIST,
-            lists: [
-              {
-                ...DEFAULT_WISHLIST.lists[0],
-                createdAt: new Date().toISOString(),
-              },
-            ],
-          };
+      const wl = isValidWishlistShape(wishlist) ? wishlist : buildDefaultWishlist();
 
       const list = wl.lists.find((l) => l.id === "default");
       if (!list) {
         return { ok: false, error: "LIST_NOT_FOUND" };
       }
+
+      // Ensure default listRef if needed
+      ensureDefaultListRef(wl);
 
       // Track existing variant IDs
       const existingIds = new Set(list.items.map((i) => i.variantId));
@@ -392,7 +504,7 @@ export async function mergeItems(admin, customerId, items, maxItems = DEFAULT_MA
       const mergedItems = [];
 
       // Sort guest items by addedAt (oldest first to preserve order)
-      const sortedItems = [...items].sort((a, b) => {
+      const sortedItems = [...validItems].sort((a, b) => {
         const aTime = typeof a.addedAt === "number" ? a.addedAt : new Date(a.addedAt).getTime();
         const bTime = typeof b.addedAt === "number" ? b.addedAt : new Date(b.addedAt).getTime();
         return aTime - bTime;
@@ -440,6 +552,8 @@ export async function mergeItems(admin, customerId, items, maxItems = DEFAULT_MA
           data: { merged: 0, duplicates, count: list.items.length, mergedItems: [] },
         };
       }
+
+      list.updatedAt = new Date().toISOString();
 
       // Write with optimistic concurrency
       const result = await setWishlistWithDigest(admin, customerId, wl, compareDigest);
@@ -526,4 +640,378 @@ export async function updateSaverIndex(admin, productId, customerId, variantId, 
   } finally {
     release();
   }
+}
+
+
+// ─── List CRUD ───────────────────────────────────────────────────────────────
+
+/**
+ * Create a new list.
+ * @param {Object} admin - Admin client
+ * @param {string} customerId - Customer GID
+ * @param {string} name - List name
+ * @param {number} maxLists - Max lists limit
+ * @returns {Promise<{ok: boolean, data?: Object, error?: string}>}
+ */
+export async function createList(admin, customerId, name, maxLists = DEFAULT_MAX_LISTS) {
+  const nameResult = validateName(name);
+  if (!nameResult.ok) {
+    return { ok: false, error: "INVALID_NAME", reason: nameResult.reason };
+  }
+  const cleanName = nameResult.name;
+
+  const release = await acquireLock(`wishlist:${customerId}`);
+
+  try {
+    let lastError;
+
+    for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
+      const { data: wishlist, compareDigest } = await getWishlistWithDigest(admin, customerId);
+      const wl = isValidWishlistShape(wishlist) ? wishlist : buildDefaultWishlist();
+
+      // Check list count limit
+      if (wl.lists.length >= maxLists) {
+        return { ok: false, error: "LIST_LIMIT" };
+      }
+
+      // Check name uniqueness (case-insensitive)
+      const lowerName = cleanName.toLowerCase();
+      const duplicate = wl.lists.some((l) => l.name.toLowerCase() === lowerName);
+      if (duplicate) {
+        return { ok: false, error: "LIST_NAME_TAKEN" };
+      }
+
+      // Ensure default listRef if needed
+      ensureDefaultListRef(wl);
+
+      const now = new Date().toISOString();
+      const newList = {
+        id: newListId(),
+        name: cleanName,
+        visibility: "private",
+        listRef: newListRef(),
+        createdAt: now,
+        updatedAt: now,
+        items: [],
+      };
+      wl.lists.push(newList);
+
+      const result = await setWishlistWithDigest(admin, customerId, wl, compareDigest);
+
+      if (result.ok) {
+        log.info("wishlist.list_created", { customerId: customerId.slice(-8), listId: newList.id });
+        return {
+          ok: true,
+          data: {
+            list: {
+              id: newList.id,
+              name: newList.name,
+              visibility: newList.visibility,
+              listRef: newList.listRef,
+              count: 0,
+              updatedAt: newList.updatedAt,
+            },
+          },
+        };
+      }
+
+      if (result.error === "DIGEST_MISMATCH") {
+        lastError = "DIGEST_MISMATCH";
+        log.warn("wishlist.digest_mismatch", { attempt: attempt + 1 });
+        continue;
+      }
+
+      lastError = result.error;
+      break;
+    }
+
+    log.error("wishlist.list_create_failed", { error: lastError });
+    return { ok: false, error: "CONFLICT_RETRY" };
+  } finally {
+    release();
+  }
+}
+
+/**
+ * Rename a list.
+ * @param {Object} admin - Admin client
+ * @param {string} customerId - Customer GID
+ * @param {string} listId - List ID
+ * @param {string} name - New name
+ * @returns {Promise<{ok: boolean, data?: Object, error?: string}>}
+ */
+export async function renameList(admin, customerId, listId, name) {
+  const nameResult = validateName(name);
+  if (!nameResult.ok) {
+    return { ok: false, error: "INVALID_NAME", reason: nameResult.reason };
+  }
+  const cleanName = nameResult.name;
+
+  const release = await acquireLock(`wishlist:${customerId}`);
+
+  try {
+    let lastError;
+
+    for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
+      const { data: wishlist, compareDigest } = await getWishlistWithDigest(admin, customerId);
+
+      if (!isValidWishlistShape(wishlist)) {
+        return { ok: false, error: "LIST_NOT_FOUND" };
+      }
+
+      const list = wishlist.lists.find((l) => l.id === listId);
+      if (!list) {
+        return { ok: false, error: "LIST_NOT_FOUND" };
+      }
+
+      // Check name uniqueness (case-insensitive, excluding self)
+      const lowerName = cleanName.toLowerCase();
+      const duplicate = wishlist.lists.some(
+        (l) => l.id !== listId && l.name.toLowerCase() === lowerName
+      );
+      if (duplicate) {
+        return { ok: false, error: "LIST_NAME_TAKEN" };
+      }
+
+      // Skip write if name unchanged
+      if (list.name === cleanName) {
+        return {
+          ok: true,
+          data: {
+            list: {
+              id: list.id,
+              name: list.name,
+              visibility: list.visibility,
+              listRef: list.listRef,
+              count: list.items.length,
+              updatedAt: list.updatedAt,
+            },
+          },
+        };
+      }
+
+      list.name = cleanName;
+      list.updatedAt = new Date().toISOString();
+
+      const result = await setWishlistWithDigest(admin, customerId, wishlist, compareDigest);
+
+      if (result.ok) {
+        log.info("wishlist.list_renamed", { customerId: customerId.slice(-8), listId });
+        return {
+          ok: true,
+          data: {
+            list: {
+              id: list.id,
+              name: list.name,
+              visibility: list.visibility,
+              listRef: list.listRef,
+              count: list.items.length,
+              updatedAt: list.updatedAt,
+            },
+          },
+        };
+      }
+
+      if (result.error === "DIGEST_MISMATCH") {
+        lastError = "DIGEST_MISMATCH";
+        log.warn("wishlist.digest_mismatch", { attempt: attempt + 1 });
+        continue;
+      }
+
+      lastError = result.error;
+      break;
+    }
+
+    log.error("wishlist.list_rename_failed", { error: lastError });
+    return { ok: false, error: "CONFLICT_RETRY" };
+  } finally {
+    release();
+  }
+}
+
+/**
+ * Delete a list and its items.
+ * @param {Object} admin - Admin client
+ * @param {string} customerId - Customer GID
+ * @param {string} listId - List ID
+ * @returns {Promise<{ok: boolean, data?: Object, error?: string}>}
+ */
+export async function deleteList(admin, customerId, listId) {
+  if (listId === "default") {
+    return { ok: false, error: "DEFAULT_LIST" };
+  }
+
+  const release = await acquireLock(`wishlist:${customerId}`);
+
+  try {
+    let lastError;
+
+    for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
+      const { data: wishlist, compareDigest } = await getWishlistWithDigest(admin, customerId);
+
+      if (!isValidWishlistShape(wishlist)) {
+        return { ok: false, error: "LIST_NOT_FOUND" };
+      }
+
+      const idx = wishlist.lists.findIndex((l) => l.id === listId);
+      if (idx === -1) {
+        return { ok: false, error: "LIST_NOT_FOUND" };
+      }
+
+      const removedList = wishlist.lists[idx];
+      const removedItems = removedList.items.length;
+      wishlist.lists.splice(idx, 1);
+
+      const result = await setWishlistWithDigest(admin, customerId, wishlist, compareDigest);
+
+      if (result.ok) {
+        log.info("wishlist.list_deleted", { customerId: customerId.slice(-8), listId, removedItems });
+        return {
+          ok: true,
+          data: { removedItems },
+        };
+      }
+
+      if (result.error === "DIGEST_MISMATCH") {
+        lastError = "DIGEST_MISMATCH";
+        log.warn("wishlist.digest_mismatch", { attempt: attempt + 1 });
+        continue;
+      }
+
+      lastError = result.error;
+      break;
+    }
+
+    log.error("wishlist.list_delete_failed", { error: lastError });
+    return { ok: false, error: "CONFLICT_RETRY" };
+  } finally {
+    release();
+  }
+}
+
+/**
+ * Get lists metadata.
+ * @param {Object} admin - Admin client
+ * @param {string} customerId - Customer GID
+ * @returns {Promise<{ok: boolean, data?: Object, error?: string}>}
+ */
+export async function getLists(admin, customerId) {
+  const { data: wishlist } = await getWishlistWithDigest(admin, customerId);
+  const wl = isValidWishlistShape(wishlist) ? wishlist : buildDefaultWishlist();
+
+  const lists = wl.lists.map((l) => ({
+    id: l.id,
+    name: l.name,
+    visibility: l.visibility,
+    listRef: l.listRef,
+    count: l.items.length,
+    updatedAt: l.updatedAt || l.createdAt,
+    thumbnails: l.items.slice(0, 2).map((i) => i.handle),
+  }));
+
+  return { ok: true, data: { lists } };
+}
+
+/**
+ * Remove a variant from all lists (for picker "remove everywhere").
+ * Updates saver index.
+ * @param {Object} admin - Admin client
+ * @param {string} customerId - Customer GID
+ * @param {string} variantId - Variant ID
+ * @returns {Promise<{ok: boolean, data?: Object, error?: string}>}
+ */
+export async function removeEverywhere(admin, customerId, variantId) {
+  const release = await acquireLock(`wishlist:${customerId}`);
+
+  try {
+    let lastError;
+    let removedFromLists = [];
+    let productId = null;
+
+    for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
+      const { data: wishlist, compareDigest } = await getWishlistWithDigest(admin, customerId);
+
+      if (!isValidWishlistShape(wishlist)) {
+        return { ok: true, data: { removedFromLists: [], removedCount: 0 } };
+      }
+
+      removedFromLists = [];
+      let totalRemoved = 0;
+
+      for (const list of wishlist.lists) {
+        const idx = list.items.findIndex((i) => i.variantId === String(variantId));
+        if (idx !== -1) {
+          if (!productId) {
+            productId = list.items[idx].productId;
+          }
+          list.items.splice(idx, 1);
+          list.updatedAt = new Date().toISOString();
+          removedFromLists.push(list.id);
+          totalRemoved++;
+        }
+      }
+
+      if (totalRemoved === 0) {
+        return { ok: true, data: { removedFromLists: [], removedCount: 0 } };
+      }
+
+      const result = await setWishlistWithDigest(admin, customerId, wishlist, compareDigest);
+
+      if (result.ok) {
+        log.info("wishlist.removed_everywhere", {
+          customerId: customerId.slice(-8),
+          variantId,
+          count: totalRemoved,
+        });
+        return {
+          ok: true,
+          data: { removedFromLists, removedCount: totalRemoved, productId },
+        };
+      }
+
+      if (result.error === "DIGEST_MISMATCH") {
+        lastError = "DIGEST_MISMATCH";
+        log.warn("wishlist.digest_mismatch", { attempt: attempt + 1 });
+        continue;
+      }
+
+      lastError = result.error;
+      break;
+    }
+
+    log.error("wishlist.remove_everywhere_failed", { error: lastError });
+    return { ok: false, error: "CONFLICT_RETRY" };
+  } finally {
+    release();
+  }
+}
+
+/**
+ * Check if a variant is in any list.
+ * @param {Object} admin - Admin client
+ * @param {string} customerId - Customer GID
+ * @param {string} variantId - Variant ID
+ * @returns {Promise<{inAnyList: boolean, inDefault: boolean, listIds: string[]}>}
+ */
+export async function isInAnyList(admin, customerId, variantId) {
+  const { data: wishlist } = await getWishlistWithDigest(admin, customerId);
+
+  if (!isValidWishlistShape(wishlist)) {
+    return { inAnyList: false, inDefault: false, listIds: [] };
+  }
+
+  const vid = String(variantId);
+  const listIds = [];
+  let inDefault = false;
+
+  for (const list of wishlist.lists) {
+    if (list.items.some((i) => i.variantId === vid)) {
+      listIds.push(list.id);
+      if (list.id === "default") {
+        inDefault = true;
+      }
+    }
+  }
+
+  return { inAnyList: listIds.length > 0, inDefault, listIds };
 }

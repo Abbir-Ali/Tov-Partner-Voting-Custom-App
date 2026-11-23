@@ -1,22 +1,15 @@
 import { authenticate } from "../shopify.server.js";
 import { getAdminClient } from "../services/admin-token.server.js";
 import { getSettings } from "../models/settings.server.js";
-import { addItem, removeItem, updateSaverIndex } from "../models/wishlist.server.js";
+import { addItem, removeItem, updateSaverIndex, isInAnyList } from "../models/wishlist.server.js";
 import { withTiming } from "../lib/timing.server.js";
+import { checkWrite } from "../lib/rate-limit.server.js";
 import { log } from "../utils/log.server.js";
+import { ID_PATTERN, HANDLE_PATTERN, LIST_ID_PATTERN, SAVE_TYPES } from "../lib/validation.shared.js";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 const MAX_BODY_BYTES = 4 * 1024;
 
-// Rate limit: 60 writes per customer per minute
-const RATE_LIMIT_WINDOW_MS = 60 * 1000;
-const RATE_LIMIT_MAX = 60;
-
-// Input validation patterns
-const ID_PATTERN = /^\d{1,20}$/;
-const HANDLE_PATTERN = /^[a-z0-9][a-z0-9-]{0,254}$/;
-const LIST_ID_PATTERN = /^[a-z0-9_-]{1,32}$/;
-const SAVE_TYPES = ["manual", "smart"];
 
 // Normalize gid to numeric
 function toNumeric(id) {
@@ -43,42 +36,12 @@ function validateItem(body) {
   return { ok: true, data: { variantId: vid, productId: pid, handle, saveType, listId } };
 }
 
-// In-memory rate limit counters (per customer)
-const rateLimitCounters = new Map();
-
 function json(body, status = 200, extraHeaders = {}) {
   return Response.json(body, {
     status,
     headers: { ...NO_STORE, ...extraHeaders },
   });
 }
-
-function checkRateLimit(customerId) {
-  const now = Date.now();
-  let entry = rateLimitCounters.get(customerId);
-
-  if (!entry || now - entry.windowStart >= RATE_LIMIT_WINDOW_MS) {
-    entry = { windowStart: now, count: 0 };
-    rateLimitCounters.set(customerId, entry);
-  }
-
-  if (entry.count >= RATE_LIMIT_MAX) {
-    return false;
-  }
-
-  entry.count++;
-  return true;
-}
-
-// Clean up old rate limit entries periodically
-setInterval(() => {
-  const now = Date.now();
-  for (const [key, entry] of rateLimitCounters) {
-    if (now - entry.windowStart >= RATE_LIMIT_WINDOW_MS * 2) {
-      rateLimitCounters.delete(key);
-    }
-  }
-}, 60 * 1000);
 
 // POST /apps/board/wishlist/item - add item
 // DELETE /apps/board/wishlist/item - remove item
@@ -118,7 +81,7 @@ async function handleAdd(request) {
     }
 
     // Rate limit
-    if (!checkRateLimit(customerId)) {
+    if (!checkWrite(customerId)) {
       log.warn("wishlist.rate_limited", { customerId: customerId.slice(-6) });
       return json({ ok: false, error: "rate_limited", code: "RATE_LIMITED" }, 429);
     }
@@ -186,12 +149,16 @@ async function handleAdd(request) {
       return json({ ok: false, error: result.error, code: result.error }, status);
     }
 
-    // Update saver index async (don't wait)
+    // Update saver index async (only on first add to any list)
     if (result.data.added) {
       const numericProductId = String(productId).replace(/^gid:\/\/shopify\/Product\//, "");
-      updateSaverIndex(admin, numericProductId, customerGid, String(variantId), "add").catch(() => {
-        // Logged in updateSaverIndex
-      });
+      // Check if this is the first entry of this variant (saver index tracks products, not variants per list)
+      isInAnyList(admin, customerGid, variantId).then(({ listIds }) => {
+        // If the variant is only in one list now (the one we just added to), update saver index
+        if (listIds.length === 1) {
+          updateSaverIndex(admin, numericProductId, customerGid, String(variantId), "add").catch(() => {});
+        }
+      }).catch(() => {});
     }
 
     return json({ ok: true, data: result.data });
@@ -216,7 +183,7 @@ async function handleRemove(request) {
     }
 
     // Rate limit
-    if (!checkRateLimit(customerId)) {
+    if (!checkWrite(customerId)) {
       log.warn("wishlist.rate_limited", { customerId: customerId.slice(-6) });
       return json({ ok: false, error: "rate_limited", code: "RATE_LIMITED" }, 429);
     }
@@ -280,13 +247,14 @@ async function handleRemove(request) {
       return json({ ok: false, error: result.error, code: result.error }, status);
     }
 
-    // Update saver index async (don't wait)
+    // Update saver index async (only on last remove from all lists)
     if (result.data.removed && pid && ID_PATTERN.test(pid)) {
-      updateSaverIndex(admin, pid, customerGid, vid, "remove").catch(
-        () => {
-          // Logged in updateSaverIndex
+      // Check if the variant is still in any list
+      isInAnyList(admin, customerGid, vid).then(({ inAnyList }) => {
+        if (!inAnyList) {
+          updateSaverIndex(admin, pid, customerGid, vid, "remove").catch(() => {});
         }
-      );
+      }).catch(() => {});
     }
 
     return json({ ok: true, data: result.data });

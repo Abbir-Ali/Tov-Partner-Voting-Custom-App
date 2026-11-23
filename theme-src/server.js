@@ -12,6 +12,7 @@
   var OVERLAY_TTL_MS = 10 * 60 * 1000;
 
   // Server items from Liquid (passed in by init)
+  // Each item: {v, p, h, d} where d=1 means in default list
   var serverItems = [];
   // Overlay: {adds: [{v, p, h, ts, c}], removes: [{v, ts, c}]}
   var overlay = { adds: [], removes: [] };
@@ -19,6 +20,8 @@
   var toggleQueues = new Map();
   // 429 pause: vid -> resume timestamp
   var rateLimitPause = {};
+  // Track items we've already warned about (IN_OTHER_LIST)
+  var warnedOtherList = {};
 
   function loadOverlay() {
     try {
@@ -55,6 +58,13 @@
   function isInLiquid(vid) {
     for (var k = 0; k < serverItems.length; k++) {
       if (serverItems[k].v === vid) return true;
+    }
+    return false;
+  }
+
+  function isInDefaultList(vid) {
+    for (var k = 0; k < serverItems.length; k++) {
+      if (serverItems[k].v === vid) return serverItems[k].d === 1;
     }
     return false;
   }
@@ -121,6 +131,17 @@
     }).then(function (r) { return r.json(); }).then(function (d) {
       q.pending = null;
       if (d.ok) {
+        // For DELETE: if removed:false but item is still in another list, keep it filled
+        if (!add && d.data && d.data.removed === false && isInLiquid(vid)) {
+          // Item wasn't in default list but is in another list - keep heart filled
+          q.wanted = null;
+          q.confirmed = true;
+          // Remove any pending remove from overlay
+          overlay.removes = overlay.removes.filter(function (r) { return r.v !== vid; });
+          saveOverlay();
+          pvb.dispatchEvent('pvb:saved', { variantId: vid, count: getCount() });
+          return;
+        }
         q.confirmed = add;
         syncOverlay(vid, add, item);
         processQueue(vid, item);
@@ -202,6 +223,16 @@
     return false;
   }
 
+  function hasHandle(handle) {
+    if (!handle) return false;
+    var h = String(handle).toLowerCase();
+    var items = getEffectiveItems();
+    for (var i = 0; i < items.length; i++) {
+      if ((items[i].handle || '').toLowerCase() === h) return true;
+    }
+    return false;
+  }
+
   function addItem(item, maxItems) {
     var nid = pvb.toNumericId(item.variantId);
     if (hasItem(nid)) return { ok: false, reason: 'duplicate' };
@@ -228,6 +259,27 @@
     var nid = pvb.toNumericId(variantId);
     if (!hasItem(nid)) return { ok: false, reason: 'not_found' };
 
+    // Check if item is only in other lists (not in default)
+    // If so, do nothing yet - picker (H12c4) will handle
+    if (isInLiquid(nid) && !isInDefaultList(nid)) {
+      // Check overlay - if there's a confirmed add, it's in default now
+      var inDefaultViaOverlay = false;
+      for (var ai = 0; ai < overlay.adds.length; ai++) {
+        if (overlay.adds[ai].v === nid && overlay.adds[ai].c) {
+          inDefaultViaOverlay = true;
+          break;
+        }
+      }
+      if (!inDefaultViaOverlay) {
+        // Dispatch info event once per session per variant
+        if (!warnedOtherList[nid]) {
+          warnedOtherList[nid] = true;
+          pvb.dispatchEvent('pvb:info', { code: 'IN_OTHER_LIST', variantId: nid });
+        }
+        return { ok: false, reason: 'in_other_list' };
+      }
+    }
+
     var pid = productId;
     if (!pid) {
       var items = getEffectiveItems();
@@ -239,8 +291,8 @@
     if (isPaused(nid, 'remove')) return { ok: false, reason: 'rate_limited' };
     var q = initQueue(nid);
     var foundAdd = false;
-    for (var ai = 0; ai < overlay.adds.length; ai++) {
-      if (overlay.adds[ai].v === nid) { foundAdd = true; overlay.adds.splice(ai, 1); break; }
+    for (var fi = 0; fi < overlay.adds.length; fi++) {
+      if (overlay.adds[fi].v === nid) { foundAdd = true; overlay.adds.splice(fi, 1); break; }
     }
     if (!foundAdd) {
       overlay.removes.push({ v: nid, ts: Date.now(), c: false });
@@ -394,7 +446,12 @@
       for (var i = 0; i < cfg.items.length; i++) {
         var it = cfg.items[i];
         if (it && it.v) {
-          serverItems.push({ v: String(it.v), p: String(it.p || ''), h: String(it.h || '') });
+          serverItems.push({
+            v: String(it.v),
+            p: String(it.p || ''),
+            h: String(it.h || ''),
+            d: it.d === 1 ? 1 : 0
+          });
         }
       }
     }
@@ -407,13 +464,13 @@
     try { localStorage.setItem(MODE_KEY, 'server'); } catch (e) { /* ignore */ }
   }
 
-  // Expose for tests
   pvb._server = {
     init: init,
     getItems: getItems,
     getCount: getCount,
     hasItem: hasItem,
     hasProduct: hasProduct,
+    hasHandle: hasHandle,
     addItem: addItem,
     removeItem: removeItem,
     // For tests
