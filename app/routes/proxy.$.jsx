@@ -33,6 +33,8 @@ import {
 import { fetchVariants } from "../services/products.server.js";
 import { VOTE_JS, VOTE_CSS } from "../vote-page/dist/vote-assets.server.js";
 import { RESULTS_JS, RESULTS_CSS } from "../results-page/dist/results-assets.server.js";
+import { WISHLIST_JS, WISHLIST_CSS } from "../wishlist-page/dist/wishlist-assets.server.js";
+import { getWishlist } from "../models/wishlist.server.js";
 import { AVATAR_SPRITE, AVATAR_BG } from "../models/avatars.shared.js";
 import { checkEligibility } from "../services/products.server.js";
 import { recordEvent } from "../models/events.server.js";
@@ -427,6 +429,39 @@ ${VOTE_CSS}
 </html>`;
 }
 
+/**
+ * Build the wishlist page body (rendered inside the theme layout).
+ * Lists come from the customer metafield; guests read localStorage on the client.
+ * First name comes from Liquid, outside the JSON block.
+ */
+async function buildWishlistPage({ url, admin, shopName }) {
+  const customerId = url.searchParams.get("logged_in_customer_id") || "";
+  let lists = [];
+  if (customerId && admin) {
+    try {
+      const wishlist = await getWishlist(admin, `gid://shopify/Customer/${customerId}`);
+      lists = wishlist.lists.map((l) => ({
+        id: l.id,
+        name: l.name,
+        items: l.items.map((i) => ({ variantId: i.variantId, productId: i.productId, handle: i.handle })),
+      }));
+    } catch (err) {
+      log.error("proxy.wishlist_page", { code: err.code || "unknown" });
+    }
+  }
+  if (customerId && !lists.length) {
+    lists = [{ id: "default", name: "My Wishlist", items: [] }];
+  }
+
+  const dataBase64 = encodeDataAsBase64({ loggedIn: !!customerId, shopName, lists });
+
+  return `<meta name="robots" content="noindex,nofollow">
+{% raw %}<style>${WISHLIST_CSS}</style>{% endraw %}
+<div class="pvb-wl" data-first-name="{{ customer.first_name | escape }}" data-shop="{{ shop.name | escape }}"><p>Loading your wishlist…</p></div>
+<script type="application/json" id="pvb-wl-data" data-encoding="base64">${dataBase64}</script>
+{% raw %}<script>${WISHLIST_JS}</script>{% endraw %}`;
+}
+
 export const loader = async ({ request, params }) => {
   return withTiming("proxy.loader", async () => {
   const { liquid } = await authenticate.public.appProxy(request);
@@ -460,6 +495,15 @@ export const loader = async ({ request, params }) => {
       headers: NO_STORE,
     });
   };
+
+  // Route: wishlist -> wishlist page inside the theme layout
+  if (splat === "wishlist" || splat === "wishlist/") {
+    if (!settings.enabled) {
+      return errorPage("This page is not available", "Check back soon.");
+    }
+    const html = await buildWishlistPage({ url, admin, shopName });
+    return liquid(html, { layout: true, headers: NO_STORE });
+  }
 
   // Route: empty or root -> not found
   if (!splat || splat === "/") {

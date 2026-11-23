@@ -3,6 +3,7 @@
  * Outputs:
  *   app/vote-page/dist/vote-assets.server.js (limit 24 KB)
  *   app/results-page/dist/results-assets.server.js (limit 15 KB)
+ *   app/wishlist-page/dist/wishlist-assets.server.js (JS limit 15 KB)
  */
 
 /* global Buffer, process */
@@ -25,11 +26,16 @@ const RESULTS_PAGE_DIR = join(ROOT, "app", "results-page");
 const RESULTS_DIST_DIR = join(RESULTS_PAGE_DIR, "dist");
 const RESULTS_SIZE_LIMIT = 32000; // 32 KB (step 9 needs room; warn at 29 KB)
 
+const WISHLIST_PAGE_DIR = join(ROOT, "app", "wishlist-page");
+const WISHLIST_DIST_DIR = join(WISHLIST_PAGE_DIR, "dist");
+const WISHLIST_JS_LIMIT = 15000; // page JS budget (H12c2)
+const WISHLIST_SIZE_LIMIT = 22000; // JS + CSS
+
 // Escape for JS template string
 const escapeForTemplate = (str) =>
   str.replace(/\\/g, "\\\\").replace(/`/g, "\\`").replace(/\$\{/g, "\\${");
 
-async function buildPage(name, srcDir, distDir, sizeLimit, sizeWarn = null) {
+async function buildPage(name, srcDir, distDir, sizeLimit, sizeWarn = null, jsLimit = null) {
   mkdirSync(distDir, { recursive: true });
 
   // Build JS
@@ -61,6 +67,12 @@ async function buildPage(name, srcDir, distDir, sizeLimit, sizeWarn = null) {
   console.log(`${name}.js: ${jsSize.toLocaleString()} bytes`);
   console.log(`${name}.css: ${cssSize.toLocaleString()} bytes`);
   console.log(`Total: ${totalSize.toLocaleString()} bytes (limit ${sizeLimit.toLocaleString()})`);
+
+  if (jsLimit && jsSize > jsLimit) {
+    console.error(`
+Build failed: ${name}.js size ${jsSize} exceeds JS limit ${jsLimit}`);
+    process.exit(1);
+  }
 
   if (totalSize > sizeLimit) {
     console.error(`\nBuild failed: ${name} size ${totalSize} exceeds limit ${sizeLimit}`);
@@ -97,6 +109,9 @@ async function build() {
 
   console.log("Building results page...");
   await buildPage("results", RESULTS_PAGE_DIR, RESULTS_DIST_DIR, RESULTS_SIZE_LIMIT);
+
+  console.log("Building wishlist page...");
+  await buildPage("wishlist", WISHLIST_PAGE_DIR, WISHLIST_DIST_DIR, WISHLIST_SIZE_LIMIT, null, WISHLIST_JS_LIMIT);
 
   console.log("All builds complete");
 }
