@@ -22,7 +22,7 @@ Automated tests (my-boards-check, etc.) use a dedicated test customer to avoid p
 - One-off cleanup scripts live in `scripts/oneoff/` (git-ignored, never committed)
 
 **Wishlist checks:**
-- `node scripts/lists-check.mjs`: list CRUD, multi-list items, `removeEverywhere`, model validation (incl. short handle `rug`). Expect `18 passed, 0 failed`.
+- `node scripts/lists-check.mjs`: list CRUD, multi-list items, `removeEverywhere`, model validation (incl. short handle `rug`), `orphanedItems` on delete, merge `firstAdd`. Expect `20 passed, 0 failed`.
 - `node scripts/storefront-json-check.mjs`: fetches a PDP and parses every `pvb-*` JSON script tag. Without a storefront login it skips (`1 skipped`); then check in the browser that the tags parse.
 
 ## Environments

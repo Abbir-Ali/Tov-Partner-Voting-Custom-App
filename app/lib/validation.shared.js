@@ -35,3 +35,12 @@ export function isValidHandle(handle) {
 export function isRealShopifyId(id) {
   return REAL_ID_PATTERN.test(id);
 }
+
+/**
+ * True for a parsed JSON object body (not null, not an array).
+ * @param {unknown} value
+ * @returns {boolean}
+ */
+export function isPlainObject(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}

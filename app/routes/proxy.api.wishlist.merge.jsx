@@ -1,11 +1,11 @@
 import { authenticate } from "../shopify.server.js";
 import { getAdminClient } from "../services/admin-token.server.js";
 import { getSettings } from "../models/settings.server.js";
-import { mergeItems, updateSaverIndex, isInAnyList } from "../models/wishlist.server.js";
+import { mergeItems, updateSaverIndex } from "../models/wishlist.server.js";
 import { withTiming } from "../lib/timing.server.js";
 import { checkWrite } from "../lib/rate-limit.server.js";
 import { log } from "../utils/log.server.js";
-import { ID_PATTERN, HANDLE_PATTERN } from "../lib/validation.shared.js";
+import { ID_PATTERN, HANDLE_PATTERN, isPlainObject } from "../lib/validation.shared.js";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 const MAX_BODY_BYTES = 50 * 1024;
@@ -81,6 +81,9 @@ export const action = async ({ request }) => {
     } catch {
       return json({ ok: false, error: "invalid", code: "INVALID_JSON" }, 400);
     }
+    if (!isPlainObject(body)) {
+      return json({ ok: false, error: "invalid", code: "INVALID_JSON" }, 400);
+    }
 
     let { items } = body;
 
@@ -96,6 +99,7 @@ export const action = async ({ request }) => {
     // Validate and normalize each item
     const validItems = [];
     for (const item of items) {
+      if (!isPlainObject(item)) continue;
       const vid = toNumeric(item.variantId);
       const pid = toNumeric(item.productId);
       const handle = String(item.handle || "").toLowerCase();
@@ -134,16 +138,14 @@ export const action = async ({ request }) => {
       return json({ ok: false, error: result.error, code: result.error }, status);
     }
 
-    // Update saver index for merged items (async, only on first add)
-    if (result.data.merged > 0 && result.data.mergedItems) {
-      for (const item of result.data.mergedItems) {
-        // Check if this is the first entry (merge always goes to default list)
-        isInAnyList(admin, customerGid, item.variantId).then(({ listIds }) => {
-          if (listIds.length === 1) {
-            updateSaverIndex(admin, item.productId, customerGid, item.variantId, "add").catch(() => {});
-          }
-        }).catch(() => {});
-      }
+    // Update saver index for first adds only (async, sequential, no extra reads)
+    const firstAdds = (result.data.mergedItems || []).filter((i) => i.firstAdd);
+    if (firstAdds.length) {
+      (async () => {
+        for (const item of firstAdds) {
+          await updateSaverIndex(admin, item.productId, customerGid, item.variantId, "add");
+        }
+      })().catch(() => {});
     }
 
     return json({ ok: true, data: { merged: result.data.merged, duplicates: result.data.duplicates, count: result.data.count } });
