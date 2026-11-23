@@ -34,6 +34,15 @@ Automated tests (my-boards-check, etc.) use a dedicated test customer to avoid p
 - **Wishlist page:** https://abbir-official-dev-store.myshopify.com/apps/board/wishlist (View A: lists + Projects; `?list=<id>` is View B). Guest shows "Guest Shopper" and a Log In prompt; logged in shows the first name and Create New List. Rebuild with `npm run build:vote` after editing `app/wishlist-page/`.
 - **Collection hearts:** enable the "Wishlist Hearts" app embed (Theme editor → App embeds), then open https://abbir-official-dev-store.myshopify.com/collections/all. Each card gets a heart (top-right). Logged in: empty heart → "Add to List" picker (My Wishlist pre-checked) → toast "Added to 1 list · View List". Filled heart in other lists → picker; default-only → removes with toast "Removed from My Wishlist". Guest: toggle + toast, no picker.
 - **Picker API:** `GET /apps/board/api/wishlist/list?variantId=<id>` adds `has` per list.
+- **Collection → picker → toast → wishlist (logged in):**
+  1. Open https://abbir-official-dev-store.myshopify.com/collections/all (Wishlist Hearts embed on). Hearts sit top-right; saved items are filled.
+  2. Tap an empty heart: the "Add to List" picker opens at once (lists come from `#pvb-wishlist-lists`, no wait), My Wishlist pre-checked.
+  3. Type a name in "Create New List" and press Create: the row shows right away with "Saving…", then its count.
+  4. Press Add to List: toast "Added to 2 lists · View List" (bottom-center, hides after 4 s); the heart fills.
+  5. View List → `/apps/board/wishlist`: the new list shows 1 piece. Its card's "Lists" link opens the same picker.
+  6. Tap the filled heart again: the picker opens with both lists ticked; untick both → "Removed from 2 lists", heart empty.
+  7. Clean up: delete the test list on the wishlist page (kebab → Delete).
+- **Lazy bundles:** `pvb-list-picker.js`, `pvb-toast.js` and `pvb-server-lazy.js` load on first heart tap (Network tab). `pvb-server-lazy.js` also loads at login when guest items or share history exist (merge/claim).
   (shows "Proxy is working" until the vote page exists)
 - **API:**
   - `POST /apps/board/api/boards` — create and share a board
