@@ -137,6 +137,18 @@
       if (btn.getAttribute('aria-busy') === 'true') return;
       var card = btn.closest(cardSel) || btn.parentNode;
       var handle = btn.getAttribute('data-handle');
+      var title = btn.getAttribute('data-title');
+      // Logged in + empty heart: open the picker now, the variant resolves inside it
+      if (pvb.isLoggedIn() && !savedItemFor(handle)) {
+        var pending = resolve(card, handle);
+        pvb.openPicker({ handle: handle, title: title, productId: productIdOf(card), pending: pending }, { preselectDefault: true }, btn)
+          .catch(function () {
+            return pending.then(function (r) {
+              if (r) pvb.tapHeart({ variantId: r.variantId, productId: r.productId, handle: handle, title: title }, btn);
+            });
+          });
+        return;
+      }
       btn.setAttribute('aria-busy', 'true');
       resolve(card, handle).then(function (r) {
         if (!r) return;
@@ -149,6 +161,17 @@
         paint(btn);
       }, function () { btn.removeAttribute('aria-busy'); });
     }, true);
+
+    // Warm the lazy bundles on intent so the first picker opens fast
+    var warmed = false;
+    function warmOnce(e) {
+      if (warmed || !e.target.closest || !e.target.closest('.pvb-plp-heart') || !pvb.isLoggedIn()) return;
+      warmed = true;
+      pvb.warm().catch(function () { warmed = false; });
+    }
+    ['pointerover', 'focusin', 'touchstart'].forEach(function (ev) {
+      document.addEventListener(ev, warmOnce, { capture: true, passive: true });
+    });
 
     // ---------- finding cards (first paint + new cards) ----------
 

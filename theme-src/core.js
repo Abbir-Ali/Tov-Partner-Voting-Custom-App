@@ -271,19 +271,31 @@
   }
 
   var assetLoads = {};
+  var ASSET_RETRY_MS = 800;
 
-  // Lazy-load a bundle listed on #pvb-assets (data-picker, data-toast)
+  function injectAsset(key) {
+    return new Promise(function (resolve, reject) {
+      var el = document.getElementById('pvb-assets');
+      var src = el && el.getAttribute('data-' + key);
+      if (!src) return reject(new Error('no asset'));
+      var s = document.createElement('script');
+      s.src = src;
+      s.onload = resolve;
+      s.onerror = function () { reject(new Error('load')); };
+      document.head.appendChild(s);
+    });
+  }
+
+  // Lazy-load a bundle listed on #pvb-assets (data-picker, data-toast, data-lazy).
+  // One retry: a fresh asset URL can fail right after a deploy.
   function loadAsset(key) {
     if (!assetLoads[key]) {
-      assetLoads[key] = new Promise(function (resolve, reject) {
-        var el = document.getElementById('pvb-assets');
-        var src = el && el.getAttribute('data-' + key);
-        if (!src) return reject(new Error('no asset'));
-        var s = document.createElement('script');
-        s.src = src;
-        s.onload = resolve;
-        s.onerror = function () { delete assetLoads[key]; reject(new Error('load')); };
-        document.head.appendChild(s);
+      assetLoads[key] = injectAsset(key).catch(function (e) {
+        if (e.message === 'no asset') throw e;
+        return new Promise(function (r) { setTimeout(r, ASSET_RETRY_MS); }).then(function () { return injectAsset(key); });
+      }).catch(function (e) {
+        delete assetLoads[key];
+        throw e;
       });
     }
     return assetLoads[key];
@@ -300,8 +312,16 @@
     }, function () { /* toast is optional */ });
   }
 
+  // Start loading the picker, server lazy chunk and toast (heart hover/focus/tap)
+  function warm() {
+    var srv = storageMode === 'server' && window.__pvb._server;
+    if (!srv) return Promise.reject(new Error('guest'));
+    loadAsset('toast').catch(function () { /* optional */ });
+    return Promise.all([loadAsset('picker'), srv.lazy()]);
+  }
+
   function openPicker(item, opts, origin) {
-    return loadAsset('picker').then(function () { window.__pvbPicker.open(item, opts || {}, origin); });
+    return warm().then(function () { window.__pvbPicker.open(item, opts || {}, origin); });
   }
 
   // One entry point for every heart (PDP pill, collection cards, wishlist page).
@@ -312,7 +332,7 @@
     var saved = hasItem(vid);
     var srv = storageMode === 'server' && window.__pvb._server;
     if (srv && (!saved || srv.inOtherList(vid))) {
-      return loadAsset('picker').then(function () {
+      return warm().then(function () {
         window.__pvbPicker.open(item, { preselectDefault: !saved }, origin);
       }, function () {
         return saved ? removeItem(vid, item.productId) : addItem(item);
@@ -400,7 +420,7 @@
     dispatchEvent: dispatchEvent, publishEvent: publishEvent, fetchProduct: fetchProduct,
     findVariant: findVariant, toNumericId: toNumericId, escapeHtml: escapeHtml,
     safeImageUrl: safeImageUrl, formatMoney: formatMoney, lockScroll: lockScroll, unlockScroll: unlockScroll,
-    tapHeart: tapHeart, toast: toast, loadAsset: loadAsset, openPicker: openPicker, wishlistUrl: wishlistUrl,
+    tapHeart: tapHeart, toast: toast, loadAsset: loadAsset, openPicker: openPicker, wishlistUrl: wishlistUrl, warm: warm,
     isLoggedIn: function () { return storageMode === 'server'; },
     // For server module init
     _storageKey: STORAGE_KEY,

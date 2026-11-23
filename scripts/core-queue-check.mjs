@@ -20,6 +20,7 @@ import vm from "vm";
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const coreSource = readFileSync(join(__dirname, "..", "theme-src", "core.js"), "utf8");
 const serverSource = readFileSync(join(__dirname, "..", "theme-src", "server.js"), "utf8");
+const lazySource = readFileSync(join(__dirname, "..", "theme-src", "server-lazy.js"), "utf8");
 
 // Minimal DOM stub
 function createDOMStub(config = {}) {
@@ -66,6 +67,14 @@ function createDOMStub(config = {}) {
           }),
         };
       }
+      if (id === "pvb-wishlist-lists") {
+        if (!config.loggedIn || !config.lists) return null;
+        return { textContent: JSON.stringify(config.lists) };
+      }
+      if (id === "pvb-assets") {
+        if (!config.assets) return null;
+        return { getAttribute: (name) => config.assets[name.replace("data-", "")] || null };
+      }
       if (id === "pvb-wishlist-items") {
         if (!config.loggedIn) return null;
         // Map items to include d flag if present
@@ -83,6 +92,10 @@ function createDOMStub(config = {}) {
       return null;
     },
     body: { style: {} },
+    // Scripts injected by core.loadAsset are captured here for tests
+    scripts: [],
+    head: { appendChild: (el) => { document.scripts.push(el); } },
+    createElement: () => ({}),
     readyState: "complete",
     addEventListener: () => {},
   };
@@ -119,7 +132,7 @@ function createFetchMock(responses = []) {
   return { fetch, calls, getCallCount: () => callCount };
 }
 
-function loadCore(stub, fetchMock, loadServer = true) {
+function loadCore(stub, fetchMock, loadServer = true, preloadLazy = true) {
   // Make CustomEvent available globally in the context
   class CustomEvent {
     constructor(type, opts) {
@@ -142,9 +155,12 @@ function loadCore(stub, fetchMock, loadServer = true) {
     Map,
     CustomEvent,
     performance: { now: () => Date.now() },
+    setTimeout,
   });
 
   vm.runInContext(coreSource, context);
+  // Lazy server chunk is preloaded in tests (in the browser it loads on first use)
+  if (preloadLazy) vm.runInContext(lazySource, context);
 
   // Load server module for logged-in tests (simulates defer script loading)
   if (loadServer && stub.window.__pvb?._serverConfig) {
@@ -675,6 +691,72 @@ async function runTests() {
     await pvb.tapHeart({ variantId: "123456", productId: "789012", handle: "test-prod" });
     if (!pvb.hasHandle("test-prod")) throw new Error("Should be saved");
     if (fetchMock.calls.length !== 0) throw new Error("Guest should not call the API");
+  })) { passed++; } else { failed++; }
+
+  // Test 20: picker lists come from the Liquid cache with no request, and follow setLists
+  if (await test("Picker lists render from Liquid cache, then follow changes", async () => {
+    const stub = createDOMStub({
+      loggedIn: true,
+      serverItems: [{ v: "123456", p: "789012", h: "test-prod", d: 1, o: 1 }],
+      lists: [
+        { id: "default", n: "My Wishlist", c: 1, v: ["123456"] },
+        { id: "l_aaaaaaaa", n: "Living Room", c: 2, v: ["123456", "999999"] },
+      ],
+    });
+    const fetchMock = createFetchMock([{ ok: true, data: { removed: true } }]);
+    const pvb = loadCore(stub, fetchMock);
+    const L = await pvb._server.lazy();
+    const rows = L.getLists("123456");
+    if (fetchMock.calls.length !== 0) throw new Error("Lists must not need a request");
+    const byId = Object.fromEntries(rows.map((r) => [r.id, r]));
+    if (!byId.default.has || byId.default.count !== 1) throw new Error("Default row wrong");
+    if (!byId.l_aaaaaaaa.has || byId.l_aaaaaaaa.count !== 2) throw new Error("Living Room row wrong");
+    await pvb._server.setLists({ variantId: "123456", productId: "789012", handle: "test-prod" },
+      { default: true, l_aaaaaaaa: true }, [{ id: "l_aaaaaaaa", add: false }]);
+    const after = Object.fromEntries(L.getLists("123456").map((r) => [r.id, r]));
+    if (after.l_aaaaaaaa.has || after.l_aaaaaaaa.count !== 1) throw new Error("Cache should follow setLists");
+    if (pvb._server.inOtherList("123456")) throw new Error("No longer in another list");
+  })) { passed++; } else { failed++; }
+
+  // Test 21: toast asked for before its bundle loads still shows once it loads
+  if (await test("Toast requested before bundle loads still shows", async () => {
+    const stub = createDOMStub({ loggedIn: false, assets: { toast: "/t.js" } });
+    const pvb = loadCore(stub, createFetchMock([]));
+    pvb.toast("Added to 1 list", "default");
+    if (stub.document.scripts.length !== 1) throw new Error("Toast bundle should be requested");
+    const shown = [];
+    stub.window.__pvbToast = { show: (t, href) => shown.push([t, href]) };
+    stub.document.scripts[0].onload();
+    await new Promise((res) => setTimeout(res, 10));
+    if (shown.length !== 1 || shown[0][0] !== "Added to 1 list" || shown[0][1] !== "/apps/board/wishlist?list=default") {
+      throw new Error(`Toast not shown: ${JSON.stringify(shown)}`);
+    }
+  })) { passed++; } else { failed++; }
+
+  // Test 22: first load of the toast bundle fails (fresh deploy): one retry, then it shows
+  if (await test("Toast bundle load fails once, retry shows it", async () => {
+    const stub = createDOMStub({ loggedIn: false, assets: { toast: "/t.js" } });
+    const pvb = loadCore(stub, createFetchMock([]));
+    pvb.toast("Removed from My Wishlist");
+    stub.document.scripts[0].onerror();
+    await new Promise((res) => setTimeout(res, 900));
+    if (stub.document.scripts.length !== 2) throw new Error("Should retry once");
+    const shown = [];
+    stub.window.__pvbToast = { show: (t) => shown.push(t) };
+    stub.document.scripts[1].onload();
+    await new Promise((res) => setTimeout(res, 10));
+    if (shown[0] !== "Removed from My Wishlist") throw new Error("Toast should show after retry");
+  })) { passed++; } else { failed++; }
+
+  // Test 23: login loads the lazy chunk only when there is guest data to hand over
+  if (await test("Lazy chunk loads at login only with guest data", async () => {
+    const quiet = createDOMStub({ loggedIn: true, serverItems: [], assets: { lazy: "/l.js" } });
+    loadCore(quiet, createFetchMock([]), true, false);
+    if (quiet.document.scripts.length !== 0) throw new Error("No guest data: lazy chunk should not load");
+    const busy = createDOMStub({ loggedIn: true, serverItems: [], assets: { lazy: "/l.js" } });
+    busy.localStorage.setItem("pvb:board:v1", JSON.stringify({ items: [{ variantId: "1", productId: "2", handle: "x" }] }));
+    loadCore(busy, createFetchMock([]), true, false);
+    if (busy.document.scripts.length !== 1) throw new Error("Guest items: lazy chunk should load");
   })) { passed++; } else { failed++; }
 
   console.log(`\n${passed} passed, ${failed} failed`);

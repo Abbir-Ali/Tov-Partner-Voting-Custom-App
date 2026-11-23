@@ -49,3 +49,11 @@
 <script type="application/json" id="pvb-wishlist-items">
 [{% for entry in union_arr %}{% assign parts = entry | split: '::' %}{"v":{{ parts[0] | json }},"p":{{ parts[1] | json }},"h":{{ parts[2] | json }}{% if parts[3] == '1' %},"d":1{% endif %}{% if parts[4] == '1' %},"o":1{% endif %}}{% unless forloop.last %},{% endunless %}{% endfor %}]
 </script>
+{% comment %}
+  List metadata for the "Add to List" picker (opens without a fetch).
+  Own script tag; only for logged-in customers. Fields per list:
+  id, n (name), c (count), v (variant ids in the list).
+{% endcomment %}
+{% if customer %}
+<script type="application/json" id="pvb-wishlist-lists">[{% for list in wishlist_lists %}{"id":{{ list.id | json }},"n":{{ list.name | json }},"c":{{ list.items.size | default: 0 }},"v":[{% for item in list.items %}{{ item.variantId | json }}{% unless forloop.last %},{% endunless %}{% endfor %}]}{% unless forloop.last %},{% endunless %}{% endfor %}]</script>
+{% endif %}

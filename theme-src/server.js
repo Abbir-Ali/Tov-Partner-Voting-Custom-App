@@ -314,177 +314,40 @@
     return false;
   }
 
-  // Picker changes [{id, add}] run one by one, then local state follows the server.
-  // has: {listId: bool} before the change; updated with each success.
-  function setLists(item, has, changes) {
-    var vid = pvb.toNumericId(item.variantId);
-    var q = initQueue(vid);
-    var done = [];
-    // Hold the variant queue so other taps wait for the picker changes
-    var run = Promise.resolve(q.pending).then(function () {
-      return changes.reduce(function (prev, c) {
-        return prev.then(function () {
-          return fetch(getProxyUrl('api/wishlist/item'), {
-            method: c.add ? 'POST' : 'DELETE',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ variantId: vid, productId: pvb.toNumericId(item.productId), handle: item.handle || '', listId: c.id })
-          }).then(function (r) { return r.json(); }).then(function (d) {
-            if (d.ok) { has[c.id] = c.add; done.push(c); }
-          }, function () {});
-        });
-      }, Promise.resolve());
-    }).then(function () {
-      var any = false, other = false;
-      for (var k in has) if (has[k]) { any = true; if (k !== 'default') other = true; }
-      serverItems = serverItems.filter(function (x) { return x.v !== vid; });
-      if (any) serverItems.push({ v: vid, p: pvb.toNumericId(item.productId), h: item.handle || '', d: has['default'] ? 1 : 0, o: other ? 1 : 0 });
-      overlay.adds = overlay.adds.filter(function (a) { return a.v !== vid; });
-      overlay.removes = overlay.removes.filter(function (r) { return r.v !== vid; });
-      saveOverlay();
-      q.confirmed = any;
-      q.pending = null;
-      pvb.dispatchEvent(any ? 'pvb:saved' : 'pvb:removed', { variantId: vid, count: getCount() });
-      processQueue(vid, item);
-      return done;
+  // Default list membership for the picker (Liquid d flag + this session's queue)
+  function inDefault(vid) {
+    for (var i = 0; i < overlay.adds.length; i++) if (overlay.adds[i].v === vid) return true;
+    for (var j = 0; j < overlay.removes.length; j++) if (overlay.removes[j].v === vid) return false;
+    for (var k = 0; k < serverItems.length; k++) if (serverItems[k].v === vid) return serverItems[k].d === 1;
+    return false;
+  }
+
+  function defaultCount() {
+    return getEffectiveItems().filter(function (x) { return inDefault(x.variantId); }).length;
+  }
+
+  // Internals for the lazy chunk (server-lazy.js)
+  var internals = {
+    items: function (v) { if (v) serverItems = v; return serverItems; },
+    overlay: function () { return overlay; },
+    saveOverlay: saveOverlay, clearOverlay: clearOverlay,
+    initQueue: initQueue, processQueue: processQueue,
+    url: getProxyUrl, count: getCount,
+    inDefault: inDefault, defaultCount: defaultCount
+  };
+  var lazyApi = null;
+
+  // Load the lazy chunk once (picker wiring, merge, share claim)
+  function lazy() {
+    if (lazyApi) return Promise.resolve(lazyApi);
+    var ready = window.__pvbServerLazy ? Promise.resolve() : pvb.loadAsset('lazy');
+    return ready.then(function () {
+      lazyApi = lazyApi || window.__pvbServerLazy(pvb, internals);
+      return lazyApi;
     });
-    q.pending = run;
-    return run;
   }
 
-  var SHARES_KEY = 'pvb:shares:v1';
   var MODE_KEY = 'pvb:mode';
-  var MY_BOARDS_CACHE_KEY = 'pvb:my-boards:v1';
-  var RECENT_SHARES_KEY = 'pvb:recent-shares';
-  var SESSION_SHARES_KEY = 'pvb:session-shares';
-
-  function checkGuestMerge(STORAGE_KEY, clearGuestStorage) {
-    var gi = [];
-    try {
-      var raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        var p = JSON.parse(raw);
-        if (p && Array.isArray(p.items) && p.items.length > 0) gi = p.items;
-      }
-    } catch (e) { return; }
-    if (gi.length === 0) return;
-
-    fetch(getProxyUrl('api/wishlist/merge'), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ items: gi })
-    }).then(function (r) { return r.json(); }).then(function (d) {
-      if (d.ok) {
-        clearGuestStorage(); clearOverlay();
-        gi.forEach(function (item) {
-          var vid = pvb.toNumericId(item.variantId);
-          var found = false;
-          for (var k = 0; k < serverItems.length; k++) {
-            if (serverItems[k].v === vid) { found = true; break; }
-          }
-          if (!found) {
-            serverItems.push({ v: vid, p: pvb.toNumericId(item.productId), h: item.handle || '' });
-          }
-        });
-        pvb.dispatchEvent('pvb:merged', d.data);
-        pvb.publishEvent('wishlist_guest_merged', d.data);
-      }
-    }).catch(function () {});
-  }
-
-  // Claim guest share history on login
-  // Only claim entries made in this browser session (shared-computer safety)
-  function claimGuestShares() {
-    var history = [];
-    try {
-      var raw = localStorage.getItem(SHARES_KEY);
-      if (raw) history = JSON.parse(raw);
-    } catch (e) { history = []; }
-
-    // Get session shares (paths tracked in this browser session)
-    var sessionPaths = [];
-    try {
-      var sp = sessionStorage.getItem(SESSION_SHARES_KEY);
-      if (sp) sessionPaths = JSON.parse(sp);
-      if (!Array.isArray(sessionPaths)) sessionPaths = [];
-    } catch (e) { sessionPaths = []; }
-
-    // Build map of session paths for quick lookup
-    var sessionPathSet = {};
-    for (var s = 0; s < sessionPaths.length; s++) {
-      sessionPathSet[sessionPaths[s]] = true;
-    }
-
-    // Extract path from URL
-    function getPath(url) {
-      if (!url) return '';
-      var m = url.match(/\/results\/[a-z0-9]{32}\/[a-z0-9]{32}/);
-      return m ? m[0] : '';
-    }
-
-    // Only claim entries from this session
-    var TOKEN_REGEX = /^[a-z0-9]{32}$/;
-    var boards = [];
-    var claimableHistory = [];
-    for (var i = 0; i < history.length && boards.length < 10; i++) {
-      var entry = history[i];
-      if (!entry || !entry.resultsUrl) continue;
-      var path = getPath(entry.resultsUrl);
-      if (!path || !sessionPathSet[path]) continue;
-      claimableHistory.push(entry);
-      var match = entry.resultsUrl.match(/\/results\/([a-z0-9]{32})\/([a-z0-9]{32})/);
-      if (match && TOKEN_REGEX.test(match[1]) && TOKEN_REGEX.test(match[2])) {
-        boards.push({ handle: match[1], ownerToken: match[2], path: path });
-      }
-    }
-
-    // Always clear local history on login (security: don't keep other users' shares)
-    try { localStorage.removeItem(SHARES_KEY); } catch (e) { /* ignore */ }
-    try { sessionStorage.removeItem(SESSION_SHARES_KEY); } catch (e) { /* ignore */ }
-
-    if (boards.length === 0) return;
-
-    fetch(getProxyUrl('api/my-boards'), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ boards: boards })
-    }).then(function (r) { return r.json(); }).then(function (d) {
-      if (d.ok && d.data) {
-        // Only save accepted entries to recent-shares
-        var acceptedPaths = {};
-        if (Array.isArray(d.data.acceptedPaths)) {
-          for (var j = 0; j < d.data.acceptedPaths.length; j++) {
-            acceptedPaths[d.data.acceptedPaths[j]] = true;
-          }
-        }
-        try {
-          var now = Date.now();
-          var recent = [];
-          for (var k = 0; k < claimableHistory.length; k++) {
-            var e = claimableHistory[k];
-            var p = getPath(e.resultsUrl);
-            if (p && acceptedPaths[p]) {
-              recent.push({
-                voterNames: e.voterNames || [],
-                voterAvatars: e.voterAvatars || [],
-                hasGroupLink: e.hasGroupLink || false,
-                resultsUrl: e.resultsUrl,
-                sharedAt: e.sharedAt || now,
-                claimedAt: now
-              });
-            }
-          }
-          if (recent.length > 0) {
-            sessionStorage.setItem(RECENT_SHARES_KEY, JSON.stringify(recent));
-          }
-        } catch (e) { /* ignore */ }
-        // Clear my-boards cache to force refresh
-        try { sessionStorage.removeItem(MY_BOARDS_CACHE_KEY); } catch (e) { /* ignore */ }
-        if (d.data.claimed > 0) {
-          pvb.dispatchEvent('pvb:shares-claimed', d.data);
-        }
-      }
-    }).catch(function () { /* ignore */ });
-  }
 
   function init(cfg, STORAGE_KEY, clearGuestStorage) {
     serverItems = [];
@@ -504,9 +367,23 @@
     }
     loadOverlay();
     pruneOverlay();
-    checkGuestMerge(STORAGE_KEY, clearGuestStorage);
     retryUnconfirmed();
-    claimGuestShares();
+    // Guest items or share history to hand over: load the lazy chunk
+    // Share history is read and cleared now (shared-computer safety), claimed later
+    var guest = null, shares = null, session = null;
+    try {
+      guest = localStorage.getItem(STORAGE_KEY);
+      shares = localStorage.getItem('pvb:shares:v1');
+      session = sessionStorage.getItem('pvb:session-shares');
+      localStorage.removeItem('pvb:shares:v1');
+      sessionStorage.removeItem('pvb:session-shares');
+    } catch (e) { /* ignore */ }
+    if (guest || shares || session) {
+      lazy().then(function (L) {
+        L.checkGuestMerge(STORAGE_KEY, clearGuestStorage);
+        L.claimGuestShares(shares, session);
+      }, function () { /* guest items retry on next page */ });
+    }
     // Mark mode as server for logout detection
     try { localStorage.setItem(MODE_KEY, 'server'); } catch (e) { /* ignore */ }
   }
@@ -521,41 +398,19 @@
     addItem: addItem,
     removeItem: removeItem,
     inOtherList: inOtherList,
-    setLists: setLists,
+    lazy: lazy,
+    setLists: function (item, has, changes) {
+      return lazy().then(function (L) { return L.setLists(item, has, changes); });
+    },
     // For tests
     _getOverlay: function () { return overlay; },
     _getQueues: function () { return toggleQueues; },
     _getRateLimitPause: function () { return rateLimitPause; }
   };
 
-  // When a share happens while logged in, move entry to recent-shares for immediate display
+  // A share while logged in: lazy chunk moves it to recent-shares
   window.addEventListener('pvb:shared', function () {
-    try {
-      var raw = localStorage.getItem(SHARES_KEY);
-      if (!raw) return;
-      var history = JSON.parse(raw);
-      if (!Array.isArray(history) || history.length === 0) return;
-      var now = Date.now();
-      var recent = [];
-      for (var i = 0; i < history.length; i++) {
-        var entry = history[i];
-        if (entry && entry.resultsUrl) {
-          recent.push({
-            voterNames: entry.voterNames || [],
-            voterAvatars: entry.voterAvatars || [],
-            hasGroupLink: entry.hasGroupLink || false,
-            resultsUrl: entry.resultsUrl,
-            sharedAt: entry.sharedAt || now,
-            claimedAt: now
-          });
-        }
-      }
-      if (recent.length > 0) {
-        sessionStorage.setItem(RECENT_SHARES_KEY, JSON.stringify(recent));
-      }
-      localStorage.removeItem(SHARES_KEY);
-      sessionStorage.removeItem(MY_BOARDS_CACHE_KEY);
-    } catch (err) { /* ignore */ }
+    lazy().then(function (L) { L.onShared(); }, function () { /* ignore */ });
   });
 
   // Signal server module loaded

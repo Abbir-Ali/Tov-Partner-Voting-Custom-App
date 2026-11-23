@@ -17,6 +17,7 @@
  *
  * - pvb-plp.js: 10,000 bytes (collection-page hearts, embed schema)
  * - pvb-list-picker.js, pvb-toast.js: 5,000 bytes each (lazy)
+ * - pvb-server-lazy.js: 10,000 bytes (lazy, loaded by pvb-server.js on first use)
  */
 import * as esbuild from 'esbuild';
 import { fileURLToPath } from 'url';
@@ -41,7 +42,9 @@ const bundles = [
   { entry: 'entry-plp.js', output: 'pvb-plp.js', limit: 10000 },
   // Lazy on first use (approved H12c3): list picker and toast
   { entry: 'entry-picker.js', output: 'pvb-list-picker.js', limit: 5000 },
-  { entry: 'entry-toast.js', output: 'pvb-toast.js', limit: 5000 }
+  { entry: 'entry-toast.js', output: 'pvb-toast.js', limit: 5000 },
+  // Lazy server-mode chunk: picker wiring, guest merge, share claim (H12c3b)
+  { entry: 'entry-server-lazy.js', output: 'pvb-server-lazy.js', limit: 10000 }
 ];
 
 async function build() {
