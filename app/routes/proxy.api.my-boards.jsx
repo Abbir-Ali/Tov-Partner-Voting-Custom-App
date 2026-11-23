@@ -3,6 +3,7 @@ import { getAdminClient } from "../services/admin-token.server.js";
 import { getByHandle, update } from "../lib/store.server.js";
 import { tokensMatch, tokenRef } from "../utils/tokens.server.js";
 import { withTiming } from "../lib/timing.server.js";
+import { checkWrite } from "../lib/rate-limit.server.js";
 import { log } from "../utils/log.server.js";
 import { listCustomerBoards } from "../models/board.server.js";
 
@@ -12,21 +13,21 @@ const MAX_BODY_BYTES = 4 * 1024;
 // Token format: 32-char lowercase alphanumeric (from newToken)
 const TOKEN_REGEX = /^[a-z0-9]{32}$/;
 
-// Rate limit: 10 claims per customer per minute
-const RATE_LIMIT_WINDOW_MS = 60 * 1000;
-const RATE_LIMIT_MAX = 10;
-const rateLimitCounters = new Map();
+// Claim-specific rate limit: 10 per minute (on top of shared 60/min)
+const CLAIM_WINDOW_MS = 60 * 1000;
+const CLAIM_MAX = 10;
+const claimCounters = new Map();
 
-function checkRateLimit(customerId) {
+function checkClaimRateLimit(customerId) {
   const now = Date.now();
-  let entry = rateLimitCounters.get(customerId);
+  let entry = claimCounters.get(customerId);
 
-  if (!entry || now - entry.windowStart >= RATE_LIMIT_WINDOW_MS) {
+  if (!entry || now - entry.windowStart >= CLAIM_WINDOW_MS) {
     entry = { windowStart: now, count: 0 };
-    rateLimitCounters.set(customerId, entry);
+    claimCounters.set(customerId, entry);
   }
 
-  if (entry.count >= RATE_LIMIT_MAX) {
+  if (entry.count >= CLAIM_MAX) {
     return false;
   }
 
@@ -34,12 +35,12 @@ function checkRateLimit(customerId) {
   return true;
 }
 
-// Clean up old rate limit entries periodically
+// Clean up old claim rate limit entries
 setInterval(() => {
   const now = Date.now();
-  for (const [key, entry] of rateLimitCounters) {
-    if (now - entry.windowStart >= RATE_LIMIT_WINDOW_MS * 2) {
-      rateLimitCounters.delete(key);
+  for (const [key, entry] of claimCounters) {
+    if (now - entry.windowStart >= CLAIM_WINDOW_MS * 2) {
+      claimCounters.delete(key);
     }
   }
 }, 60 * 1000);
@@ -116,8 +117,13 @@ export const action = async ({ request }) => {
       return json({ ok: false, error: "not_logged_in", code: "AUTH_GUEST" }, 401);
     }
 
-    // Rate limit check
-    if (!checkRateLimit(customerId)) {
+    // Shared rate limit check
+    if (!checkWrite(customerId)) {
+      return json({ ok: false, error: "rate_limited", code: "RATE_LIMITED" }, 429);
+    }
+
+    // Claim-specific rate limit (additional layer)
+    if (!checkClaimRateLimit(customerId)) {
       return json({ ok: false, error: "rate_limited", code: "RATE_LIMITED" }, 429);
     }
 

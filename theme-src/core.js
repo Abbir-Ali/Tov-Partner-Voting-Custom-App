@@ -22,10 +22,30 @@
   var storageMode = 'guest';
   var serverConfig = null;
 
+  var configParseErrorLogged = false;
+
+  function safeJsonParse(el) {
+    if (!el) return null;
+    try {
+      return JSON.parse(el.textContent);
+    } catch (e) {
+      if (!configParseErrorLogged) {
+        configParseErrorLogged = true;
+        dispatchEvent('pvb:error', { code: 'CONFIG_PARSE' });
+      }
+      return null;
+    }
+  }
+
   function readConfig() {
     var el = document.getElementById('pvb-wishlist-data') || document.getElementById('pvb-wishlist-data-fallback');
-    if (!el) return null;
-    try { return JSON.parse(el.textContent); } catch (e) { return null; }
+    return safeJsonParse(el);
+  }
+
+  function readItems() {
+    var el = document.getElementById('pvb-wishlist-items');
+    var items = safeJsonParse(el);
+    return Array.isArray(items) ? items : [];
   }
 
   function loadBoard() {
@@ -84,6 +104,15 @@
       return window.__pvb._server.hasProduct(npid);
     }
     return board.items.some(function (i) { return toNumericId(i.productId) === npid; });
+  }
+
+  function hasHandle(handle) {
+    if (!handle) return false;
+    var h = String(handle).toLowerCase();
+    if (storageMode === 'server' && window.__pvb._server) {
+      return window.__pvb._server.hasHandle(h);
+    }
+    return board.items.some(function (i) { return (i.handle || '').toLowerCase() === h; });
   }
 
   function addItem(item) {
@@ -288,7 +317,9 @@
   var cfg = readConfig();
   if (cfg && cfg.loggedIn) {
     storageMode = 'server';
-    serverConfig = cfg;
+    // Read items from separate element
+    var items = readItems();
+    serverConfig = { loggedIn: true, items: items, maxItems: cfg.maxItems };
     if (typeof cfg.maxItems === 'number' && cfg.maxItems > 0) maxItems = cfg.maxItems;
   } else {
     loadBoard();
@@ -312,7 +343,7 @@
 
   window.__pvb = {
     setMaxItems: setMaxItems, getMaxItems: getMaxItems, getItems: getItems, getCount: getCount,
-    hasItem: hasItem, hasProduct: hasProduct, addItem: addItem, removeItem: removeItem,
+    hasItem: hasItem, hasProduct: hasProduct, hasHandle: hasHandle, addItem: addItem, removeItem: removeItem,
     dispatchEvent: dispatchEvent, publishEvent: publishEvent, fetchProduct: fetchProduct,
     findVariant: findVariant, toNumericId: toNumericId, escapeHtml: escapeHtml,
     safeImageUrl: safeImageUrl, formatMoney: formatMoney, lockScroll: lockScroll, unlockScroll: unlockScroll,

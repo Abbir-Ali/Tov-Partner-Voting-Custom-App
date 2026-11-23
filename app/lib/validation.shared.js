@@ -1,0 +1,37 @@
+/**
+ * Shared validation patterns for wishlist items.
+ * Used by routes and models to ensure consistent validation.
+ */
+
+// Shopify handles: lowercase letters, numbers, hyphens; 1-255 chars
+export const HANDLE_PATTERN = /^[a-z0-9][a-z0-9-]{0,254}$/;
+
+// Shopify IDs: numeric, 1-20 digits (routes allow any length for flexibility)
+export const ID_PATTERN = /^\d{1,20}$/;
+
+// Real Shopify IDs are 10+ digits; use for model-level validation
+export const REAL_ID_PATTERN = /^\d{10,}$/;
+
+// List IDs: "default" or "l_" + 8 lowercase alphanumeric
+export const LIST_ID_PATTERN = /^(default|l_[a-z0-9]{8})$/;
+
+// Valid save types
+export const SAVE_TYPES = ["manual", "smart"];
+
+/**
+ * Validate a handle against Shopify's pattern.
+ * @param {string} handle
+ * @returns {boolean}
+ */
+export function isValidHandle(handle) {
+  return HANDLE_PATTERN.test(handle);
+}
+
+/**
+ * Validate an ID looks like a real Shopify ID (10+ digits).
+ * @param {string} id
+ * @returns {boolean}
+ */
+export function isRealShopifyId(id) {
+  return REAL_ID_PATTERN.test(id);
+}

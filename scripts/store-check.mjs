@@ -12,7 +12,7 @@
  * Also tests customer wishlist read/write on the test customer.
  *
  * Usage: node scripts/store-check.mjs
- * Requires: SHOPIFY_API_KEY, SHOPIFY_API_SECRET, TEST_SHOP env vars
+ * Requires: SHOPIFY_API_KEY, SHOPIFY_API_SECRET, TEST_SHOP, TEST_CUSTOMER_ID env vars
  */
 
 import { randomBytes } from "crypto";
@@ -27,7 +27,17 @@ config();
 
 const TEST_SHOP =
   process.env.TEST_SHOP || "abbir-official-dev-store.myshopify.com";
-const TEST_CUSTOMER_ID = "gid://shopify/Customer/10230090825813";
+const REAL_CUSTOMER_ID = "10230090825813";
+const testCustomerNumericId = process.env.TEST_CUSTOMER_ID;
+
+// Wishlist tests write, so never run them on the real customer
+if (!testCustomerNumericId || testCustomerNumericId === REAL_CUSTOMER_ID) {
+  console.error("❌ Set TEST_CUSTOMER_ID in .env to the test customer (not 10230090825813).");
+  console.error("   See docs/TESTING.md for setup instructions.");
+  process.exit(1);
+}
+
+const TEST_CUSTOMER_ID = `gid://shopify/Customer/${testCustomerNumericId}`;
 
 // Dynamically import the store helper (ESM)
 const { getAdminClient } = await import("../app/services/admin-token.server.js");

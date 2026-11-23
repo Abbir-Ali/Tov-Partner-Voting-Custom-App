@@ -58,12 +58,25 @@ function createDOMStub(config = {}) {
     getElementById: (id) => {
       if (id === "pvb-wishlist-data" || id === "pvb-wishlist-data-fallback") {
         if (!config.loggedIn) return null;
+        // Config only (no items) - items come from pvb-wishlist-items
         return {
           textContent: JSON.stringify({
             loggedIn: true,
-            items: config.serverItems || [],
             maxItems: 200,
           }),
+        };
+      }
+      if (id === "pvb-wishlist-items") {
+        if (!config.loggedIn) return null;
+        // Map items to include d flag if present
+        const items = (config.serverItems || []).map(item => ({
+          v: item.v,
+          p: item.p,
+          h: item.h,
+          ...(item.d !== undefined ? { d: item.d } : {})
+        }));
+        return {
+          textContent: JSON.stringify(items),
         };
       }
       return null;
@@ -544,6 +557,50 @@ async function runTests() {
     const stored = stub.localStorage.getItem("pvb:board:v1");
     if (!stored) {
       throw new Error("localStorage should have the board");
+    }
+  })) { passed++; } else { failed++; }
+
+  // Test 13: Item only in other list - tap does nothing, heart stays filled
+  if (await test("Item only in other list: tap does nothing, heart stays filled", async () => {
+    // Item in Liquid but d:0 (not in default list)
+    const stub = createDOMStub({ loggedIn: true, serverItems: [{ v: "123456", p: "789012", h: "test-prod", d: 0 }] });
+    const fetchMock = createFetchMock([]);
+    const pvb = loadCore(stub, fetchMock);
+
+    // Initially hasItem = true (it's in another list)
+    if (!pvb.hasItem("123456")) {
+      throw new Error("hasItem should be true (item in other list)");
+    }
+
+    let infoEvent = null;
+    stub.window.addEventListener("pvb:info", (e) => { infoEvent = e; });
+
+    // Try to remove - should fail with in_other_list
+    const result = pvb.removeItem("123456");
+    if (result.ok !== false || result.reason !== "in_other_list") {
+      throw new Error(`Expected {ok: false, reason: 'in_other_list'}, got ${JSON.stringify(result)}`);
+    }
+
+    // No request made
+    if (fetchMock.calls.length !== 0) {
+      throw new Error(`Expected 0 requests, got ${fetchMock.calls.length}`);
+    }
+
+    // Heart still filled
+    if (!pvb.hasItem("123456")) {
+      throw new Error("hasItem should still be true");
+    }
+
+    // Info event dispatched
+    if (!infoEvent || infoEvent.detail.code !== "IN_OTHER_LIST") {
+      throw new Error("pvb:info IN_OTHER_LIST should have been dispatched");
+    }
+
+    // Second tap should NOT dispatch again
+    infoEvent = null;
+    pvb.removeItem("123456");
+    if (infoEvent) {
+      throw new Error("pvb:info should NOT be dispatched on second tap");
     }
   })) { passed++; } else { failed++; }
 
