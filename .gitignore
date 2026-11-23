@@ -48,3 +48,6 @@ semantic-review/
 # Playwright test artifacts (screenshots, traces, reports)
 test-results/
 playwright-report/
+
+# Claude Code local settings
+.claude/settings.local.json
