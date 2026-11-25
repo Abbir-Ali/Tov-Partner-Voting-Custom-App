@@ -1190,3 +1190,26 @@ console.log(del);
 ### Analytics
 
 `npm run events` shows `list_share_public`, `list_link_rotated`, `list_unshare` with `meta.listRef` only (no handle).
+
+## Get a Second Opinion From a List (H12c6)
+
+### What it does
+
+- View B (one list) has a **Get a Second Opinion** pill next to Add All to Cart (in the sticky bar on mobile). It opens the drawer's share sheet (`pvb-share.js`) with this list's items, not the drawer's.
+- Over `maxItemsPerBoard`: the newest N are shared and the sheet shows "Sharing your newest N pieces."
+- The board stores `source: "list"` and `list_ref` (public listRef, logged-in only). Drawer boards do not write these fields.
+- Event `list_to_board` with `meta { listRef, boardRef, itemCount }` (`npm run events`).
+- `pvb_board` TOML fields `source` and `list_ref`: restart `shopify app dev` after pulling so the dev store gets them.
+
+### Browser steps
+
+1. `/apps/board/wishlist` → View List on "demo project" → **Get a Second Opinion**. Expected: share sheet opens.
+2. Who should vote: "Sam Test" → Create Link. Expected: "Send to Sam Test" screen with the link.
+3. Done → Back. Expected: Projects shows "Shared with Sam Test · 1 piece" at the top right away.
+4. Open the vote link (`/apps/board/<token>`). Expected: "wants your vote on 1 piece", only the list's item.
+5. Drawer (Your Board) → Get a Second Opinion. Expected: the drawer's own items are shared, as before.
+6. Clean up: delete the test board and its voters.
+
+### Checks
+
+- `node scripts/board-check.mjs`: also checks `source`/`listRef` stored on a list board and the validation rules. Expect `29 passed, 0 failed`.

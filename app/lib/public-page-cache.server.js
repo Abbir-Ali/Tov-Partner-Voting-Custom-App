@@ -11,6 +11,8 @@ const CACHE_MAX = 500;
 
 // handle -> { data, expires }
 const entries = new Map();
+// handle -> drop count, so a load that started before a write is not stored
+const generations = new Map();
 
 /**
  * Cached data for `handle`, or the result of `load()` (cached when not null).
@@ -23,9 +25,10 @@ export async function cachedPublicPage(handle, load) {
   if (entry && entry.expires > Date.now()) return { data: entry.data, hit: true };
   entries.delete(handle);
 
+  const gen = generations.get(handle) || 0;
   const data = await load();
   // Not found is not cached, so a list made public shows at once
-  if (data) {
+  if (data && (generations.get(handle) || 0) === gen) {
     if (entries.size >= CACHE_MAX) entries.clear();
     entries.set(handle, { data, expires: Date.now() + PUBLIC_PAGE_TTL_MS });
   }
@@ -37,7 +40,12 @@ export async function cachedPublicPage(handle, load) {
  * @param {Array<string|null|undefined>} handles
  */
 export function dropPublicPages(handles) {
-  for (const h of handles) if (h) entries.delete(h);
+  for (const h of handles) {
+    if (!h) continue;
+    entries.delete(h);
+    if (generations.size >= CACHE_MAX * 4) generations.clear();
+    generations.set(h, (generations.get(h) || 0) + 1);
+  }
 }
 
 /**

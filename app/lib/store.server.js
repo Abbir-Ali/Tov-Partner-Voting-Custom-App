@@ -75,6 +75,8 @@ const FIELD_SCHEMAS = {
     created_at: "date_time",
     items: "json",
     voter_handles: "json",
+    source: "single_line_text_field",
+    list_ref: "single_line_text_field",
   },
   pvb_voter: {
     board_handle: "single_line_text_field",

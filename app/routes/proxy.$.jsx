@@ -458,6 +458,8 @@ async function buildWishlistPage({ url, admin, shopName }) {
         name: l.name,
         // Owner only: the share token lets the page build the public link
         pub: l.visibility === "public" && l.shareHandle ? l.shareHandle : null,
+        // Public list ref, sent with "Get a Second Opinion" for analytics
+        ref: l.listRef || null,
         items: l.items.map((i) => ({ variantId: i.variantId, productId: i.productId, handle: i.handle })),
       }));
     } catch (err) {

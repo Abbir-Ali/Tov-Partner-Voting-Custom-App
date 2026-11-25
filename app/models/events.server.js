@@ -28,6 +28,7 @@ const ALLOWED_TYPES = new Set([
   "list_share_public",
   "list_unshare",
   "list_link_rotated",
+  "list_to_board",
   // Order events (via webhook)
   "order_from_board",
 ]);

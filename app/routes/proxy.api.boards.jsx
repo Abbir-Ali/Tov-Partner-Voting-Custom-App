@@ -154,6 +154,12 @@ export const action = async ({ request }) => {
 
   // Record analytics event
   await recordEvent(shop, "board_shared", { boardId: board.boardRef });
+  if (data.source === "list") {
+    await recordEvent(shop, "list_to_board", {
+      boardId: board.boardRef,
+      meta: { listRef: data.listRef, boardRef: board.boardRef, itemCount: data.items.length },
+    });
+  }
 
   // Build links array for response
   // voterTokens returns { token, firstName, avatarKey } from createPersonalVoters

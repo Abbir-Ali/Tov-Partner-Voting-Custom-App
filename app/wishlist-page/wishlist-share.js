@@ -99,5 +99,40 @@
     }, function () { W.note("Try again."); });
   }
 
-  window.__pvbWlShare = { pub: makePublic, priv: makePrivate, rotate: rotate, sheet: sheet };
+  // "Get a Second Opinion": the drawer's share sheet with this list's items (newest last)
+  function opinion(list) {
+    var pvb = window.__pvb;
+    if (!pvb || !list.items.length) return W.note("Sharing is not available right now.");
+    var open = function () {
+      pvb.dispatchEvent("pvb:share-request", {
+        items: list.items.map(function (it) { return { variantId: String(it.variantId), handle: it.handle }; }),
+        source: "list",
+        listRef: list.ref || null
+      });
+    };
+    if (window.__pvbShare) return open();
+    pvb.loadAsset("share").then(open, function () { W.note("Something went wrong. Try again in a moment."); });
+  }
+
+  // Shares made on this page, newest first, until my-boards returns them
+  var recent = [];
+  function resultsPath(u) {
+    var m = String(u || "").match(/\/results\/\w+\/\w+/);
+    return m ? m[0] : u;
+  }
+  function merge(boards) {
+    return recent.concat(boards.filter(function (b) {
+      return !recent.some(function (r) { return resultsPath(r.resultsUrl) === resultsPath(b.resultsUrl); });
+    }));
+  }
+  // share.js saves the share to history before it fires pvb:shared
+  window.addEventListener("pvb:shared", function () {
+    try {
+      var h = JSON.parse(localStorage.getItem("pvb:shares:v1"))[0];
+      recent.unshift({ voterNames: h.voterNames, itemCount: h.count, resultsUrl: h.resultsUrl });
+    } catch (e) { /* no history */ }
+    if (!W.currentListId()) W.render();
+  });
+
+  window.__pvbWlShare = { pub: makePublic, priv: makePrivate, rotate: rotate, sheet: sheet, opinion: opinion, merge: merge };
 })();

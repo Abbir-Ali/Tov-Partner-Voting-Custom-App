@@ -25,6 +25,9 @@
   var currentShareData = null;
   var sheetIsOpen = false;
   var spriteInjected = false;
+  // List share: { items, source, listRef }; null = drawer board
+  var src = null;
+  function its() { return src ? src.items : pvb.getItems(); }
 
   var config = {
     shopName: '',
@@ -397,8 +400,9 @@
   }
 
   // Open / close
-  function openSheet() {
+  function openSheet(e) {
     if (sheetIsOpen) return;
+    src = e && e.detail && e.detail.items ? e.detail : null;
     loadConfig();
     buildSheet();
     sheetOverlay.dataset.open = 'true';
@@ -408,8 +412,8 @@
     sheetOverlay.querySelector('.pvb-share-panel').focus();
     pvb.lockScroll();
     updateSubmitButtonText();
-    pvb.dispatchEvent('pvb:share-open', { count: pvb.getCount() });
-    pvb.publishEvent('share_open', { count: pvb.getCount() });
+    pvb.dispatchEvent('pvb:share-open', { count: its().length });
+    pvb.publishEvent('share_open', { count: its().length });
   }
 
   function closeSheet() {
@@ -518,7 +522,7 @@
     sheetOverlay.querySelector('#pvb-general-error').dataset.visible = 'false';
     sheetOverlay.querySelector('#pvb-ineligible').dataset.visible = 'false';
 
-    var allItems = pvb.getItems();
+    var allItems = its();
     var items = allItems;
     var limitNote = sheetOverlay.querySelector('#pvb-limit-note');
 
@@ -543,7 +547,9 @@
       note: formElement.querySelector('[name="note"]').value.trim() || null,
       groupVoting: groupVoting,
       hidePrices: formElement.querySelector('[name="hidePrices"]').checked,
-      items: items.map(function (item) { return { variantId: item.variantId }; })
+      items: items.map(function (item) { return { variantId: item.variantId }; }),
+      source: src && src.source,
+      listRef: src && src.listRef
     };
 
     var apiUrl = ((window.Shopify && window.Shopify.routes && window.Shopify.routes.root) || '/') + 'apps/board/api/boards';
@@ -578,7 +584,7 @@
       voterAvatars: voterAvatars,
       hasGroupLink: payload.groupVoting,
       resultsUrl: responseData.resultsUrl,
-      count: pvb.getCount()
+      count: its().length
     });
     currentShareData = {
       boardId: responseData.boardRef,
@@ -586,9 +592,9 @@
       shareUrl: responseData.shareUrl,
       ownerFirstName: payload.ownerFirstName,
       note: payload.note,
-      itemCount: pvb.getCount()
+      itemCount: its().length
     };
-    pvb.dispatchEvent('pvb:shared', { count: pvb.getCount(), resultsUrl: responseData.resultsUrl });
+    pvb.dispatchEvent('pvb:shared', { count: its().length, resultsUrl: responseData.resultsUrl });
     if (currentShareData.links.length === 1 && currentShareData.links[0].kind === 'personal') {
       showSendScreen(currentShareData.links[0]);
     } else {
@@ -624,7 +630,7 @@
     container.innerHTML = "<p>Some pieces can't be shared right now:</p>";
     items.forEach(function (item) {
       var numericId = pvb.toNumericId(item.variantId);
-      var boardItems = pvb.getItems();
+      var boardItems = its();
       var title = 'A saved piece';
       var boardItem = null;
       for (var i = 0; i < boardItems.length; i++) {
@@ -646,7 +652,9 @@
         '<span class="pvb-ineligible-reason">' + pvb.escapeHtml(reason) + '</span>' +
         '<button type="button" class="pvb-ineligible-remove">Remove</button>';
       itemDiv.querySelector('button').onclick = function () {
-        pvb.removeItem(numericId);
+        // List share: drop from this share only, not from the drawer board
+        if (src) src.items = src.items.filter(function (i) { return pvb.toNumericId(i.variantId) !== numericId; });
+        else pvb.removeItem(numericId);
         itemDiv.remove();
         if (!container.querySelector('.pvb-ineligible-item')) container.dataset.visible = 'false';
       };
