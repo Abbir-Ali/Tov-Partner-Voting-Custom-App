@@ -24,6 +24,10 @@ const ALLOWED_TYPES = new Set([
   "share_open",
   "share_channel",
   "drawer_add_all",
+  // Public list events (server, meta.listRef only)
+  "list_share_public",
+  "list_unshare",
+  "list_link_rotated",
   // Order events (via webhook)
   "order_from_board",
 ]);

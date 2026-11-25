@@ -143,18 +143,28 @@
     window.scrollTo(0, 0);
   }
 
-  // Select Variant popup and View C live in a lazy chunk (served by the app)
+  // Lazy chunks served by the app (versioned URL)
+  function chunk(name, v, global) {
+    return new Promise(function (resolve, reject) {
+      var sc = document.createElement("script");
+      sc.src = shopRoot + "apps/board/wishlist/" + name + ".js?v=" + (v || "");
+      sc.onload = function () { resolve(window[global]); };
+      sc.onerror = function () { reject(new Error("load")); };
+      document.head.appendChild(sc);
+    });
+  }
+
+  // Select Variant popup, View C and the list modal
   function extra() {
-    if (!extraLoad) {
-      extraLoad = new Promise(function (resolve, reject) {
-        var sc = document.createElement("script");
-        sc.src = shopRoot + "apps/board/wishlist/extra.js?v=" + (data.extraV || "");
-        sc.onload = function () { resolve(window.__pvbWlExtra); };
-        sc.onerror = function () { extraLoad = null; reject(new Error("load")); };
-        document.head.appendChild(sc);
-      });
-    }
+    if (!extraLoad) extraLoad = chunk("extra", data.extraV, "__pvbWlExtra").catch(function (e) { extraLoad = null; throw e; });
     return extraLoad;
+  }
+
+  // Public list actions and share sheet
+  var shareLoad = null;
+  function share() {
+    if (!shareLoad) shareLoad = chunk("share", data.shareV, "__pvbWlShare").catch(function (e) { shareLoad = null; throw e; });
+    return shareLoad;
   }
 
   window.addEventListener("popstate", function () {
@@ -270,11 +280,14 @@
 
   function renderList(list) {
     var opts = lists.map(function (l) {
-      return '<option value="' + esc(l.id) + '"' + (l.id === list.id ? " selected" : "") + ">" + esc(l.name) + "</option>";
+      return '<option value="' + esc(l.id) + '"' + (l.id === list.id ? " selected" : "") + ">" + esc(l.name) + (l.pub ? " · Public" : "") + "</option>";
     }).join("");
+    var shareBtns = list.pub ?
+      '<button data-share="sheet">Share</button><button data-share="rotate">New Link</button><button data-share="priv">Make Private</button>' :
+      '<button data-share="pub">Make Public</button>';
     var kebab = loggedIn ?
       '<div class="pvb-wl-menu"><button class="pvb-wl-icon" aria-label="List options" aria-haspopup="true" aria-expanded="false" data-kebab>&#8942;</button>' +
-      '<div class="pvb-wl-pop" hidden><button data-rename>Rename</button>' +
+      '<div class="pvb-wl-pop" hidden>' + shareBtns + '<button data-rename>Rename</button>' +
       (list.id === "default" ? "" : "<button data-delete>Delete</button>") + "</div></div>" : "";
     var html = '<div class="pvb-wl-bar"><button class="pvb-wl-back" data-back>&lsaquo; Back</button>' +
       '<label class="pvb-wl-sr" for="pvb-wl-switch">Switch list</label>' +
@@ -454,6 +467,10 @@
       // Rename/Delete modal lives in the lazy chunk
       var act = t.hasAttribute("data-rename") ? "rename" : "remove";
       extra().then(function (X) { X[act](list); }, function () { note("Try again."); });
+    } else if (t.hasAttribute("data-share") && list) {
+      var how = t.getAttribute("data-share");
+      t.closest(".pvb-wl-pop").hidden = true;
+      share().then(function (S) { S[how](list); }, function () { note("Try again."); });
     }
     else if (t.classList.contains("pvb-wl-add")) {
       t.disabled = true;
@@ -468,6 +485,7 @@
   ["pointerover", "focusin", "touchstart"].forEach(function (ev) {
     root.addEventListener(ev, function (e) {
       if (!extraLoad && e.target.closest && e.target.closest("[data-select], a[data-view], [data-kebab]")) extra().catch(function () {});
+      if (!shareLoad && e.target.closest && e.target.closest("[data-kebab], [data-share]")) share().catch(function () {});
     }, { passive: true });
   });
 
@@ -485,7 +503,7 @@
     esc: esc, api: api, money: money, fetchProduct: fetchProduct, variantOf: variantOf, imgUrl: imgUrl,
     addToCart: addToCart, findList: findList, currentListId: currentListId, fillCard: fillCard,
     total: total, note: note, openLists: openLists, guestKey: GUEST_KEY,
-    pieces: pieces, renderList: renderList, go: go,
+    pieces: pieces, renderList: renderList, go: go, extra: extra,
     // Remember a confirmed variant (key "listId:variantId") for this browser session
     choose: function (key) {
       chosen[key] = true;

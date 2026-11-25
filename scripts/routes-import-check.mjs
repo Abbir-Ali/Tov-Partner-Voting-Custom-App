@@ -71,6 +71,14 @@ async function main() {
     (f) => f.endsWith(".js") || f.endsWith(".jsx")
   );
 
+  // Server modules behind routes that lint cannot follow (public list page: /apps/board/list/<handle>)
+  const extraFiles = [
+    "models/public-list.server.js",
+    "models/list-mirror.server.js",
+    "wishlist-page/public-list-page.server.js",
+  ];
+  files.push(...extraFiles.map((f) => `../${f}`));
+
   console.log(`Found ${files.length} route files\n`);
 
   for (const file of files) {

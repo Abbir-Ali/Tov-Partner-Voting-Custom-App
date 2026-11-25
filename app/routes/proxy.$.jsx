@@ -35,7 +35,13 @@ import { VOTE_JS, VOTE_CSS } from "../vote-page/dist/vote-assets.server.js";
 import { RESULTS_JS, RESULTS_CSS } from "../results-page/dist/results-assets.server.js";
 import { WISHLIST_JS, WISHLIST_CSS } from "../wishlist-page/dist/wishlist-assets.server.js";
 import { WISHLIST_EXTRA_JS, WISHLIST_EXTRA_VERSION } from "../wishlist-page/dist/wishlist-extra-assets.server.js";
+import { WISHLIST_SHARE_JS, WISHLIST_SHARE_VERSION } from "../wishlist-page/dist/wishlist-share-assets.server.js";
 import { getWishlist } from "../models/wishlist.server.js";
+import { getPublicList } from "../models/public-list.server.js";
+import { cachedPublicPage } from "../lib/public-page-cache.server.js";
+import { clientIp, checkPublicPage } from "../lib/rate-limit.server.js";
+import { buildPublicListPage, buildPublicListNotFound } from "../wishlist-page/public-list-page.server.js";
+import { tokenRef } from "../utils/tokens.server.js";
 import { AVATAR_SPRITE, AVATAR_BG } from "../models/avatars.shared.js";
 import { checkEligibility } from "../services/products.server.js";
 import { recordEvent } from "../models/events.server.js";
@@ -45,6 +51,12 @@ import { withTiming } from "../lib/timing.server.js";
 
 // Response headers
 const NO_STORE = { "Cache-Control": "no-store" };
+
+// Wishlist lazy chunks by path
+const LAZY_CHUNKS = {
+  "wishlist/extra.js": { js: WISHLIST_EXTRA_JS, version: WISHLIST_EXTRA_VERSION },
+  "wishlist/share.js": { js: WISHLIST_SHARE_JS, version: WISHLIST_SHARE_VERSION },
+};
 
 /**
  * Escape for Liquid: prevent HTML and Liquid injection.
@@ -444,6 +456,8 @@ async function buildWishlistPage({ url, admin, shopName }) {
       lists = wishlist.lists.map((l) => ({
         id: l.id,
         name: l.name,
+        // Owner only: the share token lets the page build the public link
+        pub: l.visibility === "public" && l.shareHandle ? l.shareHandle : null,
         items: l.items.map((i) => ({ variantId: i.variantId, productId: i.productId, handle: i.handle })),
       }));
     } catch (err) {
@@ -454,13 +468,56 @@ async function buildWishlistPage({ url, admin, shopName }) {
     lists = [{ id: "default", name: "My Wishlist", items: [] }];
   }
 
-  const dataBase64 = encodeDataAsBase64({ loggedIn: !!customerId, shopName, lists, extraV: WISHLIST_EXTRA_VERSION });
+  const dataBase64 = encodeDataAsBase64({ loggedIn: !!customerId, shopName, lists, extraV: WISHLIST_EXTRA_VERSION, shareV: WISHLIST_SHARE_VERSION });
 
   return `<meta name="robots" content="noindex,nofollow">
 {% raw %}<style>${WISHLIST_CSS}</style>{% endraw %}
 <div class="pvb-wl" data-first-name="{{ customer.first_name | escape }}" data-shop="{{ shop.name | escape }}"><p>Loading your wishlist…</p></div>
 <script type="application/json" id="pvb-wl-data" data-encoding="base64">${dataBase64}</script>
 {% raw %}<script>${WISHLIST_JS}</script>{% endraw %}`;
+}
+
+/**
+ * Public list page. Unknown, private or rotated handles get the friendly 404.
+ * No customer id, email or other lists reach the page.
+ */
+async function loadPublicListData(admin, handle) {
+  const list = await getPublicList(admin, handle);
+  if (!list) return null;
+  const gids = list.items.map((i) => `gid://shopify/ProductVariant/${i.variantId}`);
+  const found = await fetchVariants(admin, gids);
+  // List order; drafts and deleted products are left out
+  const variants = gids.map((g) => found.get(g)).filter((v) => v && v.productStatus === "ACTIVE");
+  return { list, variants };
+}
+
+async function publicListPage({ handle, admin, liquid, request }) {
+  // Plain HTML so the status codes reach the browser
+  const plain = (body, status) => new Response(body, {
+    status,
+    headers: { ...NO_STORE, "Content-Type": "text/html; charset=utf-8" },
+  });
+  const notFound = () => plain(buildPublicListNotFound(), 404);
+
+  const { ip, from } = clientIp(request);
+  if (!checkPublicPage(ip)) {
+    log.warn("proxy.public_list_rate_limited", { ipFrom: from });
+    return plain("<!doctype html><meta charset=\"utf-8\"><title>Too many requests</title><p>Too many requests. Try again in a minute.</p>", 429);
+  }
+  if (!admin) return notFound();
+
+  try {
+    const { data, hit } = await cachedPublicPage(handle, () => loadPublicListData(admin, handle));
+    if (!data) {
+      log.info("proxy.public_list", { ref: tokenRef(handle), status: "not_found", ipFrom: from });
+      return notFound();
+    }
+    log.info("proxy.public_list", { ref: tokenRef(handle), status: "ok", items: data.variants.length, cache: hit ? "hit" : "miss", ipFrom: from });
+    return liquid(buildPublicListPage(data), { layout: true, headers: NO_STORE });
+  } catch (err) {
+    log.error("proxy.public_list", { ref: tokenRef(handle), code: err?.code || "unknown" });
+    return notFound();
+  }
 }
 
 export const loader = async ({ request, params }) => {
@@ -497,13 +554,14 @@ export const loader = async ({ request, params }) => {
     });
   };
 
-  // Route: wishlist lazy chunk (Select Variant, product view). Versioned URL, so cache long.
-  if (splat === "wishlist/extra.js") {
+  // Route: wishlist lazy chunks (Select Variant/product view, share). Versioned URL, so cache long.
+  const chunk = LAZY_CHUNKS[splat];
+  if (chunk) {
     // Only the current version, so a stale instance never caches old code under a new URL
-    if (url.searchParams.get("v") !== WISHLIST_EXTRA_VERSION) {
+    if (url.searchParams.get("v") !== chunk.version) {
       return new Response("Not found", { status: 404, headers: NO_STORE });
     }
-    return new Response(WISHLIST_EXTRA_JS, {
+    return new Response(chunk.js, {
       headers: {
         "Content-Type": "application/javascript; charset=utf-8",
         "Cache-Control": "public, max-age=31536000, immutable",
@@ -518,6 +576,14 @@ export const loader = async ({ request, params }) => {
     }
     const html = await buildWishlistPage({ url, admin, shopName });
     return liquid(html, { layout: true, headers: NO_STORE });
+  }
+
+  // Route: list/<handle> -> public list page inside the theme layout
+  if (splat.startsWith("list/")) {
+    if (!settings.enabled) {
+      return errorPage("This page is not available", "Check back soon.");
+    }
+    return publicListPage({ handle: splat.slice(5).replace(/\/$/, ""), admin, liquid, request });
   }
 
   // Route: empty or root -> not found

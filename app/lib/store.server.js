@@ -95,6 +95,8 @@ const FIELD_SCHEMAS = {
     name: "single_line_text_field",
     visibility: "single_line_text_field",
     items: "json",
+    owner_first_name: "single_line_text_field",
+    list_ref: "single_line_text_field",
     created_at: "date_time",
     updated_at: "date_time",
   },
