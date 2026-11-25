@@ -5,6 +5,7 @@
  *   app/results-page/dist/results-assets.server.js (limit 15 KB)
  *   app/wishlist-page/dist/wishlist-assets.server.js (JS limit 15 KB)
  *   app/wishlist-page/dist/wishlist-extra-assets.server.js (lazy chunk, 12 KB)
+ *   app/wishlist-page/dist/wishlist-share-assets.server.js (lazy chunk, 5 KB)
  */
 
 /* global Buffer, process */
@@ -34,6 +35,8 @@ const WISHLIST_JS_LIMIT = 15000; // page JS budget (H12c2)
 const WISHLIST_SIZE_LIMIT = 22000; // JS + CSS
 // Lazy chunk (Select Variant popup + product view), served from /apps/board/wishlist/extra.js
 const WISHLIST_EXTRA_LIMIT = 12000;
+// Lazy chunk (public lists + share sheet), served from /apps/board/wishlist/share.js
+const WISHLIST_SHARE_LIMIT = 5000;
 
 // Escape for JS template string
 const escapeForTemplate = (str) =>
@@ -108,9 +111,10 @@ export const ${exportName}_ASSETS_SIZE = ${totalSize};
 }
 
 // Lazy JS-only chunk; CSS is inside the JS. Exports the code and a short hash for cache busting.
-async function buildExtra() {
+// name "extra" -> WISHLIST_EXTRA_JS / WISHLIST_EXTRA_VERSION in wishlist-extra-assets.server.js
+async function buildChunk(name, limit) {
   const result = await esbuild.build({
-    entryPoints: [join(WISHLIST_PAGE_DIR, "wishlist-extra.js")],
+    entryPoints: [join(WISHLIST_PAGE_DIR, `wishlist-${name}.js`)],
     bundle: true,
     minify: true,
     write: false,
@@ -119,22 +123,23 @@ async function buildExtra() {
   });
   const code = result.outputFiles[0].text;
   const size = Buffer.byteLength(code, "utf8");
-  console.log(`wishlist-extra.js: ${size.toLocaleString()} bytes (limit ${WISHLIST_EXTRA_LIMIT.toLocaleString()})`);
-  if (size > WISHLIST_EXTRA_LIMIT) {
-    console.error(`Build failed: wishlist-extra size ${size} exceeds limit ${WISHLIST_EXTRA_LIMIT}`);
+  console.log(`wishlist-${name}.js: ${size.toLocaleString()} bytes (limit ${limit.toLocaleString()})`);
+  if (size > limit) {
+    console.error(`Build failed: wishlist-${name} size ${size} exceeds limit ${limit}`);
     process.exit(1);
   }
   const hash = createHash("sha256").update(code).digest("hex").slice(0, 10);
+  const prefix = `WISHLIST_${name.toUpperCase()}`;
   writeFileSync(
-    join(WISHLIST_DIST_DIR, "wishlist-extra-assets.server.js"),
+    join(WISHLIST_DIST_DIR, `wishlist-${name}-assets.server.js`),
     `/**
- * Wishlist extra chunk (auto-generated). Do not edit by hand.
+ * Wishlist ${name} chunk (auto-generated). Do not edit by hand.
  */
 
 ` +
-      `export const WISHLIST_EXTRA_JS = \`${escapeForTemplate(code)}\`;
+      `export const ${prefix}_JS = \`${escapeForTemplate(code)}\`;
 
-export const WISHLIST_EXTRA_VERSION = "${hash}";
+export const ${prefix}_VERSION = "${hash}";
 `
   );
 }
@@ -150,7 +155,10 @@ async function build() {
   await buildPage("wishlist", WISHLIST_PAGE_DIR, WISHLIST_DIST_DIR, WISHLIST_SIZE_LIMIT, null, WISHLIST_JS_LIMIT);
 
   console.log("Building wishlist extra chunk...");
-  await buildExtra();
+  await buildChunk("extra", WISHLIST_EXTRA_LIMIT);
+
+  console.log("Building wishlist share chunk...");
+  await buildChunk("share", WISHLIST_SHARE_LIMIT);
 
   console.log("All builds complete");
 }

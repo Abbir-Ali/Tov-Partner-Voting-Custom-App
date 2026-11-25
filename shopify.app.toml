@@ -446,7 +446,17 @@ description = "private or public"
 [metaobjects.app.pvb_list.fields.items]
 name = "Items"
 type = "json"
-description = "List items: [{productId, variantId, addedAt}]"
+description = "List items: [{productId, variantId, handle, addedAt}]"
+
+[metaobjects.app.pvb_list.fields.owner_first_name]
+name = "Owner First Name"
+type = "single_line_text_field"
+description = "Owner first name only, shown on the public page"
+
+[metaobjects.app.pvb_list.fields.list_ref]
+name = "List Ref"
+type = "single_line_text_field"
+description = "listRef of the list in the owner's wishlist metafield"
 
 [metaobjects.app.pvb_list.fields.created_at]
 name = "Created At"

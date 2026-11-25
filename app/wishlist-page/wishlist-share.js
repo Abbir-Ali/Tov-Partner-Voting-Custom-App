@@ -1,0 +1,103 @@
+/**
+ * Wishlist lazy chunk: public lists (Make Public / Private, New Link) and the share sheet.
+ * Loaded on demand from /apps/board/wishlist/share.js. Uses window.__pvbWl and the
+ * modal from the extra chunk.
+ */
+(function () {
+  "use strict";
+
+  var W = window.__pvbWl;
+  if (!W) return;
+  var esc = W.esc;
+
+  function link(list) {
+    return location.origin + W.shopRoot + "apps/board/list/" + list.pub;
+  }
+
+  // PATCH the list; on success store the new token and redraw View B
+  function save(list, body) {
+    return W.api("wishlist/list", "PATCH", body).then(function (d) {
+      if (!d.ok || !d.data || !d.data.list) return false;
+      list.pub = d.data.list.shareHandle || null;
+      W.renderList(list);
+      return true;
+    });
+  }
+
+  function makePublic(list) {
+    W.note("Making this list public…");
+    save(list, { id: list.id, visibility: "public" }).then(function (ok) {
+      if (!ok) return W.note("Could not make this list public. Try again.");
+      sheet(list);
+    });
+  }
+
+  // Confirm first, then PATCH; `after` runs once saved
+  function confirmed(title, text, label, list, body, after) {
+    W.extra().then(function (X) {
+      X.modal(title, "<p>" + esc(text) + "</p>", label, function (w, close, retry) {
+        save(list, body).then(function (ok) {
+          if (!ok) { w.querySelector(".pvb-wl-err").textContent = "Something went wrong. Try again."; retry(); return; }
+          close();
+          if (after) after();
+        });
+      });
+    }, function () { W.note("Try again."); });
+  }
+
+  function makePrivate(list) {
+    confirmed("Make List Private", "Anyone with the link will no longer see this list.", "Make Private",
+      list, { id: list.id, visibility: "private" }, function () { W.note("This list is private now."); });
+  }
+
+  function rotate(list) {
+    confirmed("Get a New Link", "Your current link will stop working. Share the new one with anyone who should still see this list.",
+      "New Link", list, { id: list.id, rotate: true }, function () { sheet(list); });
+  }
+
+  // Clipboard API first; older copy command if it is blocked; else leave the link selected
+  function copy(url, input, btn) {
+    var done = function () { btn.textContent = "Copied"; };
+    var fallback = function () {
+      input.select();
+      var ok = false;
+      try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+      if (ok) done();
+      else btn.textContent = "Select and Copy";
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, fallback);
+    else fallback();
+  }
+
+  function sheet(list) {
+    if (!list.pub) return;
+    var url = link(list);
+    var first = W.root.getAttribute("data-first-name") || "Someone";
+    var text = first + " shared a list with you: " + list.name;
+    var body = '<p>Anyone with this link can see this list.</p>' +
+      '<input class="pvb-wl-input" readonly aria-label="List link" value="' + esc(url) + '">' +
+      '<div style="display:flex;flex-wrap:wrap;gap:8px">' +
+      '<button type="button" class="pvb-wl-btn" data-copy>Copy Link</button>' +
+      '<a class="pvb-wl-btn pvb-wl-ghost" target="_blank" rel="noopener" href="https://wa.me/?text=' +
+      esc(encodeURIComponent(text + " " + url)) + '">WhatsApp</a>' +
+      '<a class="pvb-wl-btn pvb-wl-ghost" href="mailto:?subject=' + esc(encodeURIComponent(text)) +
+      "&amp;body=" + esc(encodeURIComponent(text + "\n\n" + url)) + '">Email</a>' +
+      (navigator.share ? '<button type="button" class="pvb-wl-btn pvb-wl-ghost" data-native>Share</button>' : "") +
+      "</div>";
+    W.extra().then(function (X) {
+      var wrap = X.modal("Share List", body, "Done", function (w, close) { close(); });
+      var cancel = wrap.querySelector("[data-cancel]");
+      if (cancel) cancel.remove();
+      var input = wrap.querySelector("input");
+      input.select();
+      wrap.addEventListener("click", function (e) {
+        var b = e.target.closest("button");
+        if (!b) return;
+        if (b.hasAttribute("data-copy")) copy(url, input, b);
+        else if (b.hasAttribute("data-native")) navigator.share({ title: list.name, text: text, url: url }).catch(function () {});
+      });
+    }, function () { W.note("Try again."); });
+  }
+
+  window.__pvbWlShare = { pub: makePublic, priv: makePrivate, rotate: rotate, sheet: sheet };
+})();

@@ -13,6 +13,8 @@ import { acquireLock } from "../lib/keyed-lock.server.js";
 import { recordCall } from "../lib/timing.server.js";
 import { log } from "../utils/log.server.js";
 import { HANDLE_PATTERN, REAL_ID_PATTERN } from "../lib/validation.shared.js";
+import { scheduleMirrors, removeMirror } from "./list-mirror.server.js";
+import { dropWishlistPages } from "../lib/public-page-cache.server.js";
 
 const MAX_RETRIES = 3;
 const DEFAULT_MAX_ITEMS = 200;
@@ -141,9 +143,10 @@ async function getWishlistWithDigest(admin, customerId) {
  * @param {string} customerId - Customer GID
  * @param {Object} wishlist - Wishlist data
  * @param {string|null} compareDigest - Expected digest (null for create)
+ * @param {{ noMirror?: boolean }} [opts] - noMirror: caller handles public list mirrors
  * @returns {Promise<{ok: boolean, data?: Object, error?: string}>}
  */
-async function setWishlistWithDigest(admin, customerId, wishlist, compareDigest) {
+async function setWishlistWithDigest(admin, customerId, wishlist, compareDigest, opts = {}) {
   const mutation = `
     mutation SetCustomerWishlist($metafields: [MetafieldsSetInput!]!) {
       metafieldsSet(metafields: $metafields) {
@@ -194,6 +197,10 @@ async function setWishlistWithDigest(admin, customerId, wishlist, compareDigest)
     log.error("wishlist.user_error", { code: userErrors[0]?.code || "unknown" });
     return { ok: false, error: "UPSTREAM" };
   }
+
+  // Public lists: drop cached pages now, update their mirrors after the response
+  dropWishlistPages(wishlist);
+  if (!opts.noMirror) scheduleMirrors(admin, wishlist);
 
   const mf = json.data?.metafieldsSet?.metafields?.[0];
   return {
@@ -946,6 +953,12 @@ export async function deleteList(admin, customerId, listId) {
 
       if (result.ok) {
         log.info("wishlist.list_deleted", { customerId: customerId.slice(-8), listId, removedItems });
+        // A deleted public list must not stay reachable by its link
+        if (removedList.shareHandle) {
+          await removeMirror(admin, removedList.shareHandle).catch((err) => {
+            log.error("wishlist.mirror_remove_failed", { code: err?.code || "unknown" });
+          });
+        }
         return {
           ok: true,
           data: { removedItems, orphanedItems },
@@ -963,6 +976,39 @@ export async function deleteList(admin, customerId, listId) {
     }
 
     log.error("wishlist.list_delete_failed", { error: lastError });
+    return { ok: false, error: failCode(lastError) };
+  } finally {
+    release();
+  }
+}
+
+/**
+ * Read-modify-write the wishlist under the customer lock, with digest retry.
+ * `edit(wishlist)` changes the object in place and returns
+ * { write: boolean, result }. Mirrors are not scheduled (caller handles them).
+ * @param {Object} admin - Admin client
+ * @param {string} customerId - Customer GID
+ * @param {(wishlist: Object) => {write: boolean, result: Object}} edit
+ * @returns {Promise<Object>} edit's result, or { ok: false, error }
+ */
+export async function editWishlist(admin, customerId, edit) {
+  const release = await acquireLock(`wishlist:${customerId}`);
+  try {
+    let lastError;
+    for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
+      const { data: wishlist, compareDigest } = await getWishlistWithDigest(admin, customerId);
+      if (!isValidWishlistShape(wishlist)) return { ok: false, error: "LIST_NOT_FOUND" };
+
+      const step = edit(wishlist);
+      if (!step.write) return step.result;
+
+      const result = await setWishlistWithDigest(admin, customerId, wishlist, compareDigest, { noMirror: true });
+      if (result.ok) return step.result;
+      lastError = result.error;
+      if (result.error !== "DIGEST_MISMATCH") break;
+      log.warn("wishlist.digest_mismatch", { attempt: attempt + 1 });
+    }
+    log.error("wishlist.edit_failed", { error: lastError });
     return { ok: false, error: failCode(lastError) };
   } finally {
     release();

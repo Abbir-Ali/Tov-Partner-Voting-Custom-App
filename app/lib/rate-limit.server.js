@@ -35,12 +35,47 @@ export function checkWrite(customerId) {
   return true;
 }
 
-// Cleanup old entries every 60s
+// Public list page: 60 requests per IP per minute
+export const PUBLIC_PAGE_MAX = 60;
+const pageCounters = new Map();
+
+/**
+ * Client IP of an app proxy request. Shopify forwards the shopper's IP as the
+ * first entry of X-Forwarded-For; X-Real-IP is a fallback for other proxies.
+ * @param {Request} request
+ * @returns {{ip: string, from: string}}
+ */
+export function clientIp(request) {
+  const fwd = request.headers.get("x-forwarded-for");
+  const first = fwd ? fwd.split(",")[0].trim() : "";
+  if (first) return { ip: first, from: "x-forwarded-for" };
+  const real = (request.headers.get("x-real-ip") || "").trim();
+  if (real) return { ip: real, from: "x-real-ip" };
+  return { ip: "unknown", from: "none" };
+}
+
+/**
+ * Count one public list page request. Returns false when over the limit.
+ * @param {string} ip
+ * @returns {boolean}
+ */
+export function checkPublicPage(ip) {
+  const now = Date.now();
+  let entry = pageCounters.get(ip);
+  if (!entry || now - entry.windowStart >= WINDOW_MS) {
+    entry = { windowStart: now, count: 0 };
+    pageCounters.set(ip, entry);
+  }
+  entry.count++;
+  return entry.count <= PUBLIC_PAGE_MAX;
+}
+
+// Cleanup old entries every 60s (unref so scripts can exit)
 setInterval(() => {
   const now = Date.now();
-  for (const [key, entry] of counters) {
-    if (now - entry.windowStart >= WINDOW_MS * 2) {
-      counters.delete(key);
+  for (const map of [counters, pageCounters]) {
+    for (const [key, entry] of map) {
+      if (now - entry.windowStart >= WINDOW_MS * 2) map.delete(key);
     }
   }
-}, 60 * 1000);
+}, 60 * 1000).unref?.();

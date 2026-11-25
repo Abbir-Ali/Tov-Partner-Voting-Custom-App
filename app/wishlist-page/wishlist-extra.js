@@ -317,6 +317,7 @@
       }
     });
     (wrap.querySelector("input") || wrap.querySelector("[data-ok]")).focus();
+    return wrap;
   }
 
   function renameList(list) {
@@ -342,5 +343,6 @@
     });
   }
 
-  window.__pvbWlExtra = { select: select, view: view, rename: renameList, remove: deleteList };
+  // modal is reused by the share chunk
+  window.__pvbWlExtra = { select: select, view: view, rename: renameList, remove: deleteList, modal: modal };
 })();

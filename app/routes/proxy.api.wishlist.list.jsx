@@ -8,6 +8,8 @@ import {
   deleteList,
   getLists,
 } from "../models/wishlist.server.js";
+import { makePublic, makePrivate, rotateLink } from "../models/public-list.server.js";
+import { recordEvent } from "../models/events.server.js";
 import { withTiming } from "../lib/timing.server.js";
 import { checkWrite } from "../lib/rate-limit.server.js";
 import { log } from "../utils/log.server.js";
@@ -201,15 +203,15 @@ async function handleRename(request) {
     if (req.response) return req.response;
     const { shop, customerGid, body } = req;
 
-    const { id, name, visibility } = body;
-
-    // Block visibility changes for now
-    if (visibility !== undefined) {
-      return json({ ok: false, error: "not_yet", code: "NOT_YET" }, 400);
-    }
+    const { id, name, visibility, rotate } = body;
 
     if (typeof id !== "string" || !LIST_ID_PATTERN.test(id)) {
       return json({ ok: false, error: "invalid", code: "INVALID_LIST_ID" }, 400);
+    }
+
+    // Public / private, or a new share link
+    if (visibility !== undefined || rotate !== undefined) {
+      return handleSharing({ shop, customerGid, id, visibility, rotate });
     }
 
     if (typeof name !== "string") {
@@ -242,6 +244,43 @@ async function handleRename(request) {
 
     return json({ ok: true, data: result.data });
   });
+}
+
+const SHARE_EVENTS = { public: "list_share_public", private: "list_unshare", rotate: "list_link_rotated" };
+
+async function handleSharing({ shop, customerGid, id, visibility, rotate }) {
+  const mode = rotate === true && visibility === undefined ? "rotate"
+    : rotate === undefined && (visibility === "public" || visibility === "private") ? visibility
+    : null;
+  if (!mode) {
+    return json({ ok: false, error: "invalid", code: "INVALID_VISIBILITY" }, 400);
+  }
+
+  const admin = await getAdminClient(shop);
+  const settings = await getSettings(shop);
+  // Making a list private stays possible while the app is off
+  if (!settings.enabled && mode !== "private") {
+    return json({ ok: false, error: "disabled", code: "DISABLED" }, 404);
+  }
+
+  const run = mode === "public" ? makePublic : mode === "private" ? makePrivate : rotateLink;
+  const result = await run(admin, customerGid, id);
+
+  if (!result.ok) {
+    const status =
+      result.error === "LIST_NOT_FOUND" ? 404 :
+      result.error === "NOT_PUBLIC" ? 409 :
+      result.error === "CONFLICT_RETRY" ? 409 :
+      result.error === "UPSTREAM" ? 503 : 400;
+    return json({ ok: false, error: result.error, code: result.error }, status);
+  }
+
+  const { list, changed, listRef } = result.data;
+  if (changed) {
+    // listRef only: never the share token
+    await recordEvent(shop, SHARE_EVENTS[mode], { meta: { listRef } });
+  }
+  return json({ ok: true, data: { list } });
 }
 
 async function handleDelete(request) {

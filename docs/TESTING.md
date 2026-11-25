@@ -22,7 +22,7 @@ Automated tests (my-boards-check, etc.) use a dedicated test customer to avoid p
 - One-off cleanup scripts live in `scripts/oneoff/` (git-ignored, never committed)
 
 **Wishlist checks:**
-- `node scripts/lists-check.mjs`: list CRUD, multi-list items, `removeEverywhere`, model validation (incl. short handle `rug`), `orphanedItems` on delete, merge `firstAdd`. Expect `21 passed, 0 failed`.
+- `node scripts/lists-check.mjs`: list CRUD, multi-list items, `removeEverywhere`, model validation (incl. short handle `rug`), `orphanedItems` on delete, merge `firstAdd`, Select Variant, public lists (mirror fields and no email, mirror on add, rotate, stale re-mirror on read, private, delete public list, bad tokens, page cache hit and clear, 61st request refused). Removes every test `pvb_list` mirror in teardown. Expect `33 passed, 0 failed`.
 - `node scripts/storefront-json-check.mjs`: fetches a PDP and parses every `pvb-*` JSON script tag. Without a storefront login it skips (`1 skipped`); then check in the browser that the tags parse.
 
 ## Environments
@@ -1160,3 +1160,33 @@ console.log(del);
    fetch('/apps/board/api/wishlist').then(r => r.json()).then(console.log);
    // Expected: 401 { ok: false, code: "AUTH_GUEST" }
    ```
+
+## Public Lists Test (H12c5)
+
+### Prerequisites
+
+- `shopify app dev` running and restarted after the `pvb_list` TOML change (fields `owner_first_name`, `list_ref`).
+- Logged in on the dev store. Use a new test list, not "My Wishlist".
+
+### Endpoints
+
+- `PATCH /apps/board/api/wishlist/list` body `{ id, visibility: "public" | "private" }` or `{ id, rotate: true }` → `{ ok, data: { list: { id, visibility, shareHandle } } }`.
+- Public page: `/apps/board/list/<shareHandle>` (theme layout, `noindex`). Unknown, private or rotated → friendly 404 page.
+- Lazy chunk: `/apps/board/wishlist/share.js?v=<hash>` (limit 5,000 B).
+- Page data is cached in memory for 60 s per link; any write to the owner's wishlist, Make Private and New Link clear it. Log line `proxy.public_list` shows `cache: hit|miss`.
+- Rate limit: 60 requests per IP per minute on `/apps/board/list/*` (IP = first `X-Forwarded-For` entry). Over the limit → HTTP 429 "Too many requests. Try again in a minute."
+
+### Browser steps
+
+1. `/apps/board/wishlist` → Create New List "Public Test" → add 2 products to it from a collection (heart → picker).
+2. Open the list → kebab (⋮) → **Make Public**. The share sheet opens: link, Copy Link, WhatsApp, Email, Share (mobile only). The list dropdown shows "Public Test · Public".
+3. Copy Link → open in a new private tab. Expected: "<First name>'s Public Test", 2 cards with image, title, variant, price, View Product, Add to Cart; "Start Your Own Wishlist" CTA. No email, no other lists. Add to Cart → "Added".
+4. Add a third product to the list → reload the public tab → 3 cards.
+5. Kebab → **New Link** → confirm. Old link → 404 page "This list isn't available"; new link works.
+6. Kebab → **Make Private** → confirm. Link → 404 page.
+7. Repeat step 3 at 390 px width.
+8. Delete "Public Test" (kebab → Delete).
+
+### Analytics
+
+`npm run events` shows `list_share_public`, `list_link_rotated`, `list_unshare` with `meta.listRef` only (no handle).

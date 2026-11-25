@@ -24,6 +24,13 @@ import {
 } from "../app/models/wishlist.server.js";
 import { getByHandle } from "../app/lib/store.server.js";
 import { getSettings } from "../app/models/settings.server.js";
+import { makePublic, makePrivate, rotateLink, getPublicList } from "../app/models/public-list.server.js";
+import { removeMirror } from "../app/models/list-mirror.server.js";
+import { cachedPublicPage } from "../app/lib/public-page-cache.server.js";
+import { checkPublicPage, clientIp, PUBLIC_PAGE_MAX } from "../app/lib/rate-limit.server.js";
+
+// Share tokens created by the public list tests; removed in teardown
+const shareHandles = new Set();
 
 const SHOP = process.env.TEST_SHOP || "abbir-official-dev-store.myshopify.com";
 const REAL_CUSTOMER_ID = "10230090825813";
@@ -88,6 +95,11 @@ async function setup() {
 }
 
 async function teardown() {
+  // Let after-response mirror writes finish, then drop every test mirror
+  await sleep(1500);
+  for (const handle of shareHandles) {
+    await removeMirror(admin, handle).catch(() => {});
+  }
   console.log("\nRestoring original wishlist...");
   if (originalWishlist) {
     const query = `
@@ -516,8 +528,169 @@ async function runTests() {
     if (count !== 1) throw new Error(`Expected 1 entry, got ${count}`);
   })) { passed++; } else { failed++; }
 
+  // ---------- Public lists ----------
+
+  const pubItem = { variantId: "9990000000041", productId: "9990000000040", handle: "pvb-test-public" };
+  const pubItem2 = { variantId: "9990000000042", productId: "9990000000040", handle: "pvb-test-public" };
+
+  // Test 25: public creates the mirror with the right fields and no email
+  if (await test("makePublic creates the mirror (fields, no email)", async () => {
+    await resetWishlist();
+    await addItem(admin, CUSTOMER_ID, pubItem, "default", 200);
+    const r = await makePublic(admin, CUSTOMER_ID, "default");
+    if (!r.ok || !r.data.changed) throw new Error(`makePublic failed: ${r.error}`);
+    const handle = r.data.list.shareHandle;
+    shareHandles.add(handle);
+    if (!/^[a-z0-9]{32}$/.test(handle)) throw new Error("Bad share token");
+    const mo = await getByHandle(admin, "pvb_list", handle);
+    if (!mo) throw new Error("Mirror missing");
+    if (mo.visibility !== "public" || mo.name !== "My Wishlist") throw new Error("Wrong visibility/name");
+    if (mo.customerId !== CUSTOMER_ID) throw new Error("Wrong customer_id");
+    if (mo.listRef !== "test-ref-12345678") throw new Error("Wrong list_ref");
+    if (!Array.isArray(mo.items) || mo.items[0]?.variantId !== pubItem.variantId) throw new Error("Wrong items");
+    if (typeof mo.ownerFirstName !== "string" || mo.ownerFirstName.includes(" ")) throw new Error("owner_first_name must be first name only");
+    if (JSON.stringify(mo).includes("@")) throw new Error("Mirror must not hold an email");
+    const wl = await getWishlist(admin, CUSTOMER_ID);
+    const def = wl.lists.find((l) => l.id === "default");
+    if (def.visibility !== "public" || def.shareHandle !== handle) throw new Error("shareHandle not stored on the list");
+    const again = await makePublic(admin, CUSTOMER_ID, "default");
+    if (!again.ok || again.data.changed || again.data.list.shareHandle !== handle) throw new Error("Second makePublic must keep the token");
+  })) { passed++; } else { failed++; }
+
+  // Test 26: adding an item updates the mirror (after the response)
+  if (await test("add item updates the mirror", async () => {
+    const wl = await getWishlist(admin, CUSTOMER_ID);
+    const handle = wl.lists.find((l) => l.id === "default").shareHandle;
+    await sleep(1100); // updated_at has second precision
+    await addItem(admin, CUSTOMER_ID, pubItem2, "default", 200);
+    const ok = await waitFor(async () => {
+      const mo = await getByHandle(admin, "pvb_list", handle);
+      return mo?.items?.some((i) => i.variantId === pubItem2.variantId);
+    });
+    if (!ok) throw new Error("Mirror did not get the new item");
+  })) { passed++; } else { failed++; }
+
+  // Test 27: rotate -> old handle gone, new handle serves the list
+  if (await test("rotateLink removes the old handle", async () => {
+    const wl = await getWishlist(admin, CUSTOMER_ID);
+    const oldHandle = wl.lists.find((l) => l.id === "default").shareHandle;
+    const r = await rotateLink(admin, CUSTOMER_ID, "default");
+    if (!r.ok) throw new Error(`rotateLink failed: ${r.error}`);
+    const handle = r.data.list.shareHandle;
+    shareHandles.add(handle);
+    if (handle === oldHandle) throw new Error("Token did not change");
+    if (await getByHandle(admin, "pvb_list", oldHandle)) throw new Error("Old mirror still exists");
+    if (await getPublicList(admin, oldHandle)) throw new Error("Old link still serves the list");
+    const pub = await getPublicList(admin, handle);
+    if (!pub || pub.items.length !== 2) throw new Error("New link does not serve the list");
+    if ("customerId" in pub || "email" in pub) throw new Error("Public data leaks owner fields");
+  })) { passed++; } else { failed++; }
+
+  // Test 28: stale mirror re-mirrors on read
+  if (await test("stale mirror re-mirrors on read", async () => {
+    const wl = await getWishlist(admin, CUSTOMER_ID);
+    const def = wl.lists.find((l) => l.id === "default");
+    // Write the metafield directly, so no mirror write is scheduled
+    def.items = def.items.filter((i) => i.variantId !== pubItem2.variantId);
+    def.updatedAt = new Date(Date.now() + 2000).toISOString();
+    await setRaw(wl);
+    const before = await getByHandle(admin, "pvb_list", def.shareHandle);
+    if (before.items.length !== 2) throw new Error("Mirror should still be stale");
+    const pub = await getPublicList(admin, def.shareHandle);
+    if (!pub || pub.items.length !== 1) throw new Error("Read did not serve the current list");
+    const after = await getByHandle(admin, "pvb_list", def.shareHandle);
+    if (after.items.length !== 1) throw new Error("Mirror was not updated on read");
+  })) { passed++; } else { failed++; }
+
+  // Test 29: private -> mirror gone, link dead
+  if (await test("makePrivate deletes the mirror", async () => {
+    const wl = await getWishlist(admin, CUSTOMER_ID);
+    const handle = wl.lists.find((l) => l.id === "default").shareHandle;
+    const r = await makePrivate(admin, CUSTOMER_ID, "default");
+    if (!r.ok || !r.data.changed || r.data.list.shareHandle) throw new Error(`makePrivate failed: ${r.error}`);
+    if (await getByHandle(admin, "pvb_list", handle)) throw new Error("Mirror still exists");
+    if (await getPublicList(admin, handle)) throw new Error("Link still serves the list");
+  })) { passed++; } else { failed++; }
+
+  // Test 30: deleting a public list deletes its mirror
+  if (await test("deleteList removes a public list's mirror", async () => {
+    const created = await createList(admin, CUSTOMER_ID, "Public Delete Test", maxLists);
+    const r = await makePublic(admin, CUSTOMER_ID, created.data.list.id);
+    if (!r.ok) throw new Error(`makePublic failed: ${r.error}`);
+    const handle = r.data.list.shareHandle;
+    shareHandles.add(handle);
+    await deleteList(admin, CUSTOMER_ID, created.data.list.id);
+    if (await getByHandle(admin, "pvb_list", handle)) throw new Error("Mirror still exists");
+  })) { passed++; } else { failed++; }
+
+  // Test 31: bad and unknown tokens are not found
+  if (await test("getPublicList rejects bad and unknown tokens", async () => {
+    if (await getPublicList(admin, "../x")) throw new Error("Bad token accepted");
+    if (await getPublicList(admin, "a".repeat(32))) throw new Error("Unknown token served");
+    const r = await rotateLink(admin, CUSTOMER_ID, "default");
+    if (r.ok || r.error !== "NOT_PUBLIC") throw new Error("Rotate on a private list must fail");
+  })) { passed++; } else { failed++; }
+
+  // Test 32: page cache is hit on the second read, cleared by a write and by private
+  if (await test("public page cache: hit, then cleared on write and private", async () => {
+    const r = await makePublic(admin, CUSTOMER_ID, "default");
+    if (!r.ok) throw new Error(`makePublic failed: ${r.error}`);
+    const handle = r.data.list.shareHandle;
+    shareHandles.add(handle);
+    let loads = 0;
+    const load = () => { loads++; return getPublicList(admin, handle); };
+    const a = await cachedPublicPage(handle, load);
+    const b = await cachedPublicPage(handle, load);
+    if (!a.data || a.hit || !b.hit || loads !== 1) throw new Error(`Second read must hit the cache (loads=${loads})`);
+    await addItem(admin, CUSTOMER_ID, pubItem2, "default", 200);
+    const c = await cachedPublicPage(handle, load);
+    if (c.hit || loads !== 2) throw new Error("A write must clear the cache");
+    await makePrivate(admin, CUSTOMER_ID, "default");
+    const d = await cachedPublicPage(handle, load);
+    if (d.hit || d.data) throw new Error("Private must clear the cache and stop serving");
+  })) { passed++; } else { failed++; }
+
+  // Test 33: per-IP limit, the 61st request in a minute is refused
+  if (await test("public page rate limit: 61st request refused", async () => {
+    const ip = `test-${Date.now()}`;
+    for (let i = 1; i <= PUBLIC_PAGE_MAX; i++) {
+      if (!checkPublicPage(ip)) throw new Error(`Request ${i} refused`);
+    }
+    if (checkPublicPage(ip)) throw new Error("Request 61 must be refused");
+    if (!checkPublicPage(`${ip}-other`)) throw new Error("Other IPs must not be limited");
+    const req = new Request("https://x.test", { headers: { "x-forwarded-for": "203.0.113.9, 10.0.0.1" } });
+    if (clientIp(req).ip !== "203.0.113.9") throw new Error("Must use the first X-Forwarded-For entry");
+  })) { passed++; } else { failed++; }
+
   console.log(`\n${passed} passed, ${failed} failed`);
   return failed === 0;
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+// Poll until fn() is true (mirror writes run after the response)
+async function waitFor(fn, tries = 10, ms = 500) {
+  for (let i = 0; i < tries; i++) {
+    if (await fn()) return true;
+    await sleep(ms);
+  }
+  return false;
+}
+
+// Write the test customer's metafield without the model (no mirror hook)
+async function setRaw(wishlist) {
+  const query = `
+    mutation SetCustomerWishlist($metafields: [MetafieldsSetInput!]!) {
+      metafieldsSet(metafields: $metafields) { metafields { id } userErrors { field message } }
+    }
+  `;
+  await admin.graphql(query, {
+    variables: {
+      metafields: [{ ownerId: CUSTOMER_ID, namespace: "$app", key: "wishlist", type: "json", value: JSON.stringify(wishlist) }],
+    },
+  });
 }
 
 async function main() {
