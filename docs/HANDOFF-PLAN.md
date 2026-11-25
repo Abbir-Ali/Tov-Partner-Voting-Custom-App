@@ -55,14 +55,15 @@ Related docs: `docs/SWYM-PARITY-PLAN.md` (what to build), `docs/METAOBJECTS-PLAN
 
 | # | Handoff | Scope | Needs |
 |---|---|---|---|
-| **H11** | Wishlist storage | Logged-in customer: saves go to the customer metafield through proxy endpoints (add, remove, list); hearts render from Liquid; guest list moves into the account on login; saver index updated on each save. Limits (200 items, 10 lists) set in Settings. | H03 |
-| **H12** | Wishlist UI | Heart on collection cards, header link and floating button, wishlist page with named lists (create, rename, delete, move), public/private lists, share a list and send it to partner voting. | H11 |
+| **H11** ✓ | Wishlist storage | Logged-in customer: saves go to the customer metafield through proxy endpoints (add, remove, list); hearts render from Liquid; guest list moves into the account on login; saver index updated on each save. Limits (200 items, 10 lists) set in Settings. **Done:** customer-metafield wishlist with proxy endpoints and guest merge (merge `501b247`). | H03 |
+| **H12** ✓ | Wishlist UI | Heart on collection cards, header link and floating button, wishlist page with named lists (create, rename, delete, move), public/private lists, share a list and send it to partner voting. **Done:** collection hearts and list picker, wishlist page with named lists and product view, public lists, "Get a Second Opinion" from a list (merges `135e466` to `9686e16`, last H12c7 on `task-36-h12-wrap`). | H11 |
 | **H13** | Smart Save | Off by default. Admin toggle and threshold (default 3 visits). Theme counts product page visits and saves with `save_type: smart`. | H11 |
 | **H14** | BigQuery events | Pipeline driver: browser events through TOV's tracking, server events through the backend endpoint, using the event schema in the parity plan. `checkout_completed` from the pixel. Read side for the admin. | Backend details |
 | **H15** | Klaviyo wishlist alerts | `Added to Wishlist`, `Wishlist Shared`. Webhooks `products/update` and `inventory_levels/update` (adds the `read_inventory` scope) → price drop, back in stock and low stock events to savers. Thresholds in Settings. | H11, H03 |
 | **H16** | Reports | Analytics, Reports tabs (Product, Activity, Shared, Alerts, Purchases) with CSV export, Customers page, Sidekick wishlist tools, all from BigQuery. | H14 |
 | **H17** | Swym import | Script reads Swym's export: dry run first, then writes customer metafields and the saver index, with a report of skipped rows. | Swym export |
 | **H18** | Switch-over | Runbook and setting to switch on the live store: theme swap, Klaviyo flows swap, then uninstall Swym. | Everything above |
+| **H19** | GDPR webhooks | `customers/redact`: delete the wishlist metafield, the customer's `pvb_list` mirrors, their saver index entries and boards with that `customer_id` (check: a test customer's data is gone, public links 404). `customers/data_request`: collect the same data for the merchant (check: payload lists the test customer's lists and boards, no other customer's data). `shop/redact`: delete all app metaobjects and settings for the shop (check: dev shop has no `pvb_*` entries afterwards). All three use `authenticate.webhook`. | H11, H12 |
 
 ## Waiting on others
 
@@ -79,4 +80,3 @@ Related docs: `docs/SWYM-PARITY-PLAN.md` (what to build), `docs/METAOBJECTS-PLAN
 - pvb-share.js is 27,705 / 28,000 B. Any share-sheet change in H12 needs a size plan first.
 - my-boards first request ~5 s through the dev tunnel (1–2 s server). Re-measure on production hosting.
 - Heart colour picker in Settings (with the layout/template settings work).
-- GDPR webhooks under H09: `customers/redact`, `customers/data_request`, `shop/redact`. `customers/redact` must also delete the customer's `pvb_list` mirrors (public list pages).

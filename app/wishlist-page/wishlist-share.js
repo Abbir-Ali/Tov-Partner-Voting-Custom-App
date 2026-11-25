@@ -126,7 +126,25 @@
     }));
   }
   // share.js saves the share to history before it fires pvb:shared
-  window.addEventListener("pvb:shared", function () {
+  // True while the open share sheet holds a list's items (drawer requests carry no items)
+  var listShare = false;
+  window.addEventListener("pvb:share-request", function (e) { listShare = !!(e.detail && e.detail.items); });
+
+  // List share with pieces left out: one line on the done screen (share.js has no room for it)
+  function skippedLine(n) {
+    setTimeout(function () {
+      var box = document.querySelector('#pvb-channels[data-visible="true"], #pvb-links-screen[data-visible="true"]');
+      if (!box) return;
+      var p = document.createElement("p");
+      p.className = "pvb-share-limit-note";
+      p.setAttribute("data-visible", "true");
+      p.textContent = n === 1 ? "1 piece can't be shared and was left out." : n + " pieces can't be shared and were left out.";
+      box.insertBefore(p, box.firstChild);
+    }, 0);
+  }
+
+  window.addEventListener("pvb:shared", function (e) {
+    if (listShare && e.detail && e.detail.skipped) skippedLine(e.detail.skipped);
     try {
       var h = JSON.parse(localStorage.getItem("pvb:shares:v1"))[0];
       recent.unshift({ voterNames: h.voterNames, itemCount: h.count, resultsUrl: h.resultsUrl });

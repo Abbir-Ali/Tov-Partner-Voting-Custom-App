@@ -50,6 +50,7 @@ const {
   postProcessVote,
 } = await import("../app/models/vote.server.js");
 const { getByHandle, remove } = await import("../app/lib/store.server.js");
+const { splitShareable } = await import("../app/services/products.server.js");
 const { getAdminClient } = await import("../app/services/admin-token.server.js");
 const { attributeOrder } = await import("../app/services/order-attribution.server.js");
 
@@ -177,6 +178,57 @@ async function main() {
         throw new Error(`Expected ${source}/${listRef}, got ${data.source}/${data.listRef}`);
       }
     }
+  });
+
+  // Unshareable pieces are left out; a board is still made from the rest
+  const fakeVariant = (n, extra = {}) => ({
+    productId: `gid://shopify/Product/${n}`, productStatus: "ACTIVE", isGiftCard: false,
+    tags: [], availableForSale: true, ...extra,
+  });
+  const mixVariants = new Map([
+    ["gid://shopify/ProductVariant/11", fakeVariant(11)],
+    ["gid://shopify/ProductVariant/12", fakeVariant(12, { tags: ["PVB-Exclude"] })],
+    ["gid://shopify/ProductVariant/13", fakeVariant(13, { availableForSale: false })],
+    ["gid://shopify/ProductVariant/14", fakeVariant(14)],
+  ]);
+  const mixSettings = { ...settings, excludeTag: "pvb-exclude" };
+
+  await runTest("mixed set: board made, skipped listed", async () => {
+    const items = [11, 12, 13, 14].map((n) => ({ variantId: `gid://shopify/ProductVariant/${n}` }));
+    const split = splitShareable(items, mixVariants, mixSettings);
+    const reasons = split.skipped.map((s) => s.reason).join(",");
+    if (split.items.length !== 2 || reasons !== "excluded_tag,not_available") {
+      throw new Error(`Got ${split.items.length} shareable, skipped: ${reasons}`);
+    }
+    const result = await createBoard({
+      shop: TEST_SHOP,
+      settings,
+      customerId: null,
+      data: {
+        ownerFirstName: "Test Owner", ownerEmail: "test@example.com", voterNames: ["Skip Test"],
+        name: "Skip Check", items: split.items.map((it, i) => ({ ...it, productId: mixVariants.get(it.variantId).productId, position: i })),
+        creatorKey: randomBytes(16).toString("hex"), groupVoting: false,
+      },
+    });
+    try {
+      const raw = await getByHandle(admin, "pvb_board", result.shareToken);
+      if (raw.items.length !== 2) throw new Error(`Board has ${raw.items.length} items, expected 2`);
+    } finally {
+      // Clean up this board and its voter here
+      for (const v of result.voterTokens) {
+        const vo = await getByHandle(admin, "pvb_voter", v.token);
+        if (vo) await remove(admin, "pvb_voter", vo.id);
+      }
+      const b = await getByHandle(admin, "pvb_board", result.shareToken);
+      if (b) await remove(admin, "pvb_board", b.id);
+    }
+  });
+
+  await runTest("all ineligible: nothing to share (route returns 400)", async () => {
+    const items = [12, 13, 99].map((n) => ({ variantId: `gid://shopify/ProductVariant/${n}` }));
+    const split = splitShareable(items, mixVariants, mixSettings);
+    if (split.items.length !== 0 || split.skipped.length !== 3) throw new Error("Expected all skipped");
+    if (split.skipped[2].reason !== "not_found") throw new Error("Unknown variant must be not_found");
   });
 
   await runTest("load by shareToken", async () => {
