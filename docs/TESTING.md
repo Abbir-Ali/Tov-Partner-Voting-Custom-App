@@ -1212,4 +1212,23 @@ console.log(del);
 
 ### Checks
 
-- `node scripts/board-check.mjs`: also checks `source`/`listRef` stored on a list board and the validation rules. Expect `29 passed, 0 failed`.
+- `node scripts/board-check.mjs`: also checks `source`/`listRef` stored on a list board and the validation rules. Expect `31 passed, 0 failed` (since H12c7).
+
+## Unshareable Pieces Are Left Out (H12c7)
+
+- `POST /apps/board/api/boards`: pieces that can't be shared (excluded tag, sold out, inactive, gift card, not found) are left out; the board is made with the rest and the response has `skipped: [{ variantId, reason }]`. Only when **every** piece is unshareable does it return 400 `ineligible` (the old error screen).
+- Log line `board.items_skipped { skipped: N }`.
+- Drawer share: no visible line (share.js has no room); it fires `pvb:info { code: "SHARE_SKIPPED" }` and `pvb:shared` carries `skipped: N`.
+- List share (wishlist page, Get a Second Opinion): the done screen shows "N pieces can't be shared and were left out."
+
+### Browser steps
+
+1. Make sure the drawer holds one excluded piece (dev store: "Portia Cotton Mache Printed Table Lamp").
+2. Drawer → Get a Second Opinion → voter "Drawer Test" → Create Link. Expected: "Send to Drawer Test"; the board has every piece except the lamp; DevTools: `pvb:info` `SHARE_SKIPPED`.
+3. `/apps/board/wishlist?list=default` → Get a Second Opinion → "List Test" → Create Link. Expected: done screen line "1 piece can't be shared and was left out."
+4. At 390 px on View B: the sticky bar shows Get a Second Opinion + Add All to Cart on one line each, no overlap, no horizontal scroll.
+5. Delete the test boards and their voters.
+
+### Checks
+
+- `node scripts/board-check.mjs`: mixed set (board made, `skipped` has `excluded_tag`, `not_available`) and all-ineligible set (nothing left, route returns 400). Expect `31 passed, 0 failed`.

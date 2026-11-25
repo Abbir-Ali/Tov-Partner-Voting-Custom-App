@@ -156,3 +156,21 @@ export function checkEligibility(variant, settings) {
   if (!variant.availableForSale)         return "not_available";
   return null;
 }
+
+/**
+ * Split board items into shareable ones and skipped ones (with reason).
+ * @param {Array<{variantId: string}>} items
+ * @param {Map<string, Object>} variants - From fetchVariants
+ * @param {Object} settings
+ * @returns {{ items: Array<{variantId: string}>, skipped: Array<{variantId: string, reason: string}> }}
+ */
+export function splitShareable(items, variants, settings) {
+  const shareable = [];
+  const skipped = [];
+  for (const item of items) {
+    const reason = checkEligibility(variants.get(item.variantId), settings);
+    if (reason) skipped.push({ variantId: item.variantId, reason });
+    else shareable.push(item);
+  }
+  return { items: shareable, skipped };
+}

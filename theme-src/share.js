@@ -575,6 +575,10 @@
   // Success handler
   function handleSuccess(responseData, payload) {
     saveOwnerName(payload.ownerFirstName);
+    // Pieces the server left out (the list page shows a line, the drawer only reports it)
+    var skipped = (responseData.skipped || []).length;
+    // Pieces on the board: what was sent minus what was left out
+    var shared = payload.items.length - skipped;
     var voterAvatars = (responseData.links || [])
       .filter(function(l) { return l.kind === 'personal'; })
       .map(function(l) { return l.avatarKey; })
@@ -584,7 +588,7 @@
       voterAvatars: voterAvatars,
       hasGroupLink: payload.groupVoting,
       resultsUrl: responseData.resultsUrl,
-      count: its().length
+      count: shared
     });
     currentShareData = {
       boardId: responseData.boardRef,
@@ -592,9 +596,11 @@
       shareUrl: responseData.shareUrl,
       ownerFirstName: payload.ownerFirstName,
       note: payload.note,
-      itemCount: its().length
+      itemCount: shared
     };
-    pvb.dispatchEvent('pvb:shared', { count: its().length, resultsUrl: responseData.resultsUrl });
+    pvb.dispatchEvent('pvb:shared', { count: shared, resultsUrl: responseData.resultsUrl, skipped: skipped });
+    // The count is on pvb:shared (detail.skipped)
+    if (skipped && !src) pvb.dispatchEvent('pvb:info', { code: 'SHARE_SKIPPED' });
     if (currentShareData.links.length === 1 && currentShareData.links[0].kind === 'personal') {
       showSendScreen(currentShareData.links[0]);
     } else {

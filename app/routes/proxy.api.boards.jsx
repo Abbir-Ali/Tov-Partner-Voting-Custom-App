@@ -6,7 +6,7 @@ import {
   createBoard,
   countSharesToday,
 } from "../models/board.server.js";
-import { fetchVariants, checkEligibility } from "../services/products.server.js";
+import { fetchVariants, splitShareable } from "../services/products.server.js";
 import { creatorKey } from "../utils/tokens.server.js";
 import { buildOwnerResultsUrl, buildVoterUrl, buildGroupUrl } from "../utils/urls.server.js";
 import { recordEvent } from "../models/events.server.js";
@@ -127,16 +127,14 @@ export const action = async ({ request }) => {
     );
   }
 
-  // 4. Eligibility check
-  const ineligible = [];
-  for (const { variantId } of data.items) {
-    const reason = checkEligibility(variants.get(variantId), settings);
-    if (reason) ineligible.push({ variantId, reason });
-  }
-  if (ineligible.length > 0) {
+  // 4. Eligibility: share the rest and report what was left out; refuse only if nothing is left
+  const { items: shareable, skipped } = splitShareable(data.items, variants, settings);
+  if (shareable.length === 0) {
     log.error("board.create_rejected", { shop, code: "ineligible" });
-    return json({ error: { code: "ineligible", items: ineligible } }, 400);
+    return json({ error: { code: "ineligible", items: skipped } }, 400);
   }
+  if (skipped.length > 0) log.info("board.items_skipped", { shop, skipped: skipped.length });
+  data.items = shareable;
 
   // 5. Enrich items with productId and position
   data.items = data.items.map((item, i) => ({
@@ -187,6 +185,7 @@ export const action = async ({ request }) => {
     resultsUrl: buildOwnerResultsUrl({ shop, pathPrefix, shareToken, ownerToken }),
     expiresAt:  board.expiresAt,
     links,
+    skipped, // Pieces left out (excluded, sold out, gone); empty when all were shared
   };
 
   // Include group link when enabled (backward compat)
