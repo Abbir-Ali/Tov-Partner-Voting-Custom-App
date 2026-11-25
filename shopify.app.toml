@@ -344,6 +344,16 @@ name = "Voter Handles"
 type = "json"
 description = "Personal voter handles created with the board"
 
+[metaobjects.app.pvb_board.fields.source]
+name = "Source"
+type = "single_line_text_field"
+description = "Where the share started: drawer or list"
+
+[metaobjects.app.pvb_board.fields.list_ref]
+name = "List Ref"
+type = "single_line_text_field"
+description = "Public listRef of the wishlist list (source list only)"
+
 # -----------------------------------------------------------------------------
 # pvb_voter: One entry per voter, handle = voter token
 # -----------------------------------------------------------------------------

@@ -237,11 +237,14 @@
     var box = root.querySelector("[data-projects]");
     var draw = function () {
       if (!box || !box.isConnected) return;
-      if (!boards || !boards.length) {
+      // Shares made on this page come first (share chunk; the my-boards index lags)
+      var S = window.__pvbWlShare;
+      var all = S ? S.merge(boards || []) : boards || [];
+      if (!all.length) {
         box.innerHTML = '<p class="pvb-wl-muted">No shared boards yet.</p>';
         return;
       }
-      box.innerHTML = boards.map(function (b) {
+      box.innerHTML = all.slice(0, 5).map(function (b) {
         var names = b.voterNames && b.voterNames.length ? "Shared with " + b.voterNames.join(", ") : "Shared, waiting for votes";
         return '<div class="pvb-wl-project"><span><strong>' + esc(names) + "</strong> · " + pieces(b.itemCount || 0) + "</span>" +
           '<a class="pvb-wl-link" href="' + esc(b.resultsUrl) + '">View Results</a></div>';
@@ -289,10 +292,11 @@
       '<div class="pvb-wl-menu"><button class="pvb-wl-icon" aria-label="List options" aria-haspopup="true" aria-expanded="false" data-kebab>&#8942;</button>' +
       '<div class="pvb-wl-pop" hidden>' + shareBtns + '<button data-rename>Rename</button>' +
       (list.id === "default" ? "" : "<button data-delete>Delete</button>") + "</div></div>" : "";
+    var opinion = '<button class="pvb-wl-btn pvb-wl-ghost" data-share="opinion">Get a Second Opinion</button>';
     var html = '<div class="pvb-wl-bar"><button class="pvb-wl-back" data-back>&lsaquo; Back</button>' +
       '<label class="pvb-wl-sr" for="pvb-wl-switch">Switch list</label>' +
       '<select id="pvb-wl-switch" class="pvb-wl-select" data-switch>' + opts + "</select>" + kebab +
-      (list.items.length ? '<button class="pvb-wl-btn pvb-wl-all" data-all>Add All to Cart</button>' : "") + "</div>" +
+      (list.items.length ? opinion + '<button class="pvb-wl-btn pvb-wl-all" data-all>Add All to Cart</button>' : "") + "</div>" +
       '<p class="pvb-wl-muted" data-total>' + pieces(list.items.length) + "</p>" +
       '<p class="pvb-wl-note" role="status" data-note></p>';
     if (!list.items.length) {
@@ -307,7 +311,7 @@
           (loggedIn ? '<button class="pvb-wl-lists" data-lists>Lists</button>' : "") +
           '<button class="pvb-wl-btn pvb-wl-add" disabled>Add to Cart</button></div>';
       }).join("") + "</div>" +
-        '<button class="pvb-wl-btn pvb-wl-all-m" data-all>Add All to Cart</button>';
+        '<div class="pvb-wl-sticky">' + opinion + '<button class="pvb-wl-btn" data-all>Add All to Cart</button></div>';
     }
     root.innerHTML = html;
     var handles = list.items.map(function (it) { return it.handle; });
@@ -469,7 +473,8 @@
       extra().then(function (X) { X[act](list); }, function () { note("Try again."); });
     } else if (t.hasAttribute("data-share") && list) {
       var how = t.getAttribute("data-share");
-      t.closest(".pvb-wl-pop").hidden = true;
+      var pop2 = t.closest(".pvb-wl-pop");
+      if (pop2) pop2.hidden = true;
       share().then(function (S) { S[how](list); }, function () { note("Try again."); });
     }
     else if (t.classList.contains("pvb-wl-add")) {
@@ -503,7 +508,7 @@
     esc: esc, api: api, money: money, fetchProduct: fetchProduct, variantOf: variantOf, imgUrl: imgUrl,
     addToCart: addToCart, findList: findList, currentListId: currentListId, fillCard: fillCard,
     total: total, note: note, openLists: openLists, guestKey: GUEST_KEY,
-    pieces: pieces, renderList: renderList, go: go, extra: extra,
+    pieces: pieces, renderList: renderList, render: render, go: go, extra: extra,
     // Remember a confirmed variant (key "listId:variantId") for this browser session
     choose: function (key) {
       chosen[key] = true;

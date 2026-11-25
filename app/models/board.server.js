@@ -48,6 +48,8 @@ export function invalidateBoardCache(shop, handle) {
 
 // Letters, spaces, hyphens, apostrophes only (any script).
 const NAME_RE = /^[\p{L} '-]+$/u;
+// Wishlist listRef: base64url
+const LIST_REF_RE = /^[A-Za-z0-9_-]{8,32}$/;
 
 // Capitalize first letter if the whole string is lowercase
 function capitalizeIfAllLower(str) {
@@ -246,6 +248,11 @@ export function validateCreateInput(body, settings, { isLoggedIn = false } = {})
     }
   }
 
+  // source / listRef — analytics only; listRef is the list's public ref, logged-in owners only
+  data.source = body.source === "list" ? "list" : "drawer";
+  data.listRef = data.source === "list" && isLoggedIn && typeof body.listRef === "string" &&
+    LIST_REF_RE.test(body.listRef) ? body.listRef : null;
+
   // groupVoting — optional boolean, but disabled if 5 personal voters or if setting is off
   const maxPersonalVoters = 5;
   const voterCount = data.voterNames ? data.voterNames.length : 1;
@@ -342,6 +349,8 @@ export async function createBoard({ shop, data, customerId, settings }) {
     maxVoters: data.maxVoters ?? 5,
     items: itemsJson,
     voterHandles,
+    // Only list shares write these, so drawer boards never depend on the new fields
+    ...(data.source === "list" ? { source: "list", listRef: data.listRef ?? null } : {}),
   };
 
   try {

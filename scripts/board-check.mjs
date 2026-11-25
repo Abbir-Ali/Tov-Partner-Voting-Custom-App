@@ -30,6 +30,7 @@ const TEST_SHOP =
 const { getSettings } = await import("../app/models/settings.server.js");
 const {
   createBoard,
+  validateCreateInput,
   getBoardByShareToken,
   getBoardByOwnerToken,
   getBoardByGroupToken,
@@ -99,6 +100,8 @@ async function main() {
       creatorKey: randomBytes(16).toString("hex"),
       groupVoting: true,
       maxVoters: 5,
+      source: "list",
+      listRef: "boardCheckRef123",
     };
     const result = await createBoard({ shop: TEST_SHOP, data, customerId: null, settings });
     if (!result.board) throw new Error("No board returned");
@@ -149,6 +152,32 @@ async function main() {
 
   // Test 2: Load by various tokens
   console.log("\n📦 Test 2: Load by various tokens...");
+
+  // Board from a wishlist list keeps source and listRef
+  await runTest("board stores source and listRef", async () => {
+    const raw = await getByHandle(admin, "pvb_board", shareToken);
+    if (raw.source !== "list" || raw.listRef !== "boardCheckRef123") {
+      throw new Error(`Got source=${raw.source} listRef=${raw.listRef}`);
+    }
+  });
+
+  // listRef is kept only for logged-in list shares with a valid ref
+  await runTest("validate source and listRef", async () => {
+    const base = { ownerFirstName: "Sam", voterNames: ["Alex"], items: [{ variantId: "1" }] };
+    const cases = [
+      [{ ...base, source: "list", listRef: "abcDEF_123-xyz" }, true, "list", "abcDEF_123-xyz"],
+      [{ ...base, source: "list", listRef: "bad ref!" }, true, "list", null],
+      [{ ...base, source: "list", listRef: "abcDEF_123-xyz" }, false, "list", null],
+      [{ ...base, source: "other", listRef: "abcDEF_123-xyz" }, true, "drawer", null],
+      [base, true, "drawer", null],
+    ];
+    for (const [body, isLoggedIn, source, listRef] of cases) {
+      const { data } = validateCreateInput({ ...body, ownerEmail: "t@example.com" }, settings, { isLoggedIn });
+      if (data.source !== source || data.listRef !== listRef) {
+        throw new Error(`Expected ${source}/${listRef}, got ${data.source}/${data.listRef}`);
+      }
+    }
+  });
 
   await runTest("load by shareToken", async () => {
     const loaded = await getBoardByShareToken(TEST_SHOP, shareToken);
