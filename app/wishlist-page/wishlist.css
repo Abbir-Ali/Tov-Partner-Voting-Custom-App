@@ -1,5 +1,5 @@
 /* Wishlist page. Scoped to .pvb-wl and .pvb-wl-modal so the theme is untouched. */
-.pvb-wl,.pvb-wl-modal{--c:#FEFBF6;--s:#F1ECE5;--t:#82736C;--n:#3F3D3E;--pvb-heart:#b15a63;font-family:Montserrat,Helvetica,Arial,sans-serif;color:var(--n)}
+.pvb-wl,.pvb-wl-modal,.pvb-wx{--c:#FEFBF6;--s:#F1ECE5;--t:#82736C;--n:#3F3D3E;--pvb-heart:#b15a63;font-family:Montserrat,Helvetica,Arial,sans-serif;color:var(--n)}
 .pvb-wl{background:var(--c);max-width:1200px;margin:0 auto;padding:32px 16px 64px;min-height:60vh}
 .pvb-wl *,.pvb-wl-modal *{box-sizing:border-box}
 .pvb-wl-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;border-bottom:1px solid #e3dbd2;padding-bottom:16px;margin-bottom:24px}
@@ -51,6 +51,8 @@
 .pvb-wl-item .pvb-wl-btn{margin-top:auto;width:100%;padding:0 10px}
 .pvb-wl-lists{align-self:flex-start;background:none;border:0;padding:4px 0;margin:0 0 6px;font:700 11px Montserrat,Helvetica,Arial,sans-serif;text-transform:uppercase;letter-spacing:.045em;color:var(--n);text-decoration:underline;cursor:pointer}
 .pvb-wl-all-m{display:none}
+.pvb-wl-change{background:none;border:0;padding:0;margin-left:4px;font:600 12px Montserrat,Helvetica,Arial,sans-serif;color:var(--n);text-decoration:underline;cursor:pointer}
+.pvb-wl-n{margin:-16px 0 20px}
 .pvb-wl-x{position:absolute;top:14px;left:14px;z-index:2;width:30px;height:30px;border-radius:50%;border:0;background:var(--c);color:var(--pvb-heart);font-size:20px;line-height:1;cursor:pointer}
 .is-loading .pvb-wl-img,.is-loading .pvb-wl-ptitle,.is-loading .pvb-wl-price{background:#e9e2da;border-radius:8px;animation:pvbwl 1.2s ease-in-out infinite}
 @keyframes pvbwl{50%{opacity:.5}}

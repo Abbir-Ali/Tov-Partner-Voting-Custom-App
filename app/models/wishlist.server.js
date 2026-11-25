@@ -386,6 +386,71 @@ export async function addItem(admin, customerId, item, listId = "default", maxIt
 }
 
 /**
+ * Change the saved variant of an item in one list (Select Variant).
+ * The new variant must belong to the same product (caller looks it up).
+ * Same variant is a no-op. If the list already has the new variant,
+ * the old entry is dropped (no duplicates).
+ * @param {Object} admin - Admin client
+ * @param {string} customerId - Customer GID
+ * @param {string} listId - List ID
+ * @param {string} variantId - Saved variant ID
+ * @param {string} newVariantId - Chosen variant ID
+ * @param {string} newProductId - Product of the chosen variant (numeric)
+ * @returns {Promise<{ok: boolean, data?: Object, error?: string}>}
+ */
+export async function changeVariant(admin, customerId, listId, variantId, newVariantId, newProductId) {
+  const vid = String(variantId);
+  const nvid = String(newVariantId);
+  if (!REAL_ID_PATTERN.test(nvid)) return { ok: false, error: "INVALID_ITEM" };
+  if (vid === nvid) return { ok: true, data: { changed: false, listId } };
+
+  const release = await acquireLock(`wishlist:${customerId}`);
+
+  try {
+    let lastError;
+
+    for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
+      const { data: wishlist, compareDigest } = await getWishlistWithDigest(admin, customerId);
+      if (!isValidWishlistShape(wishlist)) return { ok: false, error: "LIST_NOT_FOUND" };
+
+      const list = wishlist.lists.find((l) => l.id === listId);
+      if (!list) return { ok: false, error: "LIST_NOT_FOUND" };
+
+      const item = list.items.find((it) => it.variantId === vid);
+      if (!item) return { ok: false, error: "ITEM_NOT_FOUND" };
+      if (String(item.productId) !== String(newProductId)) return { ok: false, error: "VARIANT_MISMATCH" };
+
+      const duplicate = list.items.some((it) => it.variantId === nvid);
+      list.items = duplicate
+        ? list.items.filter((it) => it.variantId !== vid)
+        : list.items.map((it) => (it.variantId === vid ? { ...it, variantId: nvid } : it));
+      list.updatedAt = new Date().toISOString();
+
+      const result = await setWishlistWithDigest(admin, customerId, wishlist, compareDigest);
+
+      if (result.ok) {
+        log.info("wishlist.variant_changed", { listId, merged: duplicate });
+        return { ok: true, data: { changed: true, merged: duplicate, listId, productId: String(item.productId) } };
+      }
+
+      if (result.error === "DIGEST_MISMATCH") {
+        lastError = "DIGEST_MISMATCH";
+        log.warn("wishlist.digest_mismatch", { attempt: attempt + 1 });
+        continue;
+      }
+
+      lastError = result.error;
+      break;
+    }
+
+    log.error("wishlist.change_variant_failed", { error: lastError });
+    return { ok: false, error: failCode(lastError) };
+  } finally {
+    release();
+  }
+}
+
+/**
  * Remove an item from a list. Idempotent: returns removed: false if not present.
  * @param {Object} admin - Admin client
  * @param {string} customerId - Customer GID

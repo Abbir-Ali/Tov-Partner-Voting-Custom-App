@@ -1,7 +1,8 @@
 import { authenticate } from "../shopify.server.js";
 import { getAdminClient } from "../services/admin-token.server.js";
 import { getSettings } from "../models/settings.server.js";
-import { addItem, removeItem, updateSaverIndex, isInAnyList } from "../models/wishlist.server.js";
+import { addItem, removeItem, changeVariant, updateSaverIndex, isInAnyList } from "../models/wishlist.server.js";
+import { fetchVariants } from "../services/products.server.js";
 import { withTiming } from "../lib/timing.server.js";
 import { checkWrite } from "../lib/rate-limit.server.js";
 import { log } from "../utils/log.server.js";
@@ -45,8 +46,13 @@ function json(body, status = 200, extraHeaders = {}) {
 
 // POST /apps/board/wishlist/item - add item
 // DELETE /apps/board/wishlist/item - remove item
+// PATCH /apps/board/wishlist/item - change saved variant (Select Variant)
 export const action = async ({ request }) => {
   const method = request.method;
+
+  if (method === "PATCH") {
+    return handleChange(request);
+  }
 
   if (method === "POST") {
     return handleAdd(request);
@@ -59,7 +65,7 @@ export const action = async ({ request }) => {
   return json(
     { ok: false, error: "method_not_allowed", code: "METHOD_NOT_ALLOWED" },
     405,
-    { Allow: "POST, DELETE" }
+    { Allow: "POST, DELETE, PATCH" }
   );
 };
 
@@ -264,5 +270,99 @@ async function handleRemove(request) {
     }
 
     return json({ ok: true, data: result.data });
+  });
+}
+
+const CHANGE_STATUS = {
+  LIST_NOT_FOUND: 404,
+  ITEM_NOT_FOUND: 404,
+  VARIANT_MISMATCH: 400,
+  INVALID_ITEM: 400,
+  CONFLICT_RETRY: 409,
+  UPSTREAM: 503,
+};
+
+// Body { listId, variantId, newVariantId }. The new variant must exist and
+// belong to the same product. Lock + compareDigest live in the model.
+async function handleChange(request) {
+  return withTiming("PATCH /wishlist/item", async () => {
+    await authenticate.public.appProxy(request);
+
+    const url = new URL(request.url);
+    const shop = url.searchParams.get("shop") ?? "";
+    const customerId = url.searchParams.get("logged_in_customer_id") || null;
+
+    if (!shop) return json({ ok: false, error: "setup", code: "SETUP" }, 503);
+    if (!customerId) return json({ ok: false, error: "not_logged_in", code: "AUTH_GUEST" }, 401);
+    if (!checkWrite(customerId)) {
+      log.warn("wishlist.rate_limited");
+      return json({ ok: false, error: "rate_limited", code: "RATE_LIMITED" }, 429);
+    }
+
+    const contentType = request.headers.get("content-type") ?? "";
+    if (!contentType.includes("application/json")) {
+      return json({ ok: false, error: "invalid", code: "INVALID_CONTENT_TYPE" }, 400);
+    }
+
+    let body;
+    try {
+      const rawText = await request.text();
+      if (new TextEncoder().encode(rawText).length > MAX_BODY_BYTES) {
+        return json({ ok: false, error: "invalid", code: "BODY_TOO_LARGE" }, 400);
+      }
+      body = JSON.parse(rawText);
+    } catch {
+      return json({ ok: false, error: "invalid", code: "INVALID_JSON" }, 400);
+    }
+    if (!isPlainObject(body)) return json({ ok: false, error: "invalid", code: "INVALID_JSON" }, 400);
+
+    const vid = toNumeric(body.variantId);
+    const newVid = toNumeric(body.newVariantId);
+    const listId = body.listId || "default";
+    if (!vid || !ID_PATTERN.test(vid)) {
+      return json({ ok: false, error: "invalid", code: "INVALID_ITEM", field: "variantId" }, 400);
+    }
+    if (!newVid || !ID_PATTERN.test(newVid)) {
+      return json({ ok: false, error: "invalid", code: "INVALID_ITEM", field: "newVariantId" }, 400);
+    }
+    if (!LIST_ID_PATTERN.test(listId)) {
+      return json({ ok: false, error: "invalid", code: "INVALID_ITEM", field: "listId" }, 400);
+    }
+
+    try {
+      const admin = await getAdminClient(shop);
+      const settings = await getSettings(shop);
+      if (!settings.enabled) return json({ ok: false, error: "disabled", code: "DISABLED" }, 404);
+
+      // Unknown variant: 400 before touching the wishlist
+      let newPid = null;
+      if (newVid !== vid) {
+        const gid = `gid://shopify/ProductVariant/${newVid}`;
+        const variants = await fetchVariants(admin, [gid]);
+        newPid = toNumeric(variants.get(gid)?.productId);
+        if (!newPid) return json({ ok: false, error: "VARIANT_NOT_FOUND", code: "VARIANT_NOT_FOUND" }, 400);
+      }
+
+      const customerGid = `gid://shopify/Customer/${customerId}`;
+      const result = await changeVariant(admin, customerGid, listId, vid, newVid, newPid);
+      if (!result.ok) {
+        return json({ ok: false, error: result.error, code: result.error }, CHANGE_STATUS[result.error] || 400);
+      }
+
+      // Saver index follows the variant (async, after response)
+      if (result.data.changed) {
+        const pid = result.data.productId;
+        updateSaverIndex(admin, pid, customerGid, newVid, "add").catch(() => {});
+        isInAnyList(admin, customerGid, vid).then(({ inAnyList }) => {
+          if (!inAnyList) updateSaverIndex(admin, pid, customerGid, vid, "remove").catch(() => {});
+        }).catch(() => {});
+      }
+
+      return json({ ok: true, data: result.data });
+    } catch (err) {
+      if (err instanceof Response) throw err;
+      log.error("wishlist.change_upstream", { code: err?.code || "unknown" });
+      return json({ ok: false, error: "upstream", code: "UPSTREAM" }, 503);
+    }
   });
 }

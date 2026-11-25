@@ -54,8 +54,7 @@
       '<h2 id="pvb-pk-h">Add to List</h2>' +
       '<p class="pvb-pk-t">' + esc(item.title) + (item.variantTitle ? '<span>' + esc(item.variantTitle) + '</span>' : '') + '</p>' +
       '<ul class="pvb-pk-l"></ul>' +
-      '<form class="pvb-pk-n"><input maxlength="40" placeholder="Create New List" aria-label="New list name" disabled>' +
-      '<button class="pvb-pk-b pvb-pk-g" type="submit" disabled>Create</button></form>' +
+      '<div class="pvb-pk-c"></div>' +
       '<p class="pvb-pk-e" role="alert"></p>' +
       '<div class="pvb-pk-a"><button class="pvb-pk-b pvb-pk-g" type="button" data-x>Cancel</button>' +
       '<button class="pvb-pk-b" type="button" data-ok disabled>Add to List</button></div></div>';
@@ -75,7 +74,6 @@
     var lists = [];
     var has = {};
     var touched = {};
-    var tmpId = 0;
 
     function find(id) { return lists.filter(function (l) { return l.id === id; })[0]; }
 
@@ -126,7 +124,15 @@
     pvb._server.lazy().then(function (L) {
       if (!wrap) return;
       merge(L.getLists(vid));
-      wrap.querySelectorAll('form input, form button').forEach(function (x) { x.disabled = false; });
+      // Create New List lives in the lazy chunk (keeps this bundle small)
+      L.createForm(wrap.querySelector('.pvb-pk-c'), {
+        rows: function (v) { if (v) lists = v; return lists; },
+        draw: draw,
+        err: function (t) { err.textContent = t; },
+        has: has,
+        touched: touched,
+        alive: function () { return !!wrap; }
+      });
       var first = ul.querySelector('input');
       if (first) first.focus();
       Promise.resolve(item.pending).then(function (r) {
@@ -142,38 +148,6 @@
         return api('wishlist/list?variantId=' + encodeURIComponent(vid)).then(function (d) {
           if (wrap && d.ok && d.data) merge(d.data.lists);
         });
-      });
-    });
-
-    // Optimistic create: the row shows at once with "Saving…"
-    wrap.querySelector('form').addEventListener('submit', function (e) {
-      e.preventDefault();
-      var input = e.target.querySelector('input');
-      var name = input.value.trim();
-      if (!name) return;
-      var row = { id: 'tmp' + (++tmpId), name: name, count: 0, checked: true, pending: true };
-      lists.push(row);
-      input.value = '';
-      err.textContent = '';
-      draw();
-      api('wishlist/list', 'POST', { name: name }).then(function (d) {
-        if (!wrap) return;
-        if (!d.ok || !d.data || !d.data.list) {
-          lists = lists.filter(function (l) { return l !== row; });
-          err.textContent = d.error === 'LIST_NAME_TAKEN' ? 'You already have a list with that name.' :
-            d.error === 'LIST_LIMIT' ? 'You have reached the list limit.' : 'Use 1 to 40 characters.';
-          draw();
-          return;
-        }
-        // The background refresh may already show this list: keep one row
-        lists = lists.filter(function (l) { return l === row || l.id !== d.data.list.id; });
-        row.id = d.data.list.id;
-        row.name = d.data.list.name;
-        row.pending = false;
-        has[row.id] = false;
-        touched[row.id] = true;
-        pvb._server.lazy().then(function (L) { L.addList(row.id, row.name); });
-        draw();
       });
     });
 

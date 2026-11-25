@@ -34,6 +34,7 @@ import { fetchVariants } from "../services/products.server.js";
 import { VOTE_JS, VOTE_CSS } from "../vote-page/dist/vote-assets.server.js";
 import { RESULTS_JS, RESULTS_CSS } from "../results-page/dist/results-assets.server.js";
 import { WISHLIST_JS, WISHLIST_CSS } from "../wishlist-page/dist/wishlist-assets.server.js";
+import { WISHLIST_EXTRA_JS, WISHLIST_EXTRA_VERSION } from "../wishlist-page/dist/wishlist-extra-assets.server.js";
 import { getWishlist } from "../models/wishlist.server.js";
 import { AVATAR_SPRITE, AVATAR_BG } from "../models/avatars.shared.js";
 import { checkEligibility } from "../services/products.server.js";
@@ -453,7 +454,7 @@ async function buildWishlistPage({ url, admin, shopName }) {
     lists = [{ id: "default", name: "My Wishlist", items: [] }];
   }
 
-  const dataBase64 = encodeDataAsBase64({ loggedIn: !!customerId, shopName, lists });
+  const dataBase64 = encodeDataAsBase64({ loggedIn: !!customerId, shopName, lists, extraV: WISHLIST_EXTRA_VERSION });
 
   return `<meta name="robots" content="noindex,nofollow">
 {% raw %}<style>${WISHLIST_CSS}</style>{% endraw %}
@@ -495,6 +496,20 @@ export const loader = async ({ request, params }) => {
       headers: NO_STORE,
     });
   };
+
+  // Route: wishlist lazy chunk (Select Variant, product view). Versioned URL, so cache long.
+  if (splat === "wishlist/extra.js") {
+    // Only the current version, so a stale instance never caches old code under a new URL
+    if (url.searchParams.get("v") !== WISHLIST_EXTRA_VERSION) {
+      return new Response("Not found", { status: 404, headers: NO_STORE });
+    }
+    return new Response(WISHLIST_EXTRA_JS, {
+      headers: {
+        "Content-Type": "application/javascript; charset=utf-8",
+        "Cache-Control": "public, max-age=31536000, immutable",
+      },
+    });
+  }
 
   // Route: wishlist -> wishlist page inside the theme layout
   if (splat === "wishlist" || splat === "wishlist/") {
