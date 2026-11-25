@@ -26,8 +26,12 @@
   var products = {};
   var pending = {};
   var boards = null;
-  var lastFocus = null;
-  var closeModal = null;
+  // Variants confirmed via Select Variant this visit; scroll of View B before View C
+  var CHOSEN_KEY = "pvb:wl-chosen";
+  var chosen = {};
+  try { chosen = JSON.parse(sessionStorage.getItem(CHOSEN_KEY) || "{}") || {}; } catch (e) { chosen = {}; }
+  var scrollB = 0;
+  var extraLoad = null;
 
   document.title = "My Wishlist | " + (root.getAttribute("data-shop") || data.shopName || "");
 
@@ -130,22 +134,47 @@
     return new URLSearchParams(location.search).get("list");
   }
 
-  function go(listId) {
-    var url = location.pathname + (listId ? "?list=" + encodeURIComponent(listId) : "");
+  function go(listId, handle) {
+    var url = location.pathname + (listId ? "?list=" + encodeURIComponent(listId) : "") +
+      (handle ? "&item=" + encodeURIComponent(handle) : "");
+    if (handle) scrollB = window.scrollY;
     history.pushState({ list: listId || null }, "", url);
     render();
     window.scrollTo(0, 0);
   }
 
+  // Select Variant popup and View C live in a lazy chunk (served by the app)
+  function extra() {
+    if (!extraLoad) {
+      extraLoad = new Promise(function (resolve, reject) {
+        var sc = document.createElement("script");
+        sc.src = shopRoot + "apps/board/wishlist/extra.js?v=" + (data.extraV || "");
+        sc.onload = function () { resolve(window.__pvbWlExtra); };
+        sc.onerror = function () { extraLoad = null; reject(new Error("load")); };
+        document.head.appendChild(sc);
+      });
+    }
+    return extraLoad;
+  }
+
   window.addEventListener("popstate", function () {
-    if (closeModal) closeModal();
+    var back = !new URLSearchParams(location.search).get("item");
     render();
+    // Back from View C: keep View B where it was (cards have fixed heights)
+    if (back && currentListId()) window.scrollTo(0, scrollB);
   });
 
   function render() {
     var id = currentListId();
     var list = id ? findList(id) : null;
-    if (list) renderList(list);
+    var handle = new URLSearchParams(location.search).get("item");
+    if (list && handle) {
+      root.innerHTML = '<p class="pvb-wl-muted">Loading…</p>';
+      extra().then(function (X) { X.view(list, handle); }, function () {
+        history.replaceState({ list: list.id }, "", location.pathname + "?list=" + encodeURIComponent(list.id));
+        renderList(list);
+      });
+    } else if (list) renderList(list);
     else renderLists();
   }
 
@@ -157,7 +186,8 @@
 
   function renderLists() {
     var who = loggedIn ? root.getAttribute("data-first-name") || "" : "Guest Shopper";
-    var html = header("My Wishlist", '<span class="pvb-wl-who">' + esc(who) + "</span>");
+    var html = header("My Wishlist", '<span class="pvb-wl-who">' + esc(who) + "</span>") +
+      '<p class="pvb-wl-muted pvb-wl-n">' + lists.length + (lists.length === 1 ? " list" : " lists") + "</p>";
     html += '<div class="pvb-wl-cards">';
     lists.forEach(function (l) {
       var thumbs = l.items.slice(0, 2).map(function (it) {
@@ -250,9 +280,10 @@
       '<label class="pvb-wl-sr" for="pvb-wl-switch">Switch list</label>' +
       '<select id="pvb-wl-switch" class="pvb-wl-select" data-switch>' + opts + "</select>" + kebab +
       (list.items.length ? '<button class="pvb-wl-btn pvb-wl-all" data-all>Add All to Cart</button>' : "") + "</div>" +
+      '<p class="pvb-wl-muted" data-total>' + pieces(list.items.length) + "</p>" +
       '<p class="pvb-wl-note" role="status" data-note></p>';
     if (!list.items.length) {
-      html += '<div class="pvb-wl-empty"><p>This list is empty.<br>Start by saving pieces you love.</p>' +
+      html += '<div class="pvb-wl-empty"><p>This list is empty. Browse pieces you love.</p>' +
         '<a class="pvb-wl-btn" href="' + shopRoot + 'collections/all">Browse Pieces</a></div>';
     } else {
       html += '<div class="pvb-wl-grid">' + list.items.map(function (it) {
@@ -271,7 +302,19 @@
       root.querySelectorAll(".pvb-wl-item").forEach(function (c) {
         if (c.getAttribute("data-handle") === h) fillCard(c);
       });
+    }).then(function () { total(list); });
+  }
+
+  // "N pieces · $total" (in-stock saved variants, shop currency)
+  function total(list) {
+    var el = root.querySelector("[data-total]");
+    if (!el) return;
+    var sum = 0;
+    list.items.forEach(function (it) {
+      var v = variantOf(products[it.handle], it.variantId);
+      if (v && v.available) sum += v.price;
     });
+    el.textContent = pieces(list.items.length) + " · " + money(sum);
   }
 
   function fillCard(card) {
@@ -286,15 +329,20 @@
     }
     var src = imgUrl(p, v);
     var url = shopRoot + "products/" + p.handle + (v ? "?variant=" + v.id : "");
-    card.querySelector(".pvb-wl-img").innerHTML = src ? '<a href="' + esc(url) + '"><img src="' + esc(src) + '" alt="' + esc(p.title) + '" loading="lazy"></a>' : "";
-    card.querySelector(".pvb-wl-ptitle").innerHTML = '<a href="' + esc(url) + '">' + esc(p.title) + "</a>";
-    card.querySelector(".pvb-wl-var").textContent = v && v.title !== "Default Title" ? v.title : "";
+    card.querySelector(".pvb-wl-img").innerHTML = src ? '<a data-view href="' + esc(url) + '"><img src="' + esc(src) + '" alt="' + esc(p.title) + '" loading="lazy"></a>' : "";
+    card.querySelector(".pvb-wl-ptitle").innerHTML = '<a data-view href="' + esc(url) + '">' + esc(p.title) + "</a>";
+    var multi = p.variants.length > 1;
+    card.querySelector(".pvb-wl-var").innerHTML = esc(v && v.title !== "Default Title" ? v.title : "") +
+      (multi ? ' <button class="pvb-wl-change" data-select>Change</button>' : "");
     var price = v ? v.price : p.price;
     var cmp = v ? v.compare_at_price : p.compare_at_price;
     card.querySelector(".pvb-wl-price").innerHTML = esc(money(price)) + (cmp > price ? " <s>" + esc(money(cmp)) + "</s>" : "");
     var ok = !!(v && v.available);
-    btn.disabled = !ok;
-    btn.textContent = ok ? "Add to Cart" : "Out of Stock";
+    // Several variants: choose first (the saved one is preselected)
+    var pick = multi && !chosen[currentListId() + ":" + card.getAttribute("data-vid")];
+    btn.disabled = !ok && !pick;
+    btn.textContent = pick ? "Select Variant" : ok ? "Add to Cart" : "Out of Stock";
+    btn.toggleAttribute("data-select", pick);
     card.setAttribute("data-ok", ok ? "1" : "0");
   }
 
@@ -378,77 +426,16 @@
     render();
   });
 
-  // ---------- modal (custom, focus trap, Escape) ----------
-
-  function modal(title, bodyHtml, confirmLabel, onConfirm) {
-    lastFocus = document.activeElement;
-    var wrap = document.createElement("div");
-    wrap.className = "pvb-wl-modal";
-    wrap.innerHTML = '<div class="pvb-wl-dialog" role="dialog" aria-modal="true" aria-labelledby="pvb-wl-mt">' +
-      '<h2 id="pvb-wl-mt" class="pvb-wl-sub">' + esc(title) + "</h2>" + bodyHtml +
-      '<p class="pvb-wl-err" role="alert"></p><div class="pvb-wl-actions">' +
-      '<button class="pvb-wl-btn pvb-wl-ghost" data-cancel>Cancel</button>' +
-      '<button class="pvb-wl-btn" data-ok>' + esc(confirmLabel) + "</button></div></div>";
-    document.body.appendChild(wrap);
-    var close = function () {
-      closeModal = null;
-      wrap.remove();
-      document.removeEventListener("keydown", onKey, true);
-      if (lastFocus && lastFocus.focus) lastFocus.focus();
-    };
-    var onKey = function (e) {
-      if (e.key === "Escape") { e.preventDefault(); close(); return; }
-      if (e.key !== "Tab") return;
-      var f = wrap.querySelectorAll("button, input");
-      var first = f[0];
-      var last = f[f.length - 1];
-      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
-    };
-    document.addEventListener("keydown", onKey, true);
-    closeModal = close;
-    wrap.addEventListener("click", function (e) {
-      if (e.target === wrap || e.target.closest("[data-cancel]")) close();
-      else if (e.target.closest("[data-ok]")) {
-        var okBtn = e.target.closest("[data-ok]");
-        if (okBtn.disabled) return;
-        okBtn.disabled = true;
-        okBtn.textContent = "Saving…";
-        onConfirm(wrap, function () { close(); }, function () {
-          okBtn.disabled = false;
-          okBtn.textContent = confirmLabel;
-        });
-      }
-    });
-    (wrap.querySelector("input") || wrap.querySelector("[data-ok]")).focus();
-  }
-
-  function renameList(list) {
-    modal("Rename List", '<input class="pvb-wl-input" maxlength="40" aria-label="List name" value="' + esc(list.name) + '">', "Save", function (w, close, retry) {
-      var name = w.querySelector("input").value.trim();
-      api("wishlist/list", "PATCH", { id: list.id, name: name }).then(function (d) {
-        if (d.ok) { list.name = name; close(); renderList(list); return; }
-        w.querySelector(".pvb-wl-err").textContent = d.error === "LIST_NAME_TAKEN" ? "You already have a list with that name." : "Use 1 to 40 characters.";
-        retry();
-      });
-    });
-  }
-
-  function deleteList(list) {
-    var text = 'Delete "' + list.name + '"? Its ' + pieces(list.items.length) + " will be removed.";
-    modal("Delete List", "<p>" + esc(text) + "</p>", "Delete", function (w, close, retry) {
-      api("wishlist/list", "DELETE", { id: list.id }).then(function (d) {
-        if (!d.ok) { w.querySelector(".pvb-wl-err").textContent = "Could not delete. Try again."; retry(); return; }
-        lists = lists.filter(function (l) { return l.id !== list.id; });
-        close();
-        go(null);
-      });
-    });
-  }
-
   // ---------- events ----------
 
   root.addEventListener("click", function (e) {
+    // Card image/title: in-page product view (new tab still opens the PDP)
+    var a = e.target.closest("a[data-view]");
+    if (a && !e.metaKey && !e.ctrlKey) {
+      e.preventDefault();
+      go(currentListId(), a.closest(".pvb-wl-item").getAttribute("data-handle"));
+      return;
+    }
     var t = e.target.closest("button");
     if (!t) return;
     var list = findList(currentListId());
@@ -461,8 +448,13 @@
       var pop = t.nextElementSibling;
       pop.hidden = !pop.hidden;
       t.setAttribute("aria-expanded", String(!pop.hidden));
-    } else if (t.hasAttribute("data-rename") && list) renameList(list);
-    else if (t.hasAttribute("data-delete") && list) deleteList(list);
+    } else if (t.hasAttribute("data-select")) {
+      extra().then(function (X) { X.select(t.closest(".pvb-wl-item"), t); }, function () { note("Try again."); });
+    } else if ((t.hasAttribute("data-rename") || t.hasAttribute("data-delete")) && list) {
+      // Rename/Delete modal lives in the lazy chunk
+      var act = t.hasAttribute("data-rename") ? "rename" : "remove";
+      extra().then(function (X) { X[act](list); }, function () { note("Try again."); });
+    }
     else if (t.classList.contains("pvb-wl-add")) {
       t.disabled = true;
       addToCart([t.closest(".pvb-wl-item").getAttribute("data-vid")]).then(function (ok) {
@@ -472,6 +464,13 @@
     }
   });
 
+  // Warm the lazy chunk on intent (hover/focus/touch on its triggers)
+  ["pointerover", "focusin", "touchstart"].forEach(function (ev) {
+    root.addEventListener(ev, function (e) {
+      if (!extraLoad && e.target.closest && e.target.closest("[data-select], a[data-view], [data-kebab]")) extra().catch(function () {});
+    }, { passive: true });
+  });
+
   root.addEventListener("change", function (e) {
     if (e.target.hasAttribute("data-switch")) go(e.target.value);
   });
@@ -479,6 +478,21 @@
   root.addEventListener("submit", function (e) {
     if (e.target.hasAttribute("data-create")) { e.preventDefault(); createList(e.target); }
   });
+
+  // Internals for wishlist-extra.js
+  window.__pvbWl = {
+    root: root, data: data, loggedIn: loggedIn, shopRoot: shopRoot, products: products, chosen: chosen,
+    esc: esc, api: api, money: money, fetchProduct: fetchProduct, variantOf: variantOf, imgUrl: imgUrl,
+    addToCart: addToCart, findList: findList, currentListId: currentListId, fillCard: fillCard,
+    total: total, note: note, openLists: openLists, guestKey: GUEST_KEY,
+    pieces: pieces, renderList: renderList, go: go,
+    // Remember a confirmed variant (key "listId:variantId") for this browser session
+    choose: function (key) {
+      chosen[key] = true;
+      try { sessionStorage.setItem(CHOSEN_KEY, JSON.stringify(chosen)); } catch (e) { /* ignore */ }
+    },
+    dropList: function (id) { lists = lists.filter(function (l) { return l.id !== id; }); }
+  };
 
   history.replaceState({ list: currentListId() }, "", location.href);
   render();

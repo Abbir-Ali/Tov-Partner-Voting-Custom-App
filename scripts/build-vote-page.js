@@ -4,12 +4,14 @@
  *   app/vote-page/dist/vote-assets.server.js (limit 24 KB)
  *   app/results-page/dist/results-assets.server.js (limit 15 KB)
  *   app/wishlist-page/dist/wishlist-assets.server.js (JS limit 15 KB)
+ *   app/wishlist-page/dist/wishlist-extra-assets.server.js (lazy chunk, 12 KB)
  */
 
 /* global Buffer, process */
 
 import * as esbuild from "esbuild";
 import { writeFileSync, mkdirSync } from "fs";
+import { createHash } from "crypto";
 import { fileURLToPath } from "url";
 import { dirname, join } from "path";
 
@@ -30,6 +32,8 @@ const WISHLIST_PAGE_DIR = join(ROOT, "app", "wishlist-page");
 const WISHLIST_DIST_DIR = join(WISHLIST_PAGE_DIR, "dist");
 const WISHLIST_JS_LIMIT = 15000; // page JS budget (H12c2)
 const WISHLIST_SIZE_LIMIT = 22000; // JS + CSS
+// Lazy chunk (Select Variant popup + product view), served from /apps/board/wishlist/extra.js
+const WISHLIST_EXTRA_LIMIT = 12000;
 
 // Escape for JS template string
 const escapeForTemplate = (str) =>
@@ -103,6 +107,38 @@ export const ${exportName}_ASSETS_SIZE = ${totalSize};
   return { jsSize, cssSize, totalSize };
 }
 
+// Lazy JS-only chunk; CSS is inside the JS. Exports the code and a short hash for cache busting.
+async function buildExtra() {
+  const result = await esbuild.build({
+    entryPoints: [join(WISHLIST_PAGE_DIR, "wishlist-extra.js")],
+    bundle: true,
+    minify: true,
+    write: false,
+    format: "iife",
+    target: ["es2020"],
+  });
+  const code = result.outputFiles[0].text;
+  const size = Buffer.byteLength(code, "utf8");
+  console.log(`wishlist-extra.js: ${size.toLocaleString()} bytes (limit ${WISHLIST_EXTRA_LIMIT.toLocaleString()})`);
+  if (size > WISHLIST_EXTRA_LIMIT) {
+    console.error(`Build failed: wishlist-extra size ${size} exceeds limit ${WISHLIST_EXTRA_LIMIT}`);
+    process.exit(1);
+  }
+  const hash = createHash("sha256").update(code).digest("hex").slice(0, 10);
+  writeFileSync(
+    join(WISHLIST_DIST_DIR, "wishlist-extra-assets.server.js"),
+    `/**
+ * Wishlist extra chunk (auto-generated). Do not edit by hand.
+ */
+
+` +
+      `export const WISHLIST_EXTRA_JS = \`${escapeForTemplate(code)}\`;
+
+export const WISHLIST_EXTRA_VERSION = "${hash}";
+`
+  );
+}
+
 async function build() {
   console.log("Building vote page...");
   await buildPage("vote", VOTE_PAGE_DIR, VOTE_DIST_DIR, VOTE_SIZE_LIMIT, VOTE_SIZE_WARN);
@@ -112,6 +148,9 @@ async function build() {
 
   console.log("Building wishlist page...");
   await buildPage("wishlist", WISHLIST_PAGE_DIR, WISHLIST_DIST_DIR, WISHLIST_SIZE_LIMIT, null, WISHLIST_JS_LIMIT);
+
+  console.log("Building wishlist extra chunk...");
+  await buildExtra();
 
   console.log("All builds complete");
 }

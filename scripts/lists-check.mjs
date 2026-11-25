@@ -20,6 +20,7 @@ import {
   removeEverywhere,
   isInAnyList,
   mergeItems,
+  changeVariant,
 } from "../app/models/wishlist.server.js";
 import { getByHandle } from "../app/lib/store.server.js";
 import { getSettings } from "../app/models/settings.server.js";
@@ -475,6 +476,44 @@ async function runTests() {
     if (has[created.data.list.id] !== true) throw new Error("new list should be has:true");
     const plain = await getLists(admin, CUSTOMER_ID);
     if ("has" in plain.data.lists[0]) throw new Error("has should be absent without variantId");
+  })) { passed++; } else { failed++; }
+
+  // Test 22: change the saved variant (Select Variant)
+  if (await test("changeVariant swaps the variant in one list", async () => {
+    await resetWishlist();
+    const item = { variantId: "9990000000031", productId: "9990000000030", handle: "pvb-test-variant" };
+    await addItem(admin, CUSTOMER_ID, item, "default", 200);
+    const r = await changeVariant(admin, CUSTOMER_ID, "default", "9990000000031", "9990000000032", "9990000000030");
+    if (!r.ok || !r.data.changed) throw new Error(`changeVariant failed: ${r.error}`);
+    const wl = await getWishlist(admin, CUSTOMER_ID);
+    const vids = wl.lists.find((l) => l.id === "default").items.map((i) => i.variantId);
+    if (vids.includes("9990000000031") || !vids.includes("9990000000032")) throw new Error(`Wrong items: ${vids.join(",")}`);
+  })) { passed++; } else { failed++; }
+
+  // Test 23: a variant from another product (or unknown) is rejected
+  if (await test("changeVariant rejects a variant of another product", async () => {
+    await resetWishlist();
+    await addItem(admin, CUSTOMER_ID, { variantId: "9990000000031", productId: "9990000000030", handle: "pvb-test-variant" }, "default", 200);
+    const r = await changeVariant(admin, CUSTOMER_ID, "default", "9990000000031", "9990000000099", "9990000000098");
+    if (r.ok || r.error !== "VARIANT_MISMATCH") throw new Error(`Expected VARIANT_MISMATCH, got ${JSON.stringify(r)}`);
+    const bad = await changeVariant(admin, CUSTOMER_ID, "default", "9990000000031", "abc", "9990000000030");
+    if (bad.ok || bad.error !== "INVALID_ITEM") throw new Error("Bad id should be INVALID_ITEM");
+    const missing = await changeVariant(admin, CUSTOMER_ID, "default", "9990000000077", "9990000000032", "9990000000030");
+    if (missing.ok || missing.error !== "ITEM_NOT_FOUND") throw new Error("Unknown saved variant should be ITEM_NOT_FOUND");
+  })) { passed++; } else { failed++; }
+
+  // Test 24: same variant is a no-op (no write); new variant already saved merges
+  if (await test("changeVariant same variant no-op, duplicate merges", async () => {
+    await resetWishlist();
+    await addItem(admin, CUSTOMER_ID, { variantId: "9990000000031", productId: "9990000000030", handle: "pvb-test-variant" }, "default", 200);
+    await addItem(admin, CUSTOMER_ID, { variantId: "9990000000032", productId: "9990000000030", handle: "pvb-test-variant" }, "default", 200);
+    const same = await changeVariant(admin, CUSTOMER_ID, "default", "9990000000031", "9990000000031", "9990000000030");
+    if (!same.ok || same.data.changed !== false) throw new Error("Same variant should be a no-op");
+    const dup = await changeVariant(admin, CUSTOMER_ID, "default", "9990000000031", "9990000000032", "9990000000030");
+    if (!dup.ok || !dup.data.merged) throw new Error("Should merge into the existing variant");
+    const wl = await getWishlist(admin, CUSTOMER_ID);
+    const count = wl.lists.find((l) => l.id === "default").items.filter((i) => i.productId === "9990000000030").length;
+    if (count !== 1) throw new Error(`Expected 1 entry, got ${count}`);
   })) { passed++; } else { failed++; }
 
   console.log(`\n${passed} passed, ${failed} failed`);

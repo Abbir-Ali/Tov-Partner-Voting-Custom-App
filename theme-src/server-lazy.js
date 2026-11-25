@@ -64,6 +64,53 @@
       if (!c.add && at > -1) { l.v.splice(at, 1); l.count = Math.max(0, l.count - 1); }
     }
 
+    // ---------- picker: Create New List (optimistic row) ----------
+    var tmpId = 0;
+    var CREATE_ERRORS = {
+      LIST_NAME_TAKEN: 'You already have a list with that name.',
+      LIST_LIMIT: 'You have reached the list limit.'
+    };
+
+    // box: empty element in the picker; ctx: picker state hooks
+    // (rows get/set, draw, err, has, touched, alive)
+    function createForm(box, ctx) {
+      box.innerHTML = '<form class="pvb-pk-n"><input maxlength="40" placeholder="Create New List" aria-label="New list name">' +
+        '<button class="pvb-pk-b pvb-pk-g" type="submit">Create</button></form>';
+      box.firstChild.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var input = e.target.querySelector('input');
+        var name = input.value.trim();
+        if (!name) return;
+        var row = { id: 'tmp' + (++tmpId), name: name, count: 0, checked: true, pending: true };
+        ctx.rows(ctx.rows().concat([row]));
+        input.value = '';
+        ctx.err('');
+        ctx.draw();
+        fetch(i.url('api/wishlist/list'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({ name: name })
+        }).then(function (r) { return r.json(); }).catch(function () { return { ok: false }; }).then(function (d) {
+          if (!ctx.alive()) return;
+          if (!d || !d.ok || !d.data || !d.data.list) {
+            ctx.rows(ctx.rows().filter(function (l) { return l !== row; }));
+            ctx.err(CREATE_ERRORS[d && d.error] || 'Use 1 to 40 characters.');
+            ctx.draw();
+            return;
+          }
+          // The background refresh may already show this list: keep one row
+          ctx.rows(ctx.rows().filter(function (l) { return l === row || l.id !== d.data.list.id; }));
+          row.id = d.data.list.id;
+          row.name = d.data.list.name;
+          row.pending = false;
+          ctx.has[row.id] = false;
+          ctx.touched[row.id] = true;
+          addList(row.id, row.name);
+          ctx.draw();
+        });
+      });
+    }
+
     // ---------- picker changes ----------
     // Changes [{id, add}] run one by one while holding the variant queue,
     // then local state follows the server. has: {listId: bool} before the change.
@@ -215,6 +262,7 @@
     return {
       getLists: getLists,
       addList: addList,
+      createForm: createForm,
       setLists: setLists,
       checkGuestMerge: checkGuestMerge,
       claimGuestShares: claimGuestShares,
