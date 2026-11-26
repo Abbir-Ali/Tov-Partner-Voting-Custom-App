@@ -3,15 +3,10 @@
  * Used by both proxy.api.e.jsx (App Proxy) and pixel.e.jsx (public CORS).
  */
 import { createHash } from "crypto";
-import {
-  recordEvent,
-  countRecentEvents,
-  countRecentShopEvents,
-  CLIENT_ALLOWED_TYPES,
-} from "../models/events.server.js";
+import { trackMany } from "../lib/analytics.server.js";
+import { markButtonSeen } from "../models/settings.server.js";
 import { log } from "../utils/log.server.js";
 
-export { CLIENT_ALLOWED_TYPES };
 
 const MAX_BODY_BYTES = 2 * 1024; // 2 KB
 const MAX_EVENTS_PER_REQUEST = 10;
@@ -19,8 +14,6 @@ const RATE_LIMIT_VISITOR = 120; // per visitorHash per shop per 10 min
 const RATE_LIMIT_ANON = 300; // per shop per 10 min for anonymous events
 const RATE_LIMIT_MINUTES = 10;
 
-// Allowed channels for meta.channel
-const ALLOWED_CHANNELS = new Set(["whatsapp", "email", "copy", "native", "sms"]);
 
 // Log once per process if salt is missing
 let saltWarningLogged = false;
@@ -70,9 +63,37 @@ export async function parseEventBody(request) {
   return { ok: true, body };
 }
 
+// In-memory rate limit per process: key -> { windowStart, count }
+const rateWindows = new Map();
+const RATE_WINDOWS_MAX = 20000;
+
+// All client events per shop, whatever the visitor (fresh client ids can't bypass it)
+const RATE_LIMIT_SHOP_TOTAL = 1200;
+
+function overLimit(key, max) {
+  const now = Date.now();
+  let w = rateWindows.get(key);
+  if (!w || now - w.windowStart >= RATE_LIMIT_MINUTES * 60 * 1000) {
+    // Evict the oldest entries (Map keeps insertion order) instead of resetting everyone
+    if (!w && rateWindows.size >= RATE_WINDOWS_MAX) {
+      let n = Math.ceil(RATE_WINDOWS_MAX / 10);
+      for (const k of rateWindows.keys()) {
+        if (n-- <= 0) break;
+        rateWindows.delete(k);
+      }
+    }
+    w = { windowStart: now, count: 0 };
+    rateWindows.delete(key);
+    rateWindows.set(key, w);
+  }
+  w.count++;
+  return w.count > max;
+}
+
 /**
- * Process an array of events.
- * @returns {Promise<number>} Number of events recorded
+ * Process an array of client events (pixel or results page): rate limit, then
+ * track through the analytics layer (schema checks, no tokens or emails).
+ * @returns {Promise<number>} Number of events accepted
  */
 export async function processEvents(shop, events) {
   if (events.length > MAX_EVENTS_PER_REQUEST) {
@@ -80,76 +101,40 @@ export async function processEvents(shop, events) {
     return 0;
   }
 
-  let recorded = 0;
+  const accepted = [];
   for (const evt of events) {
-    // Validate type is in client allowlist
-    if (!evt.type || !CLIENT_ALLOWED_TYPES.has(evt.type)) {
-      continue; // Skip invalid types silently
-    }
+    if (!evt || typeof evt !== "object" || typeof evt.type !== "string") continue;
 
-    // Extract clientId from request, hash server-side
+    // Hash the client id server-side; only the hash is used
     const clientId = typeof evt.clientId === "string" ? evt.clientId : null;
     const visitorHash = hashClientId(shop, clientId);
 
-    // Extract other fields
-    const boardId = typeof evt.boardId === "string" ? evt.boardId : null;
-    const valueCents = typeof evt.valueCents === "number" ? evt.valueCents : null;
-    const currencyCode = typeof evt.currencyCode === "string" ? evt.currencyCode : null;
-
-    // Sanitize meta: only allow specific safe keys and values
-    let meta = null;
-    if (evt.meta && typeof evt.meta === "object") {
-      const safeMeta = {};
-      if (typeof evt.meta.channel === "string" && ALLOWED_CHANNELS.has(evt.meta.channel)) {
-        safeMeta.channel = evt.meta.channel;
-      }
-      if (typeof evt.meta.added === "number") safeMeta.added = evt.meta.added;
-      if (typeof evt.meta.failed === "number") safeMeta.failed = evt.meta.failed;
-      if (typeof evt.meta.status === "string") safeMeta.status = evt.meta.status;
-      // Smart Save: wishlist_add source and the product (numeric id only)
-      if (evt.meta.source === "smart" || evt.meta.source === "manual") safeMeta.source = evt.meta.source;
-      if (typeof evt.meta.productId === "string" && /^\d{1,20}$/.test(evt.meta.productId)) {
-        safeMeta.productId = evt.meta.productId;
-      }
-      if (Object.keys(safeMeta).length > 0) meta = safeMeta;
+    // Rate limit: a shop-wide cap, then per visitor if hashed or per shop for anonymous events
+    if (overLimit(`t:${shop}`, RATE_LIMIT_SHOP_TOTAL)) {
+      log.warn("events.dropped", { shop, reason: "rate_limit_shop" });
+      continue;
     }
-
-    // Rate limit: per-visitor if hash exists, per-shop for anonymous
-    // On DB error, skip event (treat as over limit) and continue
-    try {
-      if (visitorHash) {
-        const recentCount = await countRecentEvents(shop, visitorHash, RATE_LIMIT_MINUTES);
-        if (recentCount >= RATE_LIMIT_VISITOR) {
-          log.warn("events.dropped", { shop, reason: "rate_limit_visitor" });
-          continue;
-        }
-      } else {
-        const anonCount = await countRecentShopEvents(shop, RATE_LIMIT_MINUTES);
-        if (anonCount >= RATE_LIMIT_ANON) {
-          log.warn("events.dropped", { shop, reason: "rate_limit_anon" });
-          continue;
-        }
-      }
-    } catch {
-      log.warn("events.dropped", { shop, reason: "rate_check_failed" });
+    if (visitorHash ? overLimit(`v:${shop}:${visitorHash}`, RATE_LIMIT_VISITOR) : overLimit(`s:${shop}`, RATE_LIMIT_ANON)) {
+      log.warn("events.dropped", { shop, reason: visitorHash ? "rate_limit_visitor" : "rate_limit_anon" });
       continue;
     }
 
-    // Record event
-    const result = await recordEvent(shop, evt.type, {
-      visitorHash,
-      boardId,
-      valueCents,
-      currencyCode,
+    const meta = evt.meta && typeof evt.meta === "object" ? evt.meta : {};
+    accepted.push({
+      type: evt.type,
+      boardRef: typeof evt.boardId === "string" ? evt.boardId : undefined,
+      productId: meta.productId ?? evt.productId,
+      variantId: meta.variantId ?? evt.variantId,
+      sessionId: visitorHash || undefined,
       meta,
     });
-
-    if (result.ok) recorded++;
   }
 
-  if (recorded > 0) {
-    log.info("events.ingested", { shop, count: recorded });
+  const recorded = trackMany(shop, accepted, { client: true });
+  if (accepted.some((e) => e.type === "button_impression")) {
+    // Setup guide: "theme button seen" (one settings write per hour at most)
+    markButtonSeen(shop).catch((err) => log.warn("events.button_seen_failed", { shop, code: err?.code || "unknown" }));
   }
-
+  if (recorded > 0) log.info("events.ingested", { shop, count: recorded });
   return recorded;
 }

@@ -43,4 +43,8 @@ export const log = {
   info: (event, data) => write("info", event, data),
   warn: (event, data) => write("warn", event, data),
   error: (event, data) => write("error", event, data),
+  // Quiet unless LOG_DEBUG=1
+  debug: (event, data) => {
+    if (process.env.LOG_DEBUG === "1") write("debug", event, data);
+  },
 };

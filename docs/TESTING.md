@@ -1293,3 +1293,19 @@ console.log(del);
 - Boards search filters as you type (300 ms) and keeps `?q=`. Home "Latest boards" shows the board name under the date.
 - `board-check` and `my-boards-check` delete what they create in `finally` and never use a fake customer id. `deleteVotersForBoard` now really deletes voters (it passed the token instead of the metaobject id).
 - `admin-data-check.mjs` also checks Home revenue = attributed orders and that event cards are empty.
+
+## Analytics Layer (H06)
+
+- Events go through `app/lib/analytics.server.js` (`track` / `trackMany`), checked against `app/lib/analytics-schema.shared.js`. Nothing writes events to Postgres.
+- Driver `ANALYTICS_DRIVER=log` (default): one JSON line per event in `logs/events.log` (10 MB, 3 files) and on stdout. `pipeline` is a stub until H14 and falls back to `log` without `ANALYTICS_PIPELINE_URL` / `ANALYTICS_PIPELINE_SECRET`.
+- Lines never contain tokens, handles, emails or customer ids. Check: `grep -cE "[a-z0-9]{32}|@" logs/events.log` → `0`.
+- Setup guide "theme button seen" uses `setup_guide.buttonSeenAt` on `pvb_settings`, written by the ingest on a `button_impression` (max once per hour).
+- Sidekick reads the admin board snapshot; channel and tracking answers say "Event data isn't connected yet."
+- `node scripts/analytics-check.mjs`: valid lines, stdout, token/email stripping, unknown types dropped, client can't send server types, bad shop dropped, pipeline fallback, rotation, never throws. Expect `9 passed, 0 failed`.
+
+### Browser steps
+
+1. Open a PDP → `logs/events.log` gets `button_impression` (`source: client`, numeric `productId`, short `sessionId`).
+2. Get a Second Opinion from a list → `share_open`, `board_shared`, `list_to_board` (`boardRef`, `listRef` only).
+3. Open the vote link and vote → `partner_opened`, `vote_completed`, `notify_sent`.
+4. Delete the test board and voter; remove any test saves.

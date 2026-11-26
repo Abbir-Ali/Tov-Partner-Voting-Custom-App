@@ -9,7 +9,7 @@ import {
 import { fetchVariants, splitShareable } from "../services/products.server.js";
 import { creatorKey } from "../utils/tokens.server.js";
 import { buildOwnerResultsUrl, buildVoterUrl, buildGroupUrl } from "../utils/urls.server.js";
-import { recordEvent } from "../models/events.server.js";
+import { track } from "../lib/analytics.server.js";
 import { withTiming } from "../lib/timing.server.js";
 import { log } from "../utils/log.server.js";
 
@@ -151,11 +151,13 @@ export const action = async ({ request }) => {
   log.info("board.created", { shop, items: data.items.length, group: !!groupToken });
 
   // Record analytics event
-  await recordEvent(shop, "board_shared", { boardId: board.boardRef });
+  track(shop, { type: "board_shared", boardRef: board.boardRef });
   if (data.source === "list") {
-    await recordEvent(shop, "list_to_board", {
-      boardId: board.boardRef,
-      meta: { listRef: data.listRef, boardRef: board.boardRef, itemCount: data.items.length },
+    track(shop, {
+      type: "list_to_board",
+      boardRef: board.boardRef,
+      listRef: data.listRef || undefined,
+      meta: { itemCount: data.items.length },
     });
   }
 

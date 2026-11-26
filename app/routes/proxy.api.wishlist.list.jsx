@@ -9,7 +9,7 @@ import {
   getLists,
 } from "../models/wishlist.server.js";
 import { makePublic, makePrivate, rotateLink } from "../models/public-list.server.js";
-import { recordEvent } from "../models/events.server.js";
+import { track } from "../lib/analytics.server.js";
 import { withTiming } from "../lib/timing.server.js";
 import { checkWrite } from "../lib/rate-limit.server.js";
 import { log } from "../utils/log.server.js";
@@ -278,7 +278,7 @@ async function handleSharing({ shop, customerGid, id, visibility, rotate }) {
   const { list, changed, listRef } = result.data;
   if (changed) {
     // listRef only: never the share token
-    await recordEvent(shop, SHARE_EVENTS[mode], { meta: { listRef } });
+    track(shop, { type: SHARE_EVENTS[mode], listRef });
   }
   return json({ ok: true, data: { list } });
 }

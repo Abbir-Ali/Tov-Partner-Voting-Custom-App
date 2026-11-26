@@ -44,7 +44,7 @@ import { buildPublicListPage, buildPublicListNotFound } from "../wishlist-page/p
 import { tokenRef } from "../utils/tokens.server.js";
 import { AVATAR_SPRITE, AVATAR_BG } from "../models/avatars.shared.js";
 import { checkEligibility } from "../services/products.server.js";
-import { recordEvent } from "../models/events.server.js";
+import { track } from "../lib/analytics.server.js";
 import { createHash } from "crypto";
 import { log } from "../utils/log.server.js";
 import { withTiming } from "../lib/timing.server.js";
@@ -716,8 +716,9 @@ export const loader = async ({ request, params }) => {
     });
 
     // Record results_opened event (every view)
-    await recordEvent(shop, "results_opened", {
-      boardId: board.boardRef,
+    track(shop, {
+      type: "results_opened",
+      boardRef: board.boardRef,
       meta: { status: board.status },
     });
 
@@ -892,7 +893,7 @@ export const loader = async ({ request, params }) => {
     // Fire side effects without blocking (first visit + backfill)
     if (!voter.openedAt) {
       setVoterOpenedAt(shop, token).catch((e) => log.error("side_effect", { op: "openedAt", code: e?.code || "err" }));
-      recordEvent(shop, "partner_opened", { boardId: board.boardRef }).catch(() => {});
+      track(shop, { type: "partner_opened", boardRef: board.boardRef });
     }
 
     // Backfill avatars for legacy voters (don't block)
@@ -1127,7 +1128,7 @@ export const loader = async ({ request, params }) => {
   // Fire openedAt update without blocking
   if (!freshLegacyVoter.openedAt) {
     setVoterOpenedAt(shop, token).catch((e) => log.error("side_effect", { op: "openedAt", code: e?.code || "err" }));
-    recordEvent(shop, "partner_opened", { boardId: board.boardRef }).catch(() => {});
+    track(shop, { type: "partner_opened", boardRef: board.boardRef });
   }
 
   // Get existing votes for this voter (H05c: from metaobjects)

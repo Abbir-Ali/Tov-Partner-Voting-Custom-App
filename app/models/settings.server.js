@@ -13,7 +13,6 @@ import { DEFAULT_PASS_CHIPS, DEFAULT_MAYBE_CHIPS } from "./reasons.shared.js";
 import { encrypt } from "../utils/crypto.server.js";
 import { addBuyerTag } from "../services/customer-tag.server.js";
 import { recordCall } from "../lib/timing.server.js";
-import db from "../db.server.js";
 
 // Default setup guide state
 const DEFAULT_SETUP_GUIDE = {
@@ -600,12 +599,13 @@ export async function saveStorefrontSyncState(shop, fields) {
 }
 
 // ---------------------------------------------------------------------------
-// Tag past board buyers (unchanged logic, uses Prisma for events)
+// Tag past board buyers (attributed Shopify orders, no event store)
 // ---------------------------------------------------------------------------
 
 /**
- * Tag past board buyers: backfill customerId on order events and tag customers.
- * Note: This still uses Prisma for analyticsEvent (H06 will migrate that).
+ * Tag past board buyers: customers on orders with the _pvb_board cart attribute
+ * (last 60 days, from the admin board snapshot) get the buyer tag.
+ * @returns {Promise<{ updated: number, guests: number, failed: number, skipped?: boolean }>}
  */
 export async function tagPastBoardBuyers(shop, admin) {
   const settings = await getSettings(shop);
@@ -613,76 +613,46 @@ export async function tagPastBoardBuyers(shop, admin) {
     return { updated: 0, guests: 0, failed: 0, skipped: true };
   }
 
-  // Find order events missing customerId (still in Prisma until H06)
-  const events = await db.analyticsEvent.findMany({
-    where: {
-      shop,
-      type: "order_from_board",
-      orderId: { not: null },
-      customerId: null,
-    },
-    select: { id: true, orderId: true },
-  });
-
-  if (events.length === 0) {
-    return { updated: 0, guests: 0, failed: 0 };
+  const { getBoardSnapshot } = await import("../services/board-snapshot.server.js");
+  const snapshot = await getBoardSnapshot(shop, { force: true });
+  const customerIds = new Set();
+  let guests = 0;
+  for (const o of snapshot.attributedOrders) {
+    if (o.customerId) customerIds.add(o.customerId);
+    else guests++;
   }
 
   let updated = 0;
-  let guests = 0;
   let failed = 0;
-
-  for (let i = 0; i < events.length; i += 50) {
-    const batch = events.slice(i, i + 50);
-    const orderIds = batch.map((e) => e.orderId);
-
-    try {
-      const response = await admin.graphql(
-        `query GetOrderCustomers($ids: [ID!]!) {
-          nodes(ids: $ids) {
-            ... on Order {
-              id
-              customer { id }
-            }
-          }
-        }`,
-        { variables: { ids: orderIds } }
-      );
-
-      const json = await response.json();
-      const nodes = json.data?.nodes || [];
-
-      for (const node of nodes) {
-        if (!node?.id) continue;
-        const event = batch.find((e) => e.orderId === node.id);
-        if (!event) continue;
-
-        const customerId = node.customer?.id || null;
-
-        if (customerId) {
-          await db.analyticsEvent.update({
-            where: { id: event.id },
-            data: { customerId },
-          });
-
-          const tagResult = await addBuyerTag(admin, customerId, settings.buyerTag);
-          if (tagResult.ok) {
-            updated++;
-          } else {
-            failed++;
-          }
-        } else {
-          await db.analyticsEvent.update({
-            where: { id: event.id },
-            data: { customerId: "" },
-          });
-          guests++;
-        }
-      }
-    } catch {
-      failed += batch.length;
-    }
+  for (const customerId of customerIds) {
+    const tagResult = await addBuyerTag(admin, customerId, settings.buyerTag);
+    if (tagResult.ok) updated++;
+    else failed++;
   }
-
   return { updated, guests, failed };
+}
+
+// Setup guide "theme button seen": time of the latest button impression,
+// written at most once per hour per shop (in setup_guide on pvb_settings)
+const BUTTON_SEEN_WRITE_MS = 60 * 60 * 1000;
+const buttonSeenWrites = new Map();
+
+/**
+ * Remember that the storefront button was seen (from a button_impression event).
+ * @param {string} shop
+ * @returns {Promise<boolean>} true when written
+ */
+export async function markButtonSeen(shop) {
+  const now = Date.now();
+  if (now - (buttonSeenWrites.get(shop) || 0) < BUTTON_SEEN_WRITE_MS) return false;
+  // Block parallel writes now; keep the hour only when the write worked
+  buttonSeenWrites.set(shop, now);
+  try {
+    const current = await getSetupGuide(shop);
+    await saveSettings(shop, { setupGuide: { ...current, buttonSeenAt: new Date(now).toISOString() } });
+    return true;
+  } catch (err) {
+    buttonSeenWrites.delete(shop);
+    throw err;
+  }
 }

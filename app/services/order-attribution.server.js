@@ -2,7 +2,7 @@
  * Order attribution service: shared logic for webhook and backfill.
  * Extracts PVB board from order attributes, records event.
  */
-import { recordEvent } from "../models/events.server.js";
+import { track } from "../lib/analytics.server.js";
 import { getSettings } from "../models/settings.server.js";
 import { getBoardByRef } from "../models/board.server.js";
 import { addBuyerTag } from "./customer-tag.server.js";
@@ -74,16 +74,14 @@ export async function attributeOrder(shop, order, admin = null) {
   // Order name like "#1001", truncate to 20 chars max
   const orderName = (order.name || "").slice(0, 20);
 
-  const result = await recordEvent(shop, "order_from_board", {
-    boardId: boardRef,
-    orderId,
-    customerId,
-    valueCents,
-    currencyCode,
-    meta: { orderName },
+  // No customer id or order id in analytics; the order itself stays in Shopify
+  const accepted = track(shop, {
+    type: "order_from_board",
+    boardRef,
+    meta: { orderName, valueCents, currencyCode },
   });
 
-  if (result.ok) {
+  if (accepted) {
     log.info("order.attributed", { shop, boardRef, orderName });
   }
 
@@ -98,5 +96,5 @@ export async function attributeOrder(shop, order, admin = null) {
     }
   }
 
-  return { ok: result.ok, boardRef };
+  return { ok: accepted, boardRef };
 }
