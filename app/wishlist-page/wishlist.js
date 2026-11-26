@@ -306,7 +306,8 @@
       html += '<div class="pvb-wl-grid">' + list.items.map(function (it) {
         return '<div class="pvb-wl-item is-loading" data-vid="' + esc(it.variantId) + '" data-handle="' + esc(it.handle) + '">' +
           '<button class="pvb-wl-x" aria-label="Remove" data-remove>&times;</button>' +
-          '<div class="pvb-wl-img"></div><p class="pvb-wl-ptitle">&nbsp;</p><p class="pvb-wl-var">&nbsp;</p>' +
+          '<div class="pvb-wl-img"></div><p class="pvb-wl-ptitle">&nbsp;</p>' +
+          (it.saveType === "smart" ? '<p class="pvb-wl-smart">Saved for you</p>' : "") + '<p class="pvb-wl-var">&nbsp;</p>' +
           '<p class="pvb-wl-price">&nbsp;</p>' +
           (loggedIn ? '<button class="pvb-wl-lists" data-lists>Lists</button>' : "") +
           '<button class="pvb-wl-btn pvb-wl-add" disabled>Add to Cart</button></div>';

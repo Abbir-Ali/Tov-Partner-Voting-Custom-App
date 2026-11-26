@@ -34,4 +34,5 @@ export const LIMITS = {
   excludeTagMaxLength: 40,
   wishlistMaxItems:    [1, 500],
   wishlistMaxLists:    [1, 50],
+  smartSaveThreshold:  [2, 10],
 };

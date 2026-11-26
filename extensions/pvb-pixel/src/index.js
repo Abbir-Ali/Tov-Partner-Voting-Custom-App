@@ -46,6 +46,8 @@ register(({ analytics, init, settings }) => {
     pvb_share_open: "share_open",
     pvb_share_channel: "share_channel",
     pvb_drawer_add_all: "drawer_add_all",
+    pvb_wishlist_add: "wishlist_add",
+    pvb_smart_save_undo: "smart_save_undo",
   };
 
   for (const [customEvent, eventType] of Object.entries(eventMap)) {
@@ -55,6 +57,10 @@ register(({ analytics, init, settings }) => {
 
       if (data.boardId) payload.boardId = data.boardId;
       if (data.channel) payload.meta = { channel: data.channel };
+      // Smart Save: source and product only
+      if (data.source || data.productId) {
+        payload.meta = { ...payload.meta, source: data.source, productId: data.productId ? String(data.productId) : undefined };
+      }
 
       sendEvent(eventType, payload, event.clientId);
     });

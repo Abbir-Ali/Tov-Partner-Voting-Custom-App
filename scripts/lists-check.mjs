@@ -662,6 +662,22 @@ async function runTests() {
     if (clientIp(req).ip !== "203.0.113.9") throw new Error("Must use the first X-Forwarded-For entry");
   })) { passed++; } else { failed++; }
 
+  // Test 34: Smart Save item keeps saveType; a manual save of the same piece clears it
+  if (await test("smart item round-trips saveType; manual re-save clears it", async () => {
+    await resetWishlist();
+    const smartItem = { variantId: "9990000000051", productId: "9990000000050", handle: "pvb-test-smart", saveType: "smart" };
+    const r = await addItem(admin, CUSTOMER_ID, smartItem, "default", 200);
+    if (!r.ok || !r.data.added) throw new Error(`smart add failed: ${r.error}`);
+    let wl = await getWishlist(admin, CUSTOMER_ID);
+    let it = wl.lists.find((l) => l.id === "default").items.find((i) => i.variantId === smartItem.variantId);
+    if (it?.saveType !== "smart") throw new Error(`saveType not kept: ${it?.saveType}`);
+    const again = await addItem(admin, CUSTOMER_ID, { ...smartItem, saveType: "manual" }, "default", 200);
+    if (!again.ok || again.data.added) throw new Error("manual re-save must not add a second copy");
+    wl = await getWishlist(admin, CUSTOMER_ID);
+    it = wl.lists.find((l) => l.id === "default").items.find((i) => i.variantId === smartItem.variantId);
+    if (it?.saveType !== "manual") throw new Error(`manual re-save must clear the mark, got ${it?.saveType}`);
+  })) { passed++; } else { failed++; }
+
   console.log(`\n${passed} passed, ${failed} failed`);
   return failed === 0;
 }

@@ -88,6 +88,22 @@
 
     updateState();
 
+    // Smart Save (on in Settings): data-smart = visits before saving. Lazy, after idle.
+    var smartN = parseInt(w.dataset.smart, 10);
+    if (smartN > 0) {
+      var idle = window.requestIdleCallback || function (fn) { setTimeout(fn, 2000); };
+      idle(function () {
+        pvb.loadAsset('smart').then(function () {
+          window.__pvbSmart.run({
+            productId: pid, handle: handle, threshold: smartN, getVid: getVid,
+            // Dev stores only: skip the 30-minute gap between counted visits
+            debug: /[?&]pvb_smart_debug=1\b/.test(location.search) && /\.myshopify\.com$/.test(location.hostname)
+          });
+          updateState();
+        }, function () { /* Smart Save is optional */ });
+      }, { timeout: 2000 });
+    }
+
     if ('IntersectionObserver' in window) {
       var fired = false;
       var obs = new IntersectionObserver(function (e) {

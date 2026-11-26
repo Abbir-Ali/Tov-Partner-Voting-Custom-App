@@ -125,10 +125,13 @@
       return window.__pvb._server.addItem(item, maxItems);
     }
 
-    board.items.push({
+    var rec = {
       variantId: String(item.variantId), productId: String(item.productId || ''),
       handle: String(item.handle || ''), addedAt: Date.now()
-    });
+    };
+    // Smart Save mark; sent with the guest merge on login
+    if (item.saveType === 'smart') rec.saveType = 'smart';
+    board.items.push(rec);
     saveBoard();
     dispatchEvent('pvb:saved', { variantId: nid, count: getCount() });
     publishEvent('button_save', { variantId: nid, productId: item.productId });

@@ -336,42 +336,51 @@ export async function addItem(admin, customerId, item, listId = "default", maxIt
         return { ok: false, error: "LIST_NOT_FOUND" };
       }
 
+      // A manual save clears the Smart Save mark ("Saved for you") on every copy of this piece
+      const vid = String(item.variantId);
+      const smartCopies = (item.saveType || "manual") === "manual"
+        ? wl.lists.flatMap((l) => l.items).filter((i) => i.variantId === vid && i.saveType === "smart")
+        : [];
+
       // Check if already present (idempotent)
-      const existing = list.items.find((i) => i.variantId === String(item.variantId));
-      if (existing) {
+      const existing = list.items.find((i) => i.variantId === vid);
+      if (existing && smartCopies.length === 0) {
         return {
           ok: true,
           data: { count: list.items.length, listId, added: false },
         };
       }
 
-      // Check limit (total items across all lists)
-      const totalItems = wl.lists.reduce((sum, l) => sum + l.items.length, 0);
-      if (totalItems >= maxItems) {
-        return { ok: false, error: "LIST_FULL" };
+      if (!existing) {
+        // Check limit (total items across all lists)
+        const totalItems = wl.lists.reduce((sum, l) => sum + l.items.length, 0);
+        if (totalItems >= maxItems) {
+          return { ok: false, error: "LIST_FULL" };
+        }
+
+        // Ensure default listRef if needed (on first write)
+        ensureDefaultListRef(wl);
+
+        // Add the item
+        list.items.push({
+          variantId: vid,
+          productId: String(item.productId),
+          handle: String(item.handle || ""),
+          addedAt: new Date().toISOString(),
+          saveType: item.saveType || "manual",
+        });
       }
-
-      // Ensure default listRef if needed (on first write)
-      ensureDefaultListRef(wl);
-
-      // Add the item
-      list.items.push({
-        variantId: String(item.variantId),
-        productId: String(item.productId),
-        handle: String(item.handle || ""),
-        addedAt: new Date().toISOString(),
-        saveType: item.saveType || "manual",
-      });
+      for (const copy of smartCopies) copy.saveType = "manual";
       list.updatedAt = new Date().toISOString();
 
       // Write with optimistic concurrency
       const result = await setWishlistWithDigest(admin, customerId, wl, compareDigest);
 
       if (result.ok) {
-        log.info("wishlist.item_added", { customerId: customerId.slice(-8), listId });
+        log.info(existing ? "wishlist.smart_mark_cleared" : "wishlist.item_added", { customerId: customerId.slice(-8), listId });
         return {
           ok: true,
-          data: { count: list.items.length, listId, added: true },
+          data: { count: list.items.length, listId, added: !existing },
         };
       }
 

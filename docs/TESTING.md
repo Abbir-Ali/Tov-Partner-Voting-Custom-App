@@ -1232,3 +1232,34 @@ console.log(del);
 ### Checks
 
 - `node scripts/board-check.mjs`: mixed set (board made, `skipped` has `excluded_tag`, `not_available`) and all-ineligible set (nothing left, route returns 400). Expect `31 passed, 0 failed`.
+
+## Smart Save (H13)
+
+### What it does
+
+- Settings → General → **Smart Save**: "Save pieces automatically after repeat visits" (default off) and "Visits before saving" (2–10, default 3). Stored as `pvb_settings.smart_save_enabled` / `smart_save_threshold`, synced to the storefront config (`smartSaveEnabled`, `smartSaveThreshold`, config version 5).
+- When on, the PDP block gets `data-smart="<threshold>"` and `pvb-button.js` lazy-loads `pvb-smart.js` (limit 3,000 B) after idle. Off: no attribute, no bundle, nothing counted.
+- Visits are counted in localStorage only: `pvb:visits:v1` = `{ productId: [count, lastTs] }`, once per 30 min per product, pruned after 30 days, max 200 products. Auto-saved or undone products go to `pvb:smart-done:v1` (90 days).
+- At the threshold (not saved yet, not done, wishlist not full): saves the current variant to the default list with `saveType: "smart"`, toast "Saved to your wishlist · Undo" (8 s). Undo removes it and it is never auto-saved again. If the server refuses the save, the done mark is removed so a later visit can try again.
+- Wishlist page: smart items show "Saved for you" (Truffle, 12 px). A manual save of the same piece (picker, any list) clears it.
+- Events: `wishlist_add` (`meta.source: "smart"`), `smart_save_undo` (`meta.productId`). `button_save` still fires.
+- Dev stores only: `?pvb_smart_debug=1` on a `*.myshopify.com` PDP skips the 30-minute gap.
+
+### Exclude tag (H13 addendum)
+
+- The exclude tag now means "can be saved to the wishlist, but can't be shared for voting". The PDP pill shows for excluded products, flagged `data-pvb-excluded="1"`. Gift cards still get no pill. Sharing skips excluded pieces (H12c7).
+
+### Browser steps
+
+1. Admin → Settings → General → Smart Save: on, Visits before saving: 2 → Save.
+2. Open a PDP that is not in your wishlist with `?pvb_smart_debug=1`, then reload. Expected after the 2nd visit: toast "Saved to your wishlist · Undo", pill shows "Saved to Board".
+3. `/apps/board/wishlist?list=default`. Expected: that piece shows "Saved for you".
+4. Another PDP: 2 visits → toast → Undo. Expected: pill unfilled; more visits never save it again.
+5. Portia lamp (`pvb-exclude`) PDP: the pill shows and the piece can be saved.
+6. Turn Smart Save off. Expected: PDP has no `data-smart`, no `pvb-smart.js` request.
+7. Remove the test pieces from your wishlist.
+
+### Checks
+
+- `node scripts/smart-save-check.mjs`: 3 visits → 1 smart save, 30-min revisit not counted, debug skip, Undo → never again, refused save → retry allowed, already saved → nothing, full → nothing, prune at 200 / 30 days, off → bundle not loaded, on → loaded. Expect `10 passed, 0 failed`.
+- `node scripts/lists-check.mjs`: also a smart item round-trips `saveType` and a manual re-save clears it. Expect `34 passed, 0 failed`.
