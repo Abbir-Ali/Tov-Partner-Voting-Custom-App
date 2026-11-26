@@ -24,13 +24,26 @@ import {
 } from "../models/settings.server.js";
 import {
   getDashboardData,
+  fetchProductTitles,
 } from "../services/dashboard.server.js";
+import { getBoardSnapshot } from "../services/board-snapshot.server.js";
 import { DEFAULT_COPY } from "../models/settings.shared.js";
 import { DEFAULT_PASS_CHIPS, DEFAULT_MAYBE_CHIPS, getReasonLabel } from "../models/reasons.shared.js";
 import { formatVotersForDisplay, getVoterSummaryText } from "../models/board-metrics.shared.js";
 import { AVATAR_SPRITE } from "../models/avatars.shared.js";
 import { VoterFaces, VOTER_FACES_STYLES } from "../components/VoterFaces.jsx";
 import prisma from "../db.server.js";
+
+// Shown when board data can't be read (Home must still load)
+const EMPTY_DASHBOARD = {
+  revenueOk: false,
+  revenue: { valueCents: 0, currencyCode: "USD" },
+  boardsShared: 0,
+  listBoards: 0,
+  votesCast: 0,
+  voteRate: { voted: 0, total: 0 },
+  topLoved: [],
+};
 
 export const loader = async ({ request }) => {
   const { admin, session } = await authenticate.admin(request);
@@ -62,10 +75,16 @@ export const loader = async ({ request }) => {
   // Auto-check setup guide steps
   // Step a: button_impression in last 7 days
   const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
-  const hasButtonImpression = await prisma.analyticsEvent.findFirst({
-    where: { shop, type: "button_impression", createdAt: { gte: sevenDaysAgo } },
-    select: { id: true },
-  });
+  // Events stay in Postgres until H06; an unreachable DB must not break Home
+  let hasButtonImpression = null;
+  try {
+    hasButtonImpression = await prisma.analyticsEvent.findFirst({
+      where: { shop, type: "button_impression", createdAt: { gte: sevenDaysAgo } },
+      select: { id: true },
+    });
+  } catch {
+    hasButtonImpression = null;
+  }
   const themeButtonDone = !!hasButtonImpression;
 
   // Step b: Klaviyo connected
@@ -97,25 +116,32 @@ export const loader = async ({ request }) => {
     (k) => settings.copy[k] && settings.copy[k] !== DEFAULT_COPY[k]
   );
 
-  // Dashboard data (30 days for KPIs)
-  const dashboard = await getDashboardData(shop, 30);
+  // Dashboard data (30 days for KPIs). Boards, voters and votes come from metaobjects
+  // (same cached snapshot as the Boards page); if they can't be read, Home still loads.
+  let dashboard = EMPTY_DASHBOARD;
+  let snapshot = { boards: [] };
+  let boardsUnavailable = false;
+  try {
+    dashboard = await getDashboardData(shop, 30);
+    snapshot = await getBoardSnapshot(shop); // cache hit: getDashboardData loaded it
+  } catch {
+    boardsUnavailable = true;
+  }
 
   // Latest boards (5 for the home page)
-  const latestBoards = await prisma.board.findMany({
-    where: { shop, status: { in: ["SHARED", "VOTED"] } },
-    orderBy: { sharedAt: "desc" },
-    take: 5,
-    select: {
-      id: true,
-      sharedAt: true,
-      status: true,
-      expiresAt: true,
-      _count: { select: { items: true } },
-      voters: {
-        select: { firstName: true, avatarKey: true, completedAt: true },
-      },
-    },
-  });
+  const latestBoards = snapshot.boards.slice(0, 5).map((b) => ({
+    id: b.id,
+    name: b.name,
+    sharedAt: b.sharedAt,
+    status: b.status,
+    expiresAt: b.expiresAt,
+    _count: { items: b.items.length },
+    voters: b.voters.map((v) => ({ firstName: v.firstName, avatarKey: v.avatarKey, kind: v.kind, completedAt: v.completedAt })),
+  }));
+
+  // Most loved products: titles from Shopify
+  const { map: lovedTitles } = await fetchProductTitles(admin, dashboard.topLoved.map((p) => p.productId));
+  dashboard.topLoved = dashboard.topLoved.map((p) => ({ ...p, title: lovedTitles.get(p.productId) || "Product" }));
 
   // Needs attention items
   const needsAttention = [];
@@ -131,19 +157,10 @@ export const loader = async ({ request }) => {
 
   // 2. Boards expiring soon without any votes (within 3 days)
   const threeDaysFromNow = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
-  const expiringBoardsData = await prisma.board.findMany({
-    where: {
-      shop,
-      status: "SHARED",
-      expiresAt: { lte: threeDaysFromNow, gte: new Date() },
-    },
-    select: {
-      voters: { select: { completedAt: true } },
-    },
-  });
   // Only count boards where no voter has completed
-  const expiringBoards = expiringBoardsData.filter(
-    (b) => !b.voters.some((v) => v.completedAt)
+  const expiringBoards = snapshot.boards.filter(
+    (b) => b.expiresAt && b.expiresAt <= threeDaysFromNow && b.expiresAt >= new Date() &&
+      !b.voters.some((v) => v.completedAt)
   ).length;
   if (expiringBoards > 0) {
     needsAttention.push({
@@ -155,13 +172,12 @@ export const loader = async ({ request }) => {
 
   // 3. Products with high pass rate due to Price (5+ pass votes with "price" reason)
   // Simplified: check if we have price-related pass reasons
-  const pricePassCount = await prisma.vote.count({
-    where: {
-      boardItem: { board: { shop } },
-      verdict: "PASS",
-      reason: "price",
-    },
-  });
+  let pricePassCount = 0;
+  for (const b of snapshot.boards) {
+    for (const i of b.items) {
+      pricePassCount += i.votes.filter((v) => v.verdict === "PASS" && v.reason === "price").length;
+    }
+  }
   if (pricePassCount >= 5) {
     // Get the real label from shop's chips (handles retired/renamed)
     const priceLabel = getReasonLabel("PASS", "price", settings.reasonChips);
@@ -188,6 +204,7 @@ export const loader = async ({ request }) => {
     },
     dashboard,
     latestBoards,
+    boardsUnavailable,
     needsAttention: needsAttention.slice(0, 3), // Max 3 items
   };
 };
@@ -242,6 +259,7 @@ export default function Index() {
     setupGuide,
     dashboard,
     latestBoards,
+    boardsUnavailable,
     needsAttention,
   } = useLoaderData();
   const fetcher = useFetcher();
@@ -479,13 +497,20 @@ export default function Index() {
         <div className="pvb-kpi-grid">
           <div className="pvb-kpi-card">
             <div className="pvb-kpi-value">
-              {formatCurrency(dashboard.revenue.valueCents, dashboard.revenue.currencyCode)}
+              {dashboard.revenueOk
+                ? formatCurrency(dashboard.revenue.valueCents, dashboard.revenue.currencyCode)
+                : "—"}
             </div>
             <div className="pvb-kpi-label">Revenue from boards</div>
           </div>
           <div className="pvb-kpi-card">
             <div className="pvb-kpi-value">{dashboard.boardsShared}</div>
             <div className="pvb-kpi-label">Boards shared</div>
+            <div className="pvb-kpi-sub">{dashboard.listBoards} from wishlist lists</div>
+          </div>
+          <div className="pvb-kpi-card">
+            <div className="pvb-kpi-value">{dashboard.votesCast}</div>
+            <div className="pvb-kpi-label">Votes cast</div>
           </div>
           <div className="pvb-kpi-card">
             <div className="pvb-kpi-value">
@@ -499,6 +524,26 @@ export default function Index() {
             </div>
           </div>
         </div>
+        {boardsUnavailable && (
+          <p className="pvb-kpi-sub" style={{ marginTop: 12 }}>
+            Board data is unavailable right now. Reload the page in a moment.
+          </p>
+        )}
+        {!boardsUnavailable && !dashboard.revenueOk && (
+          <p className="pvb-kpi-sub" style={{ marginTop: 12 }}>
+            Connect analytics to see revenue: orders can&apos;t be read right now. Board and vote numbers above are live.
+          </p>
+        )}
+        {dashboard.topLoved.length > 0 && (
+          <div style={{ marginTop: 16 }}>
+            <div className="pvb-kpi-label" style={{ marginBottom: 6 }}>Most loved pieces</div>
+            {dashboard.topLoved.map((p) => (
+              <div key={p.productId} className="pvb-kpi-sub">
+                {p.title} · {p.count} {p.count === 1 ? "love" : "loves"}
+              </div>
+            ))}
+          </div>
+        )}
       </s-section>
 
       {/* Needs attention */}
@@ -549,7 +594,9 @@ export default function Index() {
                   const voters = formatVotersForDisplay(board.voters);
                   const voterSummary = getVoterSummaryText(board.voters);
                   const anyDone = board.voters.some((v) => v.completedAt);
-                  const allDone = board.voters.length > 0 && board.voters.every((v) => v.completedAt);
+                  // Voted = all PERSONAL voters done (same rule as the Boards page)
+                  const personal = board.voters.filter((v) => v.kind === "PERSONAL");
+                  const allDone = personal.length > 0 && personal.every((v) => v.completedAt);
                   let status = "Waiting for votes";
                   let statusClass = "pvb-status-shared";
                   if (board.expiresAt && new Date(board.expiresAt) < new Date()) {
@@ -564,7 +611,10 @@ export default function Index() {
                   }
                   return (
                     <tr key={board.id}>
-                      <td>{formatDate(board.sharedAt)}</td>
+                      <td>
+                        <Link to={`/app/boards/${board.id}`}>{formatDate(board.sharedAt)}</Link>
+                        <div style={{ fontSize: 12, color: "#6d7175", marginTop: 2 }}>{board.name || "My Board"}</div>
+                      </td>
                       <td><VoterFaces voters={voters} summary={voterSummary} /></td>
                       <td>{board._count.items}</td>
                       <td>

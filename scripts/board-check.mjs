@@ -55,6 +55,9 @@ const { getAdminClient } = await import("../app/services/admin-token.server.js")
 const { attributeOrder } = await import("../app/services/order-attribution.server.js");
 
 const results = [];
+// Boards and voters this run created; deleted in finalCleanup even if a test throws
+const cleanupBoards = [];
+const cleanupVoters = [];
 
 async function runTest(name, fn) {
   const start = performance.now();
@@ -81,8 +84,6 @@ async function main() {
 
   // State to track created resources for cleanup
   let board, shareToken, ownerToken, groupToken, voterTokens, boardRef;
-  const cleanupBoards = [];
-  const cleanupVoters = [];
 
   // Test 1: Create board with 2 voters
   console.log("\n📦 Test 1: Create board with 2 voters...");
@@ -546,13 +547,38 @@ async function main() {
     for (const r of results.filter((r) => r.status === "FAIL")) {
       console.log(`  - ${r.name}: ${r.error}`);
     }
-    process.exit(1);
+    return; // exit code set after finalCleanup
   }
 
   console.log("\n✅ All tests passed!");
 }
 
-main().catch((err) => {
+// Always delete what this script created (voters, then boards), even if a test throws.
+// Safe to run after Test 11: already deleted rows are skipped.
+async function finalCleanup() {
+  const admin = await getAdminClient(TEST_SHOP);
+  let removed = 0;
+  for (const token of cleanupBoards) {
+    const board = await getByHandle(admin, "pvb_board", token).catch(() => null);
+    const handles = new Set([...(board?.voterHandles || []), ...cleanupVoters]);
+    for (const h of handles) {
+      const voter = await getByHandle(admin, "pvb_voter", h).catch(() => null);
+      if (voter?.boardHandle === token || board?.voterHandles?.includes(h)) {
+        await remove(admin, "pvb_voter", voter?.id).then(() => removed++, () => {});
+      }
+    }
+    if (board?.id) await remove(admin, "pvb_board", board.id).then(() => removed++, () => {});
+  }
+  if (removed) console.log(`Final cleanup removed ${removed} leftover row(s).`);
+}
+
+let fatal = false;
+try {
+  await main();
+} catch (err) {
+  fatal = true;
   console.error("\n❌ Script error:", err.message);
-  process.exit(1);
-});
+} finally {
+  await finalCleanup().catch((e) => console.error("Final cleanup failed:", e.message));
+}
+process.exit(fatal || results.some((r) => r.status === "FAIL") ? 1 : 0);

@@ -66,7 +66,8 @@ function formatDate(date) {
 
 // Calculate percentage change
 function calcChange(current, previous) {
-  if (previous === 0) return null;
+  // null: the prior period is outside the order window
+  if (previous === 0 || previous === null || previous === undefined) return null;
   return Math.round(((current - previous) / previous) * 100);
 }
 
@@ -142,7 +143,7 @@ function FunnelBar({ label, count, percent }) {
   return (
     <div className="pvb-funnel-row">
       <span className="pvb-funnel-label">{label}</span>
-      <span className="pvb-funnel-count">{count.toLocaleString()}</span>
+      <span className="pvb-funnel-count">{count === null ? "—" : count.toLocaleString()}</span>
       <div className="pvb-funnel-bar-bg">
         <div className="pvb-funnel-bar" style={{ width: `${percent}%` }} />
       </div>
@@ -291,8 +292,13 @@ export default function AnalyticsPage() {
         </p>
         <div className="pvb-kpi-card">
           <span className="pvb-kpi-value">
-            {formatCurrency(dashboard.revenue.valueCents, dashboard.revenue.currencyCode)}
+            {dashboard.revenueOk
+              ? formatCurrency(dashboard.revenue.valueCents, dashboard.revenue.currencyCode)
+              : "—"}
           </span>
+          {!dashboard.revenueOk && (
+            <div className="pvb-kpi-sub">Orders can&apos;t be read right now. Reload in a minute.</div>
+          )}
           {revenueChange !== null && (
             <span className={`pvb-change ${revenueChange >= 0 ? "pvb-change-up" : "pvb-change-down"}`}>
               {revenueChange >= 0 ? "+" : ""}
@@ -351,6 +357,11 @@ export default function AnalyticsPage() {
                 percent={(step.count / funnelMax) * 100}
               />
             ))}
+            {!dashboard.eventsConnected && (
+              <p className="pvb-note">
+                Button seen, Saved to board and Added to cart: event data appears here once BigQuery is connected.
+              </p>
+            )}
             {showTrackingNote && (
               <p className="pvb-note">
                 Button seen and Saved to board are counted from tracking events, which
@@ -570,7 +581,9 @@ export default function AnalyticsPage() {
                 </div>
               ))
             ) : (
-              <p className="pvb-empty">No shares yet.</p>
+              <p className="pvb-empty">
+                {dashboard.eventsConnected ? "No shares yet." : "Event data appears here once BigQuery is connected."}
+              </p>
             )}
           </div>
           <div className="pvb-insight-card">
@@ -583,7 +596,9 @@ export default function AnalyticsPage() {
                 </div>
               ))
             ) : (
-              <p className="pvb-empty">Need 5+ boards per channel.</p>
+              <p className="pvb-empty">
+                {dashboard.eventsConnected ? "Need 5+ boards per channel." : "Event data appears here once BigQuery is connected."}
+              </p>
             )}
           </div>
         </div>

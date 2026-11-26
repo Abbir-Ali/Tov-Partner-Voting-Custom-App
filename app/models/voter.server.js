@@ -653,9 +653,11 @@ export async function deleteVotersForBoard(shop, boardHandle, voterHandles) {
   const admin = await getAdminClient(shop);
   const voters = await getBoardVoters(admin, boardHandle, voterHandles);
 
+  // getBoardVoters returns the token as id, so look up the metaobject id to delete
   for (const voter of voters) {
     try {
-      await remove(admin, "pvb_voter", voter.token);
+      const row = await getByHandle(admin, "pvb_voter", voter.token);
+      if (row?.id) await remove(admin, "pvb_voter", row.id);
     } catch {
       // Ignore cleanup errors
     }

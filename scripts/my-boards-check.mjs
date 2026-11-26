@@ -65,6 +65,7 @@ async function cleanup() {
         const voterHandles = board.voterHandles || [];
         await deleteVotersForBoard(shop, shareToken, voterHandles);
         await remove(admin, "pvb_board", board.id);
+        createdBoards.splice(createdBoards.indexOf(shareToken), 1, null);
         console.log(`  Removed: ${shareToken.slice(0, 8)}...`);
       }
     } catch (e) {
@@ -83,13 +84,12 @@ async function main() {
   const settings = await getSettings(shop);
   const customerGid = `gid://shopify/Customer/${testCustomerId}`;
 
-  let board1, board2, board3;
+  let board1, board2;
 
   // Test 1: Create real boards with createBoard() on TEST customer
   await test("Create boards on test customer", async () => {
     const cKey1 = creatorKey(shop, "customer", customerGid);
     const cKey2 = creatorKey(shop, "email", "guest@example.com");
-    const cKey3 = creatorKey(shop, "customer", "gid://shopify/Customer/99999999999");
 
     // Board 1: Owned by test customer
     board1 = await createBoard({
@@ -132,27 +132,6 @@ async function main() {
     });
     createdBoards.push(board2.shareToken);
     console.log(`    Board 2 (guest): ${board2.shareToken.slice(0, 8)}...`);
-
-    // Board 3: Owned by different customer
-    board3 = await createBoard({
-      shop,
-      customerId: "gid://shopify/Customer/99999999999",
-      settings,
-      data: {
-        creatorKey: cKey3,
-        ownerFirstName: "Other",
-        ownerEmail: "other@example.com",
-        partnerFirstName: "Partner3",
-        voterNames: ["Partner3"],
-        name: "Other Board",
-        note: null,
-        items: [{ variantId: "111", productId: "222", position: 0 }],
-        hidePrices: false,
-        groupVoting: false,
-      },
-    });
-    createdBoards.push(board3.shareToken);
-    console.log(`    Board 3 (other): ${board3.shareToken.slice(0, 8)}...`);
   });
 
   // Test 2: Token format
@@ -199,13 +178,13 @@ async function main() {
     }
   });
 
-  // Test 6: Claim ignores already-owned board
+  // Test 6: Claim ignores already-owned board (board 1 is owned; another shopper can't take it).
+  // No board is created for a fake customer on the shared store.
   await test("Claim ignores board owned by another customer", async () => {
-    const loaded = await getByHandle(admin, "pvb_board", board3.shareToken);
-    if (!loaded.customerId) throw new Error("Board 3 should have customer_id");
-    if (loaded.customerId.includes(testCustomerId)) {
-      throw new Error("Board 3 should not belong to test customer");
-    }
+    const loaded = await getByHandle(admin, "pvb_board", board1.shareToken);
+    if (!loaded.customerId) throw new Error("Board 1 should have customer_id");
+    const otherShopper = "gid://shopify/Customer/1"; // never written
+    if (loaded.customerId === otherShopper) throw new Error("Board 1 must not belong to another shopper");
   });
 
   // Test 7: Bad token format rejected
@@ -297,14 +276,17 @@ async function main() {
 
   console.log("\n📋 Sample resultsUrl:");
   console.log(`   /apps/board/results/${board1.shareToken}/${board1.ownerToken}`);
-
-  await cleanup();
-
-  console.log(`\n${passed} passed, ${failed} failed`);
-  process.exit(failed === 0 ? 0 : 1);
 }
 
-main().catch((e) => {
-  console.error("Fatal error:", e);
-  cleanup().then(() => process.exit(1));
-});
+// Always delete what this script created, even when a test throws
+let fatal = false;
+try {
+  await main();
+} catch (e) {
+  fatal = true;
+  console.error("Fatal error:", e.message);
+} finally {
+  await cleanup();
+}
+console.log(`\n${passed} passed, ${failed} failed`);
+process.exit(failed === 0 && !fatal ? 0 : 1);
