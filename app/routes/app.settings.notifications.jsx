@@ -18,7 +18,13 @@ export const loader = async ({ request }) => {
   const { session } = await authenticate.admin(request);
   const settings = await getSettings(session.shop);
   const hasEncryptionKey = !!getEncryptionKey();
-  const notifyStats = await getNotificationStats(session.shop);
+  // Board data unreadable must not break the settings page
+  let notifyStats = { sent: 0, pending: 0, failed: 0 };
+  try {
+    notifyStats = await getNotificationStats(session.shop);
+  } catch {
+    // keep zeros
+  }
 
   return {
     notificationsEnabled: settings.notificationsEnabled,

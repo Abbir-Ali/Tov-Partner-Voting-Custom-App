@@ -1263,3 +1263,33 @@ console.log(del);
 
 - `node scripts/smart-save-check.mjs`: 3 visits → 1 smart save, 30-min revisit not counted, debug skip, Undo → never again, refused save → retry allowed, already saved → nothing, full → nothing, prune at 200 / 30 days, off → bundle not loaded, on → loaded. Expect `10 passed, 0 failed`.
 - `node scripts/lists-check.mjs`: also a smart item round-trips `saveType` and a manual re-save clears it. Expect `34 passed, 0 failed`.
+
+## Admin On Real Data (H07)
+
+### What changed
+
+- Boards list, board detail, Customers and the Home board/vote numbers read **metaobjects** (`pvb_board`, `pvb_voter`) through one cached snapshot per shop (`app/services/board-snapshot.server.js`, 10 minutes). Old Postgres boards no longer appear.
+- Attributed orders come from **Shopify orders** with the `_pvb_board` cart attribute (last 60 days, `read_orders`).
+- Event cards (revenue, button seen, saves, channels) still read Postgres until H06. If Postgres is not reachable, Home shows "Connect analytics…" and "—" for revenue instead of failing.
+- Board URLs use the public `boardRef` (`/app/boards/<boardRef>`). No tokens reach the page.
+
+### Check script
+
+- `node scripts/admin-data-check.mjs` (read-only): admin numbers vs a direct metaobject count (total, waiting, partly voted, voted, expired, votes, list boards, boards per customer, guest boards, Home 60-day numbers) and "detail has no tokens". Expect `PASS: 0 mismatch(es)` and timings.
+
+### Browser steps (admin)
+
+1. **Home** (`/app`): "Last 30 days" cards: Revenue, Boards shared (with "N from wishlist lists"), Votes cast, Vote rate ("X of Y people voted"), and "Most loved pieces". Latest boards: the 5 newest real boards.
+2. **Boards** (`/app/boards`): 6 summary cards (Shared, Waiting, Partly voted, Voted, Expired, With an order + "N% of shared"), "Updated N min ago" + Refresh. Rows show the share date, the board name (e.g. "room idea", "Living Room Idea") and the voters (e.g. Sam, Mira, Daniela, Nora).
+3. Filters: Status, Order, Shopper, **Started from** (board / wishlist list), Pieces, Voters, Prices hidden, Reason, Date range. Search "Sam", "Daniela" or a board name.
+4. Click a row → **board detail** (`/app/boards/<boardRef>`): real pieces with images, each voter's verdict and reason, Group link "On · N joined" or "Off", "Started from", order (if any), timeline.
+5. **Customers** (`/app/customers`): your name with "Boards Shared", Board Orders and Revenue, plus a "Guest shoppers" row.
+
+### H07b2 updates
+
+- **Revenue** (Home, Analytics) = attributed Shopify orders (`_pvb_board`), the same orders the Boards page counts. Never Postgres. Orders unreadable → "—" + note.
+- **Event cards** (Button seen, Saved to board, Added to cart, Shares by channel, Vote rate by channel) show "Event data appears here once BigQuery is connected." until H14. No Postgres event numbers in the admin.
+- **"Voting done" emails** (Analytics, Settings → Notifications) count voter metaobjects (`notified_at`, `notify_attempts`).
+- Boards search filters as you type (300 ms) and keeps `?q=`. Home "Latest boards" shows the board name under the date.
+- `board-check` and `my-boards-check` delete what they create in `finally` and never use a fake customer id. `deleteVotersForBoard` now really deletes voters (it passed the token instead of the metaobject id).
+- `admin-data-check.mjs` also checks Home revenue = attributed orders and that event cards are empty.

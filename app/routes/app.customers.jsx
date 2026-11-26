@@ -47,6 +47,7 @@ export const loader = async ({ request }) => {
   return {
     customers,
     guestCount: topCustomers.guestCount,
+    guestBoards: topCustomers.guestBoards,
     days,
     repeatOnly,
   };
@@ -63,7 +64,7 @@ function formatCurrency(cents, currencyCode = "USD") {
 }
 
 export default function CustomersPage() {
-  const { customers, guestCount, days, repeatOnly } = useLoaderData();
+  const { customers, guestCount, guestBoards, days, repeatOnly } = useLoaderData();
 
   return (
     <s-page heading="Customers">
@@ -118,6 +119,7 @@ export default function CustomersPage() {
               <thead>
                 <tr>
                   <th>Customer</th>
+                  <th style={{ textAlign: "right" }}>Boards Shared</th>
                   <th style={{ textAlign: "right" }}>Board Orders</th>
                   <th style={{ textAlign: "right" }}>Revenue</th>
                 </tr>
@@ -137,17 +139,26 @@ export default function CustomersPage() {
                         </a>
                         {c.isRepeat && <span className="pvb-repeat-badge">Repeat</span>}
                       </td>
+                      <td style={{ textAlign: "right" }}>{c.boards}</td>
                       <td style={{ textAlign: "right" }}>{c.orders}</td>
                       <td style={{ textAlign: "right" }}>{formatCurrency(c.revenue)}</td>
                     </tr>
                   );
                 })}
+                {guestBoards > 0 && !repeatOnly && (
+                  <tr>
+                    <td><span style={{ fontStyle: "italic", color: "#6d7175" }}>Guest shoppers</span></td>
+                    <td style={{ textAlign: "right" }}>{guestBoards}</td>
+                    <td style={{ textAlign: "right" }}>—</td>
+                    <td style={{ textAlign: "right" }}>—</td>
+                  </tr>
+                )}
               </tbody>
             </table>
 
             {guestCount > 0 && !repeatOnly && (
               <p className="pvb-guest-note">
-                + {guestCount} guest checkout{guestCount !== 1 ? "s" : ""} (not shown)
+                + {guestCount} guest checkout{guestCount !== 1 ? "s" : ""} on board orders (not shown)
               </p>
             )}
           </>
@@ -155,7 +166,9 @@ export default function CustomersPage() {
           <p className="pvb-empty">
             {repeatOnly
               ? "No repeat board buyers yet in this period."
-              : "No orders from boards yet in this period."}
+              : guestBoards > 0
+                ? `${guestBoards} board${guestBoards !== 1 ? "s" : ""} shared by guest shoppers, none by logged-in customers in this period.`
+                : "No boards shared yet in this period."}
           </p>
         )}
 

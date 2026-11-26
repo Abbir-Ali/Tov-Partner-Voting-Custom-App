@@ -2,13 +2,15 @@
  * Dashboard data queries: read-only aggregates for the admin Home.
  * All queries scoped by shop.
  */
-import prisma from "../db.server.js";
 import { getNotificationStats } from "./notify.server.js";
 import { log } from "../utils/log.server.js";
+import { getBoardSnapshot } from "./board-snapshot.server.js";
 
 // Valid ranges in days
 const VALID_RANGES = new Set([7, 14, 30, 60]);
 const DEFAULT_RANGE = 30;
+// Attributed orders are read for the last 60 days (read_orders)
+const ORDER_WINDOW_DAYS = 60;
 
 /**
  * Parse and validate the days param. Falls back to 30.
@@ -33,778 +35,278 @@ function getDateRange(days) {
 }
 
 /**
- * Revenue card data: sum of order_from_board valueCents in range.
- * @param {string} shop
+ * Revenue card: attributed Shopify orders (the _pvb_board cart attribute) in range,
+ * the same orders the Boards page shows. Null when orders can't be read.
+ * @param {object} snapshot - Board snapshot
  * @param {number} days
  */
-async function getRevenueData(shop, days) {
+function getRevenueData(snapshot, days) {
+  if (!snapshot.ordersOk) return null;
   const { since, previousSince } = getDateRange(days);
-
-  // Current period
-  const current = await prisma.analyticsEvent.aggregate({
-    where: {
-      shop,
-      type: "order_from_board",
-      createdAt: { gte: since },
-    },
-    _sum: { valueCents: true },
-    _count: true,
-  });
-
-  // Previous period (same length, before current)
-  const previous = await prisma.analyticsEvent.aggregate({
-    where: {
-      shop,
-      type: "order_from_board",
-      createdAt: { gte: previousSince, lt: since },
-    },
-    _sum: { valueCents: true },
-  });
-
-  // Get currency from most recent order
-  const latestOrder = await prisma.analyticsEvent.findFirst({
-    where: { shop, type: "order_from_board", currencyCode: { not: null } },
-    orderBy: { createdAt: "desc" },
-    select: { currencyCode: true },
-  });
-
-  // Check if multiple currencies exist
-  const currencies = await prisma.analyticsEvent.groupBy({
-    by: ["currencyCode"],
-    where: {
-      shop,
-      type: "order_from_board",
-      createdAt: { gte: since },
-      currencyCode: { not: null },
-    },
-  });
-
+  const currency = snapshot.shopCurrency || "USD";
+  const current = snapshot.attributedOrders.filter((o) => o.createdAt && o.createdAt >= since);
+  const previous = snapshot.attributedOrders.filter((o) => o.createdAt && o.createdAt >= previousSince && o.createdAt < since);
+  const inShopCurrency = (list) => list.filter((o) => o.currencyCode === currency);
+  const sum = (list) => list.reduce((n, o) => n + (o.valueCents || 0), 0);
   return {
-    valueCents: current._sum.valueCents || 0,
-    orderCount: current._count,
-    previousValueCents: previous._sum.valueCents || 0,
-    currencyCode: latestOrder?.currencyCode || "USD",
-    hasMultipleCurrencies: currencies.length > 1,
+    valueCents: sum(inShopCurrency(current)),
+    // Same orders as valueCents, so average order value stays in one currency
+    orderCount: inShopCurrency(current).length,
+    // Orders are read for 60 days, so the prior period is only known up to 30-day ranges
+    previousValueCents: days * 2 <= ORDER_WINDOW_DAYS ? sum(inShopCurrency(previous)) : null,
+    currencyCode: currency,
+    hasMultipleCurrencies: current.some((o) => o.currencyCode !== currency),
   };
 }
 
 /**
- * Daily revenue for chart (cumulative, zero-filled for every day in range).
- * Uses UTC days for consistency.
- * @param {string} shop
+ * Daily revenue for chart (cumulative, zero-filled, UTC days), shop currency only.
+ * @param {object} snapshot - Board snapshot
  * @param {number} days
  */
-async function getDailyRevenue(shop, days) {
+function getDailyRevenue(snapshot, days) {
   const { since } = getDateRange(days);
-
-  const orders = await prisma.analyticsEvent.findMany({
-    where: {
-      shop,
-      type: "order_from_board",
-      createdAt: { gte: since },
-    },
-    select: {
-      valueCents: true,
-      createdAt: true,
-    },
-    orderBy: { createdAt: "asc" },
-  });
-
-  // Group by UTC date string
+  const currency = snapshot.shopCurrency || "USD";
   const byDate = new Map();
-  for (const o of orders) {
-    const dateKey = o.createdAt.toISOString().slice(0, 10);
-    byDate.set(dateKey, (byDate.get(dateKey) || 0) + (o.valueCents || 0));
+  for (const o of snapshot.attributedOrders) {
+    if (!o.createdAt || o.createdAt < since || o.currencyCode !== currency) continue;
+    const key = o.createdAt.toISOString().slice(0, 10);
+    byDate.set(key, (byDate.get(key) || 0) + (o.valueCents || 0));
   }
-
-  // Build zero-filled cumulative array for every day in range (days+1 buckets to match since)
   const result = [];
   let cumulative = 0;
-  const now = new Date();
+  const now = Date.now();
   for (let i = days; i >= 0; i--) {
-    const d = new Date(now.getTime() - i * 24 * 60 * 60 * 1000);
-    const dateKey = d.toISOString().slice(0, 10);
-    cumulative += byDate.get(dateKey) || 0;
-    result.push({ date: dateKey, cents: cumulative });
+    const key = new Date(now - i * 864e5).toISOString().slice(0, 10);
+    cumulative += byDate.get(key) || 0;
+    result.push({ date: key, cents: cumulative });
   }
-
   return result;
 }
 
-/**
- * KPI: boards shared in range.
- * @param {string} shop
- * @param {number} days
- */
-async function getBoardsShared(shop, days) {
+// ---------------------------------------------------------------------------
+// Board, voter and vote numbers: from the metaobject snapshot (board-snapshot.server.js).
+// Event numbers (views, saves, channels, revenue): Postgres until H06.
+// ---------------------------------------------------------------------------
+
+function boardsInRange(snapshot, days) {
   const { since } = getDateRange(days);
-  return prisma.board.count({
-    where: {
-      shop,
-      status: { in: ["SHARED", "VOTED"] },
-      sharedAt: { gte: since },
-    },
-  });
+  return snapshot.boards.filter((b) => b.sharedAt && b.sharedAt >= since);
 }
 
-/**
- * KPI: vote rate = voters done / voters invited.
- * Counts across boards shared in range with SHARED or VOTED status.
- * @param {string} shop
- * @param {number} days
- */
-async function getVoteRate(shop, days) {
-  const { since } = getDateRange(days);
-
-  // Get boards in range with their voter counts
-  const boards = await prisma.board.findMany({
-    where: {
-      shop,
-      status: { in: ["SHARED", "VOTED"] },
-      sharedAt: { gte: since },
-    },
-    select: {
-      voters: {
-        select: { completedAt: true },
-      },
-    },
-  });
-
+/** KPI: vote rate = voters done / voters invited (boards shared in range). */
+function getVoteRate(boards) {
   let invited = 0;
   let done = 0;
   for (const b of boards) {
     invited += b.voters.length;
     done += b.voters.filter((v) => v.completedAt).length;
   }
-
   return { voted: done, total: invited };
 }
 
+/** Votes cast on boards shared in range (every voter's verdict on every piece). */
+function getVotesCast(boards) {
+  return boards.reduce((n, b) => n + b.items.reduce((m, i) => m + i.votes.length, 0), 0);
+}
+
 /**
- * Funnel data: mixes event counts and board/voter table counts.
- * Shared = boards shared in range.
- * Opened = boards with at least one voter.openedAt.
- * Voted = boards with at least one voter.completedAt.
- * Button seen, Saved, Added to cart, Ordered from events.
- * @param {string} shop
- * @param {number} days
+ * Funnel: board steps and orders from the snapshot.
+ * Button seen, Saved and Added to cart come from tracking events: null (empty state)
+ * until BigQuery is connected (H06). Old Postgres events are not used.
  */
-async function getFunnelData(shop, days) {
+function getFunnelData(boards, snapshot, days) {
   const { since } = getDateRange(days);
-
-  // Event-based counts
-  const impressionVisitors = await prisma.analyticsEvent.findMany({
-    where: {
-      shop,
-      type: "button_impression",
-      createdAt: { gte: since },
-      visitorHash: { not: null },
-    },
-    distinct: ["visitorHash"],
-    select: { visitorHash: true },
-  });
-
-  const eventCounts = await prisma.analyticsEvent.groupBy({
-    by: ["type"],
-    where: {
-      shop,
-      createdAt: { gte: since },
-      type: { in: ["button_save", "results_add_loved", "order_from_board"] },
-    },
-    _count: true,
-  });
-
-  const countMap = {};
-  for (const row of eventCounts) {
-    countMap[row.type] = row._count;
-  }
-
-  // Board-based counts with voter data
-  const boards = await prisma.board.findMany({
-    where: {
-      shop,
-      status: { in: ["SHARED", "VOTED"] },
-      sharedAt: { gte: since },
-    },
-    select: {
-      voters: {
-        select: { openedAt: true, completedAt: true },
-      },
-    },
-  });
-
-  const shared = boards.length;
   let opened = 0;
   let votingDone = 0;
   for (const b of boards) {
     if (b.voters.some((v) => v.openedAt)) opened++;
     if (b.voters.some((v) => v.completedAt)) votingDone++;
   }
-
   return {
-    buttonSeen: impressionVisitors.length,
-    saved: countMap["button_save"] || 0,
-    shared,
+    buttonSeen: null,
+    saved: null,
+    shared: boards.length,
     opened,
     votingDone,
-    addedToCart: countMap["results_add_loved"] || 0,
-    ordered: countMap["order_from_board"] || 0,
+    addedToCart: null,
+    ordered: snapshot.ordersOk ? snapshot.attributedOrders.filter((o) => o.createdAt && o.createdAt >= since).length : null,
   };
 }
 
-/**
- * Get the date of the shop's first analytics event.
- * @param {string} shop
- * @returns {Promise<Date|null>}
- */
-async function getFirstEventDate(shop) {
-  const first = await prisma.analyticsEvent.findFirst({
-    where: { shop },
-    orderBy: { createdAt: "asc" },
-    select: { createdAt: true },
-  });
-  return first?.createdAt || null;
-}
-
-/**
- * Latest orders from boards.
- * Batches board data fetch into one query.
- * @param {string} shop
- * @param {number} days
- * @param {number} limit
- */
-async function getLatestOrders(shop, days, limit = 10) {
+/** Latest attributed orders (Shopify orders with _pvb_board), newest first. */
+function getLatestOrders(snapshot, days, limit = 10) {
   const { since } = getDateRange(days);
-
-  const orders = await prisma.analyticsEvent.findMany({
-    where: {
-      shop,
-      type: "order_from_board",
-      createdAt: { gte: since },
-    },
-    orderBy: { createdAt: "desc" },
-    take: limit,
-    select: {
-      orderId: true,
-      boardId: true,
-      valueCents: true,
-      currencyCode: true,
-      createdAt: true,
-      meta: true,
-    },
-  });
-
-  // Batch fetch all boards for these orders
-  const boardIds = orders.map((o) => o.boardId).filter(Boolean);
-  const boards = boardIds.length
-    ? await prisma.board.findMany({
-        where: { id: { in: boardIds } },
-        select: {
-          id: true,
-          items: { select: { votes: { select: { verdict: true } } } },
-        },
-      })
-    : [];
-  const boardMap = new Map(boards.map((b) => [b.id, b]));
-
-  const result = [];
-  for (const o of orders) {
-    let itemCount = 0;
-    let lovedCount = 0;
-
-    const board = o.boardId ? boardMap.get(o.boardId) : null;
-    if (board) {
-      itemCount = board.items.length;
-      lovedCount = board.items.filter(
-        (i) => i.votes[0]?.verdict === "LOVE"
-      ).length;
-    }
-
-    // Extract order name from meta, or fallback
-    const orderName = o.meta?.orderName || "Order";
-
-    // Extract numeric ID from GID for admin link
-    let numericOrderId = null;
-    if (o.orderId) {
-      const match = o.orderId.match(/Order\/(\d+)$/);
-      if (match) numericOrderId = match[1];
-    }
-
-    result.push({
-      orderName,
-      numericOrderId,
-      valueCents: o.valueCents,
-      currencyCode: o.currencyCode || "USD",
-      createdAt: o.createdAt,
-      itemCount,
-      lovedCount,
+  const byRef = new Map(snapshot.boards.map((b) => [b.id, b]));
+  return snapshot.attributedOrders
+    .filter((o) => o.createdAt && o.createdAt >= since)
+    .slice(0, limit)
+    .map((o) => {
+      const board = byRef.get(o.boardRef);
+      return {
+        orderName: o.orderName,
+        numericOrderId: o.orderId?.match(/Order\/(\d+)$/)?.[1] || null,
+        valueCents: o.valueCents,
+        currencyCode: o.currencyCode,
+        createdAt: o.createdAt,
+        itemCount: board ? board.items.length : 0,
+        lovedCount: board ? board.items.filter((i) => i.votes.some((v) => v.verdict === "LOVE")).length : 0,
+      };
     });
-  }
-
-  return result;
 }
 
-/**
- * Top shared products by DISTINCT board count (not item count).
- * A board with two variants of the same product counts once.
- * @param {string} shop
- * @param {number} days
- * @param {number} limit
- */
-async function getTopSharedProducts(shop, days, limit = 6) {
-  const { since } = getDateRange(days);
-
-  // Get boards shared in range
-  const boards = await prisma.board.findMany({
-    where: {
-      shop,
-      status: { in: ["SHARED", "VOTED"] },
-      sharedAt: { gte: since },
-    },
-    select: { id: true },
-  });
-
-  if (boards.length === 0) return [];
-
-  const boardIds = boards.map((b) => b.id);
-
-  // Get all items, then count distinct boards per product in JS
-  const items = await prisma.boardItem.findMany({
-    where: { boardId: { in: boardIds } },
-    select: { boardId: true, productId: true },
-  });
-
-  // Dedupe: count distinct boards per product
+/** Top shared products by distinct board count. */
+function getTopSharedProducts(boards, limit = 6) {
   const productBoards = new Map();
-  for (const item of items) {
-    const key = item.productId;
-    if (!productBoards.has(key)) {
-      productBoards.set(key, new Set());
+  for (const b of boards) {
+    for (const i of b.items) {
+      if (!productBoards.has(i.productId)) productBoards.set(i.productId, new Set());
+      productBoards.get(i.productId).add(b.id);
     }
-    productBoards.get(key).add(item.boardId);
   }
-
-  // Sort by board count descending
-  const sorted = Array.from(productBoards.entries())
-    .map(([productId, boardSet]) => ({ productId, count: boardSet.size }))
+  return [...productBoards]
+    .map(([productId, set]) => ({ productId, count: set.size, title: null }))
     .sort((a, b) => b.count - a.count)
     .slice(0, limit);
-
-  return sorted.map((p) => ({ ...p, title: null }));
 }
 
-/**
- * Partner feedback per product: votes breakdown.
- * Counts ALL voters' votes per product (not just first vote per item).
- * @param {string} shop
- * @param {number} days
- * @param {number} minVotes
- * @param {number} limit
- */
-async function getProductFeedback(shop, days, minVotes = 5, limit = 6) {
-  const { since } = getDateRange(days);
+/** Most loved products: LOVE votes per product (all voters). */
+function getTopLovedProducts(boards, limit = 5) {
+  const loves = new Map();
+  for (const b of boards) {
+    for (const i of b.items) {
+      const n = i.votes.filter((v) => v.verdict === "LOVE").length;
+      if (n) loves.set(i.productId, (loves.get(i.productId) || 0) + n);
+    }
+  }
+  return [...loves]
+    .map(([productId, count]) => ({ productId, count, title: null }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, limit);
+}
 
-  // Get boards in range
-  const boards = await prisma.board.findMany({
-    where: {
-      shop,
-      sharedAt: { gte: since },
-    },
-    select: { id: true },
-  });
-
-  if (boards.length === 0) return [];
-
-  const boardIds = boards.map((b) => b.id);
-
-  // Get all items with ALL votes (not just first)
-  const items = await prisma.boardItem.findMany({
-    where: { boardId: { in: boardIds } },
-    select: {
-      productId: true,
-      votes: { select: { verdict: true } },
-    },
-  });
-
-  // Aggregate by product: count every vote from every voter
+/** Partner feedback per product: every voter's vote, products with minVotes+. */
+function getProductFeedback(boards, minVotes = 5, limit = 6) {
   const productMap = new Map();
-  for (const item of items) {
-    for (const vote of item.votes) {
-      if (!productMap.has(item.productId)) {
-        productMap.set(item.productId, { love: 0, maybe: 0, pass: 0 });
+  for (const b of boards) {
+    for (const i of b.items) {
+      for (const v of i.votes) {
+        if (!productMap.has(i.productId)) productMap.set(i.productId, { love: 0, maybe: 0, pass: 0 });
+        const p = productMap.get(i.productId);
+        if (v.verdict === "LOVE") p.love++;
+        else if (v.verdict === "MAYBE") p.maybe++;
+        else if (v.verdict === "PASS") p.pass++;
       }
-      const p = productMap.get(item.productId);
-      if (vote.verdict === "LOVE") p.love++;
-      else if (vote.verdict === "MAYBE") p.maybe++;
-      else if (vote.verdict === "PASS") p.pass++;
     }
   }
-
-  // Filter and sort by total votes
   const result = [];
-  for (const [productId, counts] of productMap) {
-    const total = counts.love + counts.maybe + counts.pass;
-    if (total >= minVotes) {
-      const lovePercent = Math.round((counts.love / total) * 100);
-      result.push({ productId, ...counts, total, lovePercent, title: null });
-    }
+  for (const [productId, c] of productMap) {
+    const total = c.love + c.maybe + c.pass;
+    if (total >= minVotes) result.push({ productId, ...c, total, lovePercent: Math.round((c.love / total) * 100), title: null });
   }
-
-  result.sort((a, b) => b.total - a.total);
-  return result.slice(0, limit);
+  return result.sort((a, b) => b.total - a.total).slice(0, limit);
 }
 
-/**
- * Shares by channel: first share_channel per board, grouped.
- * @param {string} shop
- * @param {number} days
- */
-async function getSharesByChannel(shop, days) {
-  const { since } = getDateRange(days);
-
-  // Get all share_channel events in range with boardId
-  const events = await prisma.analyticsEvent.findMany({
-    where: {
-      shop,
-      type: "share_channel",
-      createdAt: { gte: since },
-      boardId: { not: null },
-    },
-    orderBy: { createdAt: "asc" },
-    select: {
-      boardId: true,
-      meta: true,
-    },
-  });
-
-  // Keep only first per board
-  const seenBoards = new Set();
-  const firstEvents = [];
-  for (const e of events) {
-    if (!seenBoards.has(e.boardId)) {
-      seenBoards.add(e.boardId);
-      firstEvents.push(e);
-    }
-  }
-
-  // Group by channel
-  const channels = {};
-  for (const e of firstEvents) {
-    const ch = e.meta?.channel || "unknown";
-    channels[ch] = (channels[ch] || 0) + 1;
-  }
-
-  // Friendly names
-  const friendlyNames = {
-    whatsapp: "WhatsApp",
-    email: "Email",
-    sms: "SMS",
-    copy: "Copy link",
-    native: "Share sheet",
-    unknown: "Other",
-  };
-
-  const result = [];
-  for (const [key, count] of Object.entries(channels)) {
-    result.push({ channel: key, label: friendlyNames[key] || key, count });
-  }
-
-  result.sort((a, b) => b.count - a.count);
-  return result;
-}
-
-/**
- * Vote rate by channel: for channels with 5+ boards.
- * Uses voter-based completion (at least one voter done).
- * @param {string} shop
- * @param {number} days
- * @param {number} minBoards
- */
-async function getVoteRateByChannel(shop, days, minBoards = 5) {
-  const { since } = getDateRange(days);
-
-  // Get share_channel events with boardId
-  const events = await prisma.analyticsEvent.findMany({
-    where: {
-      shop,
-      type: "share_channel",
-      createdAt: { gte: since },
-      boardId: { not: null },
-    },
-    orderBy: { createdAt: "asc" },
-    select: { boardId: true, meta: true },
-  });
-
-  // First share per board
-  const seenBoards = new Set();
-  const boardChannel = new Map();
-  for (const e of events) {
-    if (!seenBoards.has(e.boardId)) {
-      seenBoards.add(e.boardId);
-      const ch = e.meta?.channel || "unknown";
-      boardChannel.set(e.boardId, ch);
-    }
-  }
-
-  // Get boards with at least one voter done
-  const votedBoards = await prisma.board.findMany({
-    where: {
-      id: { in: Array.from(boardChannel.keys()) },
-    },
-    select: {
-      id: true,
-      voters: { select: { completedAt: true } },
-    },
-  });
-
-  const votedIds = new Set(
-    votedBoards.filter((b) => b.voters.some((v) => v.completedAt)).map((b) => b.id)
-  );
-
-  // Aggregate by channel
-  const channelStats = {};
-  for (const [boardId, channel] of boardChannel) {
-    if (!channelStats[channel]) {
-      channelStats[channel] = { total: 0, voted: 0 };
-    }
-    channelStats[channel].total++;
-    if (votedIds.has(boardId)) {
-      channelStats[channel].voted++;
-    }
-  }
-
-  // Filter channels with minBoards
-  const friendlyNames = {
-    whatsapp: "WhatsApp",
-    email: "Email",
-    sms: "SMS",
-    copy: "Copy link",
-    native: "Share sheet",
-    unknown: "Other",
-  };
-
-  const result = [];
-  for (const [channel, stats] of Object.entries(channelStats)) {
-    if (stats.total >= minBoards) {
-      const rate = Math.round((stats.voted / stats.total) * 100);
-      result.push({
-        channel,
-        label: friendlyNames[channel] || channel,
-        total: stats.total,
-        voted: stats.voted,
-        rate,
-      });
-    }
-  }
-
-  result.sort((a, b) => b.rate - a.rate);
-  return result;
-}
-
-/**
- * Why partners pass/maybe: top reasons by count.
- * Includes "In their own words" list for "other" texts.
- * @param {string} shop
- * @param {number} days
- */
-async function getPartnerReasons(shop, days) {
-  const { since } = getDateRange(days);
-
-  // Get boards shared in range
-  const boards = await prisma.board.findMany({
-    where: {
-      shop,
-      status: { in: ["SHARED", "VOTED"] },
-      sharedAt: { gte: since },
-    },
-    select: { id: true },
-  });
-
-  if (boards.length === 0) return { pass: [], maybe: [], total: 0, otherTexts: [] };
-
-  const boardIds = boards.map((b) => b.id);
-
-  // Get votes with reasons from items in these boards
-  const items = await prisma.boardItem.findMany({
-    where: { boardId: { in: boardIds } },
-    select: {
-      productId: true,
-      votes: {
-        where: { reason: { not: null } },
-        select: { verdict: true, reason: true, reasonText: true, createdAt: true },
-      },
-    },
-  });
-
-  // Count reasons by verdict
+/** Why partners pass or say maybe: reason counts and the latest 10 "other" texts. */
+function getPartnerReasons(boards) {
   const passCounts = {};
   const maybeCounts = {};
+  const otherRaw = [];
   let total = 0;
-
-  // Collect "other" texts (latest 10)
-  const otherTextsRaw = [];
-
-  for (const item of items) {
-    for (const vote of item.votes) {
-      total++;
-      if (vote.verdict === "PASS") {
-        passCounts[vote.reason] = (passCounts[vote.reason] || 0) + 1;
-      } else if (vote.verdict === "MAYBE") {
-        maybeCounts[vote.reason] = (maybeCounts[vote.reason] || 0) + 1;
-      }
-      // Collect "other" texts with product ID for title lookup
-      if (vote.reason === "other" && vote.reasonText) {
-        otherTextsRaw.push({
-          text: vote.reasonText,
-          productId: item.productId,
-          verdict: vote.verdict,
-          createdAt: vote.createdAt,
-        });
+  for (const b of boards) {
+    for (const i of b.items) {
+      for (const v of i.votes) {
+        if (!v.reason) continue;
+        total++;
+        if (v.verdict === "PASS") passCounts[v.reason] = (passCounts[v.reason] || 0) + 1;
+        else if (v.verdict === "MAYBE") maybeCounts[v.reason] = (maybeCounts[v.reason] || 0) + 1;
+        if (v.reason === "other" && v.reasonText) {
+          otherRaw.push({ text: v.reasonText, productId: i.productId, verdict: v.verdict, at: v.at?.getTime() || 0 });
+        }
       }
     }
   }
-
-  // Sort by count
-  const passReasons = Object.entries(passCounts)
-    .map(([reason, count]) => ({ reason, count }))
-    .sort((a, b) => b.count - a.count);
-
-  const maybeReasons = Object.entries(maybeCounts)
-    .map(([reason, count]) => ({ reason, count }))
-    .sort((a, b) => b.count - a.count);
-
-  // Get latest 10 "other" texts, sorted by createdAt desc
-  const otherTexts = otherTextsRaw
-    .sort((a, b) => b.createdAt - a.createdAt)
-    .slice(0, 10)
-    .map((o) => ({
-      text: o.text,
-      productId: o.productId,
-      verdict: o.verdict,
-    }));
-
-  return { pass: passReasons, maybe: maybeReasons, total, otherTexts };
+  const sortCounts = (m) => Object.entries(m).map(([reason, count]) => ({ reason, count })).sort((a, b) => b.count - a.count);
+  return {
+    pass: sortCounts(passCounts),
+    maybe: sortCounts(maybeCounts),
+    total,
+    otherTexts: otherRaw.sort((a, b) => b.at - a.at).slice(0, 10).map(({ text, productId, verdict }) => ({ text, productId, verdict })),
+  };
 }
 
-/**
- * Group voting stats for analytics card.
- * Returns: boards by voter count, avg people per board, % with prices hidden, % with group link.
- * @param {string} shop
- * @param {number} days
- */
-async function getGroupVotingStats(shop, days) {
-  const { since } = getDateRange(days);
-
-  const boards = await prisma.board.findMany({
-    where: {
-      shop,
-      status: { in: ["SHARED", "VOTED"] },
-      sharedAt: { gte: since },
-    },
-    select: {
-      hidePrices: true,
-      groupToken: true,
-      _count: { select: { voters: true } },
-    },
-  });
-
+/** Group voting stats: boards by voter count, average voters, % prices hidden, % group link. */
+function getGroupVotingStats(boards) {
   if (boards.length === 0) {
-    return {
-      byVoterCount: { solo: 0, small: 0, large: 0 },
-      avgVotersPerBoard: 0,
-      pctHidePrices: 0,
-      pctGroupLink: 0,
-    };
+    return { byVoterCount: { solo: 0, small: 0, large: 0 }, avgVotersPerBoard: 0, pctHidePrices: 0, pctGroupLink: 0 };
   }
-
-  // Count boards by voter count: 1 (solo), 2-3 (small), 4-5 (large)
-  let solo = 0, small = 0, large = 0;
-  let totalVoters = 0;
-  let hidePricesCount = 0;
-  let groupLinkCount = 0;
-
+  let solo = 0, small = 0, large = 0, totalVoters = 0, hidden = 0, group = 0;
   for (const b of boards) {
-    const vc = b._count.voters;
+    const vc = b.voters.length;
     totalVoters += vc;
-    if (vc === 1) solo++;
+    if (vc <= 1) solo++;
     else if (vc <= 3) small++;
     else large++;
-    if (b.hidePrices) hidePricesCount++;
-    if (b.groupToken) groupLinkCount++;
+    if (b.hidePrices) hidden++;
+    if (b.hasGroupLink) group++;
   }
-
   return {
     byVoterCount: { solo, small, large },
     avgVotersPerBoard: Math.round((totalVoters / boards.length) * 10) / 10,
-    pctHidePrices: Math.round((hidePricesCount / boards.length) * 100),
-    pctGroupLink: Math.round((groupLinkCount / boards.length) * 100),
+    pctHidePrices: Math.round((hidden / boards.length) * 100),
+    pctGroupLink: Math.round((group / boards.length) * 100),
   };
 }
 
+const EMPTY_REVENUE = { valueCents: 0, previousValueCents: null, orderCount: 0, currencyCode: "USD", hasMultipleCurrencies: false };
+const EMPTY_NOTIFY = { sent: 0, pending: 0, failed: 0 };
+
 /**
- * Main dashboard data loader.
- * Runs queries in parallel for performance.
+ * Main dashboard data loader. Boards, votes, orders and revenue are real data
+ * (metaobjects + Shopify orders). Tracking events (button seen, saves, channels)
+ * are empty until BigQuery is connected (eventsConnected: false).
  * @param {string} shop
  * @param {number} days
  */
 export async function getDashboardData(shop, days) {
   const validDays = parseRange(days);
+  const snapshot = await getBoardSnapshot(shop);
+  const boards = boardsInRange(snapshot, validDays);
 
-  const [
-    revenue,
-    dailyRevenue,
-    boardsShared,
-    voteRate,
-    funnel,
-    latestOrders,
-    topProducts,
-    productFeedback,
-    sharesByChannel,
-    voteRateByChannel,
-    partnerReasons,
-    groupVotingStats,
-    notifyStats,
-    firstEventDate,
-  ] = await Promise.all([
-    getRevenueData(shop, validDays),
-    getDailyRevenue(shop, validDays),
-    getBoardsShared(shop, validDays),
-    getVoteRate(shop, validDays),
-    getFunnelData(shop, validDays),
-    getLatestOrders(shop, validDays),
-    getTopSharedProducts(shop, validDays),
-    getProductFeedback(shop, validDays),
-    getSharesByChannel(shop, validDays),
-    getVoteRateByChannel(shop, validDays),
-    getPartnerReasons(shop, validDays),
-    getGroupVotingStats(shop, validDays),
-    getNotificationStats(shop),
-    getFirstEventDate(shop),
-  ]);
+  let notifyStats = EMPTY_NOTIFY;
+  try {
+    notifyStats = await getNotificationStats(shop);
+  } catch (err) {
+    log.warn("dashboard.notify_stats_failed", { code: err?.code || "unknown" });
+  }
 
-  // Calculate AOV
-  const aov =
-    revenue.orderCount > 0
-      ? Math.round(revenue.valueCents / revenue.orderCount)
-      : 0;
+  const revenue = getRevenueData(snapshot, validDays);
+  const rev = revenue || EMPTY_REVENUE;
+  const aov = rev.orderCount > 0 ? Math.round(rev.valueCents / rev.orderCount) : 0;
 
   return {
     range: validDays,
-    revenue,
-    dailyRevenue,
-    boardsShared,
-    voteRate,
-    funnel,
-    latestOrders,
-    topProducts,
-    productFeedback,
-    sharesByChannel,
-    voteRateByChannel,
-    partnerReasons,
-    groupVotingStats,
+    revenueOk: !!revenue,
+    eventsConnected: false,
+    revenue: rev,
+    dailyRevenue: getDailyRevenue(snapshot, validDays),
+    boardsShared: boards.length,
+    votesCast: getVotesCast(boards),
+    listBoards: boards.filter((b) => b.source === "list").length,
+    voteRate: getVoteRate(boards),
+    funnel: getFunnelData(boards, snapshot, validDays),
+    latestOrders: getLatestOrders(snapshot, validDays),
+    topProducts: getTopSharedProducts(boards),
+    topLoved: getTopLovedProducts(boards),
+    productFeedback: getProductFeedback(boards),
+    sharesByChannel: [],
+    voteRateByChannel: [],
+    partnerReasons: getPartnerReasons(boards),
+    groupVotingStats: getGroupVotingStats(boards),
     notifyStats,
     aov,
-    firstEventDate,
+    firstEventDate: null,
+    boardsUpdatedAt: snapshot.builtAt,
   };
 }
 

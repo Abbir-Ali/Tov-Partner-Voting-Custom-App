@@ -141,16 +141,8 @@ function StatusBadge({ status, tone }) {
 export default function BoardDetailPage() {
   const { board, reasonChips, backUrl } = useLoaderData();
 
-  const channelLabels = {
-    whatsapp: "WhatsApp",
-    sms: "SMS",
-    email: "Email",
-    copy: "Copy link",
-    native: "Share sheet",
-  };
-
   return (
-    <s-page heading={`Board · ${formatDate(board.sharedAt)}`}>
+    <s-page heading={`${board.name || "Board"} · ${formatDate(board.sharedAt)}`}>
       <s-link slot="breadcrumb-actions" href={backUrl}>
         Boards
       </s-link>
@@ -266,16 +258,20 @@ export default function BoardDetailPage() {
           </div>
           <div className="pvb-summary-item">
             <div className="pvb-summary-label">Group link</div>
-            <div className="pvb-summary-value">{board.groupToken ? "On" : "Off"}</div>
+            <div className="pvb-summary-value">
+              {board.hasGroupLink
+                ? `On · ${board.groupJoins} joined`
+                : "Off"}
+            </div>
           </div>
           <div className="pvb-summary-item">
             <div className="pvb-summary-label">Prices hidden</div>
             <div className="pvb-summary-value">{board.hidePrices ? "Yes" : "No"}</div>
           </div>
           <div className="pvb-summary-item">
-            <div className="pvb-summary-label">Shared via</div>
+            <div className="pvb-summary-label">Started from</div>
             <div className="pvb-summary-value">
-              {channelLabels[board.channel] || board.channel || "—"}
+              {board.source === "list" ? "A wishlist list" : "The board"}
             </div>
           </div>
           <div className="pvb-summary-item">

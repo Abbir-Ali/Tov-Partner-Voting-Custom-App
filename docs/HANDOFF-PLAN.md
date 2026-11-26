@@ -10,6 +10,15 @@ Related docs: `docs/SWYM-PARITY-PLAN.md` (what to build), `docs/METAOBJECTS-PLAN
 - Each prompt is finalized only after the previous handoff is reviewed, because the code changes between steps. This file holds the scope, files and checks for every handoff, so nothing gets lost.
 - Rules from `.kiro/steering/project.md` still apply: build limits, `*.shared.js` for client code, Admin-first settings, `docs/TESTING.md` kept current.
 
+## Order (updated 26 Nov 2026)
+
+1. **Finish the app:** H07 (admin real data) ✓ → H06 (analytics layer) → H08 (jobs) → H09 (remove Prisma) → H10 (regression), H14 BigQuery as soon as the backend sends details, H15 Klaviyo wishlist alerts, H16 reports, H19 GDPR, plus any extra improvements management asks for.
+2. **H20:** deploy for TOV staging (the backend team hosts the app).
+3. **H21a:** Klaviyo on Abbir's personal account. **H21b:** Klaviyo on TOV's account.
+4. **H22:** QA round on TOV staging.
+5. **H17:** Swym import, **last** (the Swym export isn't requested yet, on purpose).
+6. **H18:** switch-over to live.
+
 ## What the code looks like today (18 Nov 2026)
 
 **Branch:** `task-14a` has uncommitted work. The vote page, share sheet, board drawer CSS, orders webhook and seed script are modified. New files: `order-attribution.server.js`, three scripts, and Playwright tests. **This must be finished and committed first (H00)**, before any migration work.
@@ -45,8 +54,8 @@ Related docs: `docs/SWYM-PARITY-PLAN.md` (what to build), `docs/METAOBJECTS-PLAN
 | **H04** | Settings on metaobjects | Rewrite `settings.server.js` on `pvb_settings`, with the same 15 exports. The Klaviyo key stays encrypted. | `settings.server.js` | Every Settings page saves and reloads |
 | **H05** | Boards, voters, votes on metaobjects | Rewrite `board`, `voter` and `vote` models with the same exports. Votes go into each voter's entry. Board status is worked out from voters. Rate limits move to the voter entry and to share counts by creator key. Expired boards are refused on read. **Filter index lag:** hot paths use handles, not filters (see METAOBJECTS-PLAN.md). | 3 models, `proxy.api.boards.$token.join.jsx` | Share, vote (personal and group), results page and cart all work end to end |
 | **H06** | Analytics layer | Replace `events.server.js` with an analytics layer that has two drivers: `log` (dev, now) and `pipeline` (BigQuery, set when the backend sends details). The pixel and proxy event endpoints and order attribution send through it. | `app/lib/analytics.server.js` (new), `services/events.server.js`, `order-attribution.server.js` | Events reach the log driver; nothing writes to Postgres |
-| **H07a** | Admin: Boards, board detail, Customers | Rewrite `audit.server.js` reads on metaobjects: list, filters, search by voter name, summary counts with a 10-minute cache. | `audit.server.js`, `app.boards*.jsx`, `app.customers.jsx` | Boards list, filters and detail match the data |
-| **H07b** | Admin: Home, Analytics, Sidekick | Board and vote numbers come from metaobjects. Event numbers come from the analytics read side: an empty state that says "Connect BigQuery" until H14. | `dashboard.server.js`, `sidekick.server.js`, `app._index.jsx`, `app.analytics.jsx` | Pages load with no database; event cards show the empty state |
+| **H07a** ✓ | Admin: Boards, board detail, Customers | Rewrite `audit.server.js` reads on metaobjects: list, filters, search by voter name, summary counts with a 10-minute cache. **Done (H07, H07b2):** cached metaobject snapshot (`board-snapshot.server.js`), orders from Shopify (`_pvb_board`), no tokens in the admin, `admin-data-check.mjs`. | `audit.server.js`, `app.boards*.jsx`, `app.customers.jsx` | Boards list, filters and detail match the data |
+| **H07b** ✓ | Admin: Home, Analytics, Sidekick | Board and vote numbers come from metaobjects. Event numbers come from the analytics read side: an empty state that says "Connect BigQuery" until H14. **Done (H07b2):** Home and Analytics boards, votes, orders, revenue and notify stats are real; event cards show "Event data appears here once BigQuery is connected." **Left:** Sidekick still reads Prisma boards (H06/H09). | `dashboard.server.js`, `sidekick.server.js`, `app._index.jsx`, `app.analytics.jsx` | Pages load with no database; event cards show the empty state |
 | **H08** | Jobs | `POST /jobs/cleanup` (secret header) deletes expired boards and voters; also retries pending notifications, which today run on admin load. Uninstall cleanup. | `app/routes/jobs.cleanup.jsx` (new), `notify.server.js` | Cleanup removes expired test boards |
 | **H09** | Remove Prisma | Delete `prisma/`, `db.server.js` and the Prisma packages. Rewrite the seed and clear scripts on metaobjects; remove scripts that are no longer needed. Update the Dockerfile, the `setup` script, `.env.example`, the README, `docs/TESTING.md` and the steering file's Architecture section. Keep the `pre-metaobjects` tag and `docs/FALLBACK-POSTGRES.md`. | Many | `npm run build` and lint pass with no Prisma anywhere |
 | **H10** | Regression + merge | Full `docs/TESTING.md` run on the dev store, then merge into `main`. | — | All tests pass |
@@ -57,26 +66,38 @@ Related docs: `docs/SWYM-PARITY-PLAN.md` (what to build), `docs/METAOBJECTS-PLAN
 |---|---|---|---|
 | **H11** ✓ | Wishlist storage | Logged-in customer: saves go to the customer metafield through proxy endpoints (add, remove, list); hearts render from Liquid; guest list moves into the account on login; saver index updated on each save. Limits (200 items, 10 lists) set in Settings. **Done:** customer-metafield wishlist with proxy endpoints and guest merge (merge `501b247`). | H03 |
 | **H12** ✓ | Wishlist UI | Heart on collection cards, header link and floating button, wishlist page with named lists (create, rename, delete, move), public/private lists, share a list and send it to partner voting. **Done:** collection hearts and list picker, wishlist page with named lists and product view, public lists, "Get a Second Opinion" from a list (merges `135e466` to `9686e16`, last H12c7 on `task-36-h12-wrap`). | H11 |
-| **H13** | Smart Save | Off by default. Admin toggle and threshold (default 3 visits). Theme counts product page visits and saves with `save_type: smart`. | H11 |
+| **H13** ✓ | Smart Save | Off by default. Admin toggle and threshold (default 3 visits). Theme counts product page visits and saves with `save_type: smart`. **Done:** lazy `pvb-smart.js`, Undo toast, "Saved for you", exclude tag = save but not share (merge `a76a034`). | H11 |
 | **H14** | BigQuery events | Pipeline driver: browser events through TOV's tracking, server events through the backend endpoint, using the event schema in the parity plan. `checkout_completed` from the pixel. Read side for the admin. | Backend details |
 | **H15** | Klaviyo wishlist alerts | `Added to Wishlist`, `Wishlist Shared`. Webhooks `products/update` and `inventory_levels/update` (adds the `read_inventory` scope) → price drop, back in stock and low stock events to savers. Thresholds in Settings. | H11, H03 |
 | **H16** | Reports | Analytics, Reports tabs (Product, Activity, Shared, Alerts, Purchases) with CSV export, Customers page, Sidekick wishlist tools, all from BigQuery. | H14 |
-| **H17** | Swym import | Script reads Swym's export: dry run first, then writes customer metafields and the saver index, with a report of skipped rows. | Swym export |
+| **H17** | Swym import (**last**, see Phase C) | Script reads Swym's export: dry run first, then writes customer metafields and the saver index, with a report of skipped rows. **Moved to the end** (26 Nov): when everything else is about 80%+ ready. Test import on staging first, final export on switch-over day. The Swym export isn't requested yet, on purpose. | Swym export |
 | **H18** | Switch-over | Runbook and setting to switch on the live store: theme swap, Klaviyo flows swap, then uninstall Swym. | Everything above |
 | **H19** | GDPR webhooks | `customers/redact`: delete the wishlist metafield, the customer's `pvb_list` mirrors, their saver index entries and boards with that `customer_id` (check: a test customer's data is gone, public links 404). `customers/data_request`: collect the same data for the merchant (check: payload lists the test customer's lists and boards, no other customer's data). `shop/redact`: delete all app metaobjects and settings for the shop (check: dev shop has no `pvb_*` entries afterwards). All three use `authenticate.webhook`. | H11, H12 |
+
+## Phase C: Staging, Klaviyo, QA (added 26 Nov)
+
+| # | Handoff | Scope | Needs |
+|---|---|---|---|
+| **H20** | Deploy for TOV staging | **The backend team hosts the app.** Write a deploy handover doc: env vars, Dockerfile, build/start commands, health check, a single-instance requirement (in-memory keyed lock and caches) or Redis later, logs to stdout as well as files, and a public URL for App Proxy and webhooks. Install on **TOV's staging Shopify store** (separate store with TOV's theme and products). Set up TOV theme selectors (`product-card.tov-card`) and the compact PDP heart there. | Phase A done, backend hosting |
+| **H21a** | Klaviyo on Abbir's account | Set up and test every customer email: voting done, wishlist alerts (price drop, back in stock, low stock), wishlist shared, Added to Wishlist events. Flows and templates in TOV style. Switching accounts = changing the Klaviyo key in app Settings (encrypted); no code change. | H15, H20 |
+| **H21b** | Klaviyo on TOV's account | Move the flows and templates to TOV's Klaviyo once Abbir is satisfied, with test profiles only and no real customer sends. | H21a |
+| **H22** | QA round on TOV staging | Usman, Fawad and Alex: a full `docs/TESTING.md` run plus a QA checklist doc. Bugs are fixed in follow-up handoffs. | H20 |
+| **H17** | Swym import | Last, see Phase B row. | Swym export |
+| **H18** | Switch-over to live | See Phase B row. | Everything above |
 
 ## Waiting on others
 
 | Item | From | Blocks |
 |---|---|---|
 | BigQuery service account, dataset/table names, retention, server endpoint and auth | Backend team | H14, H16 |
-| Swym full export | Swym support, requested when the app is nearly ready | H17 |
+| Swym full export | Swym support, requested when the app is nearly ready (not requested yet, on purpose) | H17 |
+| App hosting and TOV staging store | Backend team | H20, H22 |
 | Production app created in TOV's organization (Dev Dashboard) | Backend team | Live install only |
 
 
 ## Backlog
 
 - Vote bundle near limit (37.3 KB of 40 KB); trim before adding new vote-page features.
-- pvb-share.js is 27,705 / 28,000 B. Any share-sheet change in H12 needs a size plan first.
+- pvb-share.js is 27,986 / 28,000 B. Any share-sheet change needs a size plan first.
 - my-boards first request ~5 s through the dev tunnel (1–2 s server). Re-measure on production hosting.
 - Heart colour picker in Settings (with the layout/template settings work).

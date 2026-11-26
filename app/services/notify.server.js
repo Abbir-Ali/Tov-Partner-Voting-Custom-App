@@ -448,15 +448,13 @@ export async function hasFailedNotifications(shop) {
  */
 export async function getNotificationStats(shop) {
   const settings = await getSettings(shop);
-  const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+  const thirtyDaysAgo = Date.now() - 30 * 24 * 60 * 60 * 1000;
+  // Voters come from metaobjects (same cached snapshot as the admin Boards page)
+  const { getBoardSnapshot } = await import("./board-snapshot.server.js");
+  const voters = (await getBoardSnapshot(shop)).boards.flatMap((b) => b.voters);
 
   // Sent in last 30 days (no klaviyoConnectedAt filter - these already succeeded)
-  const sent = await db.voter.count({
-    where: {
-      board: { shop },
-      notifiedAt: { gte: thirtyDaysAgo },
-    },
-  });
+  const sent = voters.filter((v) => v.notifiedAt && v.notifiedAt.getTime() >= thirtyDaysAgo).length;
 
   // For pending/failed, only count voters after Klaviyo was connected and within 24h
   if (!settings?.klaviyoConnectedAt) {
@@ -468,30 +466,14 @@ export async function getNotificationStats(shop) {
     ? retryCutoff
     : settings.klaviyoConnectedAt;
 
-  const [pending, failed] = await Promise.all([
-    // Pending (can still retry)
-    db.voter.count({
-      where: {
-        board: { shop },
-        completedAt: { gte: effectiveCutoff },
-        notifiedAt: null,
-        notifyAttempts: { lt: MAX_ATTEMPTS },
-        OR: [{ notifyErrorCode: null }, { notifyErrorCode: { not: "skipped_old" } }],
-      },
-    }),
-    // Failed (exhausted retries)
-    db.voter.count({
-      where: {
-        board: { shop },
-        completedAt: { gte: effectiveCutoff },
-        notifiedAt: null,
-        notifyAttempts: { gte: MAX_ATTEMPTS },
-        OR: [{ notifyErrorCode: null }, { notifyErrorCode: { not: "skipped_old" } }],
-      },
-    }),
-  ]);
-
-  return { sent, pending, failed };
+  const open = voters.filter((v) =>
+    v.completedAt && v.completedAt >= effectiveCutoff && !v.notifiedAt && v.notifyErrorCode !== "skipped_old"
+  );
+  return {
+    sent,
+    pending: open.filter((v) => v.notifyAttempts < MAX_ATTEMPTS).length, // can still retry
+    failed: open.filter((v) => v.notifyAttempts >= MAX_ATTEMPTS).length, // exhausted retries
+  };
 }
 
 /**

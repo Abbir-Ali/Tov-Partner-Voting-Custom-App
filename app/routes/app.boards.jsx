@@ -1,4 +1,7 @@
-import { useLoaderData, useNavigate, Link } from "react-router";
+import { useRef, useEffect } from "react";
+import { useLoaderData, useNavigate, Link, Form, useNavigation } from "react-router";
+
+const SEARCH_DEBOUNCE_MS = 300;
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import { authenticate } from "../shopify.server";
 import {
@@ -7,6 +10,7 @@ import {
   fetchCustomerNames,
   fetchVariantData,
 } from "../services/audit.server.js";
+import { clearBoardSnapshot } from "../services/board-snapshot.server.js";
 import { SAVED_VIEWS, SORT_OPTIONS } from "../models/boards-list.shared.js";
 import { getSettings } from "../models/settings.server.js";
 import { AVATAR_SPRITE } from "../models/avatars.shared.js";
@@ -26,7 +30,7 @@ export const loader = async ({ request }) => {
     dateRange: url.searchParams.get("dateRange") || undefined,
     hasOrder: url.searchParams.get("order") || undefined,
     shopperType: url.searchParams.get("type") || undefined,
-    via: url.searchParams.get("via") || undefined,
+    source: url.searchParams.get("source") || undefined,
     productId: url.searchParams.get("product") || undefined,
     reason: url.searchParams.get("reason") || undefined,
     pieces: url.searchParams.get("pieces") || undefined,
@@ -96,6 +100,22 @@ export const loader = async ({ request }) => {
     reasonChips: settings.reasonChips,
   };
 };
+
+// Refresh: drop the cached board data so the next load reads metaobjects again
+export const action = async ({ request }) => {
+  const { session } = await authenticate.admin(request);
+  const formData = await request.formData();
+  if (formData.get("intent") === "refresh") clearBoardSnapshot(session.shop);
+  return { ok: true };
+};
+
+// "Updated N min ago"
+function formatAge(ts) {
+  if (!ts) return "";
+  const min = Math.floor((Date.now() - ts) / 60000);
+  if (min < 1) return "Updated just now";
+  return `Updated ${min} min ago`;
+}
 
 // Format currency
 function formatCurrency(cents, currencyCode = "USD") {
@@ -202,13 +222,10 @@ const SHOPPER_OPTIONS = [
   { value: "guest", label: "Guest" },
 ];
 
-// Via (share channel) options
-const VIA_OPTIONS = [
-  { value: "whatsapp", label: "WhatsApp" },
-  { value: "sms", label: "SMS" },
-  { value: "email", label: "Email" },
-  { value: "copy", label: "Copy link" },
-  { value: "native", label: "Share sheet" },
+// Where the share started
+const SOURCE_OPTIONS = [
+  { value: "drawer", label: "From the board" },
+  { value: "list", label: "From a wishlist list" },
 ];
 
 // Pieces options
@@ -288,16 +305,32 @@ import { VoterFaces } from "../components/VoterFaces.jsx";
 export default function BoardsPage() {
   const { boards, total, page, pageCount, counts, params, loaderMs, reasonChips } = useLoaderData();
   const navigate = useNavigate();
+  const navigation = useNavigation();
   const reasonOptions = buildReasonOptions(reasonChips);
 
   const handleSearch = (e) => {
     e.preventDefault();
+    clearTimeout(searchTimer.current);
     const form = e.target;
     const q = form.q.value.trim();
     navigate(buildUrl(params, { q, page: 1 }));
   };
 
+  // Filter as you type (300 ms after the last key); Enter still searches at once
+  const searchTimer = useRef(null);
+  const searchInput = useRef(null);
+  useEffect(() => () => clearTimeout(searchTimer.current), []);
+  const handleSearchInput = (e) => {
+    const q = e.target.value.trim();
+    clearTimeout(searchTimer.current);
+    searchTimer.current = setTimeout(() => {
+      if (q !== (params.q || "")) navigate(buildUrl(params, { q, page: 1 }), { replace: true });
+    }, SEARCH_DEBOUNCE_MS);
+  };
+
   const handleClearSearch = () => {
+    clearTimeout(searchTimer.current);
+    if (searchInput.current) searchInput.current.value = "";
     navigate(buildUrl(params, { q: "", page: 1 }));
   };
 
@@ -362,12 +395,12 @@ export default function BoardsPage() {
       clear: () => navigate(buildUrl(params, { shopperType: undefined, page: 1 })),
     });
   }
-  if (params.via) {
-    const label = VIA_OPTIONS.find((o) => o.value === params.via)?.label || params.via;
+  if (params.source) {
+    const label = SOURCE_OPTIONS.find((o) => o.value === params.source)?.label || params.source;
     activeFilters.push({
-      key: "via",
-      label: `Via: ${label}`,
-      clear: () => navigate(buildUrl(params, { via: undefined, page: 1 })),
+      key: "source",
+      label: label,
+      clear: () => navigate(buildUrl(params, { source: undefined, page: 1 })),
     });
   }
   if (params.pieces) {
@@ -425,7 +458,9 @@ export default function BoardsPage() {
       </s-button>
 
       <style>{`
-        .pvb-summary-strip { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 16px; }
+        .pvb-summary-strip { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; margin-bottom: 8px; }
+        .pvb-data-age { display: flex; justify-content: flex-end; align-items: center; gap: 8px; font-size: 12px; color: #6d7175; margin-bottom: 16px; }
+        .pvb-board-name { font-size: 12px; color: #6d7175; margin-top: 2px; }
         .pvb-summary-card { background: #fff; border: 1px solid #e1e3e5; border-radius: 8px; padding: 12px 16px; text-align: center; }
         .pvb-summary-value { font-size: 24px; font-weight: 600; color: #202223; }
         .pvb-summary-label { font-size: 12px; color: #6d7175; margin-top: 2px; }
@@ -507,9 +542,27 @@ export default function BoardsPage() {
           <div className="pvb-summary-label">Voted</div>
         </div>
         <div className="pvb-summary-card">
+          <div className="pvb-summary-value">{counts.expired}</div>
+          <div className="pvb-summary-label">Expired</div>
+        </div>
+        <div className="pvb-summary-card">
           <div className="pvb-summary-value">{counts.ordered}</div>
           <div className="pvb-summary-label">With an order</div>
+          <div className="pvb-summary-range">
+            {counts.ordersOk ? `${counts.conversionPct}% of shared` : "Orders unavailable"}
+          </div>
         </div>
+      </div>
+
+      {/* Data age + Refresh (board data is cached for 10 minutes) */}
+      <div className="pvb-data-age">
+        <span>{formatAge(counts.updatedAt)}</span>
+        <Form method="post">
+          <input type="hidden" name="intent" value="refresh" />
+          <s-button type="submit" variant="plain" disabled={navigation.state !== "idle" || undefined}>
+            {navigation.state !== "idle" ? "Refreshing…" : "Refresh"}
+          </s-button>
+        </Form>
       </div>
 
       {/* Saved view tabs */}
@@ -533,8 +586,10 @@ export default function BoardsPage() {
             type="text"
             name="q"
             className="pvb-search-input"
-            placeholder="Search voter, shopper, order #, product…"
+            placeholder="Search board, voter, shopper, order #, product…"
             defaultValue={params.q}
+            onChange={handleSearchInput}
+            ref={searchInput}
           />
         </form>
         <div className="pvb-sort-wrapper">
@@ -602,11 +657,11 @@ export default function BoardsPage() {
 
         <select
           className="pvb-filter-select"
-          value={params.via || ""}
-          onChange={(e) => handleFilterChange("via", e.target.value)}
+          value={params.source || ""}
+          onChange={(e) => handleFilterChange("source", e.target.value)}
         >
-          <option value="">Via</option>
-          {VIA_OPTIONS.map((opt) => (
+          <option value="">Started from</option>
+          {SOURCE_OPTIONS.map((opt) => (
             <option key={opt.value} value={opt.value}>{opt.label}</option>
           ))}
         </select>
@@ -731,6 +786,10 @@ export default function BoardsPage() {
                       <Link to={detailUrl} className="pvb-date-link" onClick={(e) => e.stopPropagation()}>
                         {formatDate(b.sharedAt)}
                       </Link>
+                      <div className="pvb-board-name">
+                        {b.name || "My Board"}
+                        {b.source === "list" && <span className="pvb-badge-prices-hidden">From a list</span>}
+                      </div>
                     </td>
                     <td>
                       {b.shopperCustomerId ? (
@@ -824,7 +883,7 @@ export default function BoardsPage() {
           <div className="pvb-pagination">
             <div className="pvb-pagination-info">
               Showing {startItem}–{endItem} of {total} boards
-              {loaderMs && <span style={{ marginLeft: 8, color: "#8c9196" }}>({loaderMs}ms)</span>}
+              {loaderMs > 0 ? <span style={{ marginLeft: 8, color: "#8c9196" }}>({loaderMs}ms)</span> : null}
             </div>
             <div className="pvb-pagination-btns">
               <s-button
