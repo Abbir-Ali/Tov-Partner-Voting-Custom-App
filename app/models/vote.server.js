@@ -25,7 +25,7 @@ import { getBoardByShareToken } from "./board.server.js";
 import { getAdminClient } from "../services/admin-token.server.js";
 import { getByHandle, update } from "../lib/store.server.js";
 import { acquireLock } from "../lib/keyed-lock.server.js";
-import { recordEvent } from "./events.server.js";
+import { track } from "../lib/analytics.server.js";
 
 export { VERDICTS, VOTE_ERRORS };
 
@@ -235,8 +235,9 @@ export async function postProcessVote(shop, result) {
   );
 
   // Record analytics event (use boardRef, not shareToken)
-  await recordEvent(shop, "vote_completed", {
-    boardId: board.boardRef,
+  track(shop, {
+    type: "vote_completed",
+    boardRef: board.boardRef,
     meta: {
       votersDone: completedCount,
       votersInvited: result.votersTotal,

@@ -32,7 +32,6 @@ import { DEFAULT_PASS_CHIPS, DEFAULT_MAYBE_CHIPS, getReasonLabel } from "../mode
 import { formatVotersForDisplay, getVoterSummaryText } from "../models/board-metrics.shared.js";
 import { AVATAR_SPRITE } from "../models/avatars.shared.js";
 import { VoterFaces, VOTER_FACES_STYLES } from "../components/VoterFaces.jsx";
-import prisma from "../db.server.js";
 
 // Shown when board data can't be read (Home must still load)
 const EMPTY_DASHBOARD = {
@@ -75,16 +74,9 @@ export const loader = async ({ request }) => {
   // Auto-check setup guide steps
   // Step a: button_impression in last 7 days
   const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
-  // Events stay in Postgres until H06; an unreachable DB must not break Home
-  let hasButtonImpression = null;
-  try {
-    hasButtonImpression = await prisma.analyticsEvent.findFirst({
-      where: { shop, type: "button_impression", createdAt: { gte: sevenDaysAgo } },
-      select: { id: true },
-    });
-  } catch {
-    hasButtonImpression = null;
-  }
+  // Set by the event ingest on a button_impression (pvb_settings setup_guide.buttonSeenAt)
+  const buttonSeenAt = setupGuide.buttonSeenAt ? new Date(setupGuide.buttonSeenAt) : null;
+  const hasButtonImpression = !!buttonSeenAt && buttonSeenAt >= sevenDaysAgo;
   const themeButtonDone = !!hasButtonImpression;
 
   // Step b: Klaviyo connected

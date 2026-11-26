@@ -1,15 +1,21 @@
 /**
  * Sidekick tool handlers.
+ * Boards, voters, votes and orders come from the admin board snapshot (metaobjects +
+ * Shopify orders with _pvb_board), so Sidekick gives the same numbers as the admin.
+ * Event-based answers (button seen, saves, channels) wait for BigQuery (H14).
  * PRIVACY RULE: Customer names, board order counts and revenue only via
  * top_board_customers, only when the merchant asks. Never emails, phones,
  * addresses, notes or partner names.
  */
-import prisma from "../db.server.js";
 import { getNotificationStats } from "./notify.server.js";
 import { getSettings } from "../models/settings.server.js";
 import { getReasonLabel } from "../models/reasons.shared.js";
 import { getTopBoardCustomers, fetchCustomerNames } from "./audit.server.js";
+import { getBoardSnapshot } from "./board-snapshot.server.js";
 import { log } from "../utils/log.server.js";
+
+const EVENTS_NOT_CONNECTED = "Event data isn't connected yet.";
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 // In-memory cache: key -> { data, expiresAt }
 const cache = new Map();
@@ -47,6 +53,17 @@ function parseLimit(val) {
   return Math.min(n, 10);
 }
 
+// Boards shared in the last `days` and orders in the same window
+async function windowed(shop, days) {
+  const snapshot = await getBoardSnapshot(shop);
+  const since = Date.now() - days * DAY_MS;
+  return {
+    snapshot,
+    boards: snapshot.boards.filter((b) => b.sharedAt && b.sharedAt.getTime() >= since),
+    orders: snapshot.attributedOrders.filter((o) => o.createdAt && o.createdAt.getTime() >= since),
+  };
+}
+
 /**
  * board_performance: revenue, orders, AOV, vote rate, funnel
  */
@@ -56,56 +73,17 @@ export async function boardPerformance(shop, params) {
   const cached = getCached(key);
   if (cached) return cached;
 
-  const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
-
-  // Revenue and orders
-  const orderAgg = await prisma.analyticsEvent.aggregate({
-    where: { shop, type: "order_from_board", createdAt: { gte: since } },
-    _sum: { valueCents: true },
-    _count: true,
-  });
-
-  const revenue = orderAgg._sum.valueCents || 0;
-  const orders = orderAgg._count;
-  const aov = orders > 0 ? Math.round(revenue / orders) : 0;
-
-  // Currency from latest order
-  const latestOrder = await prisma.analyticsEvent.findFirst({
-    where: { shop, type: "order_from_board", currencyCode: { not: null } },
-    orderBy: { createdAt: "desc" },
-    select: { currencyCode: true },
-  });
-  const currency = latestOrder?.currencyCode || "USD";
-
-  // Funnel counts
-  const baseWhere = { shop, status: { in: ["SHARED", "VOTED"] }, sharedAt: { gte: since } };
-  const impressionVisitors = await prisma.analyticsEvent.findMany({
-    where: { shop, type: "button_impression", createdAt: { gte: since }, visitorHash: { not: null } },
-    distinct: ["visitorHash"],
-    select: { visitorHash: true },
-  });
-
-  const eventCounts = await prisma.analyticsEvent.groupBy({
-    by: ["type"],
-    where: { shop, createdAt: { gte: since }, type: { in: ["button_save", "results_add_loved", "order_from_board"] } },
-    _count: true,
-  });
-  const countMap = {};
-  for (const row of eventCounts) countMap[row.type] = row._count;
-
-  // Vote rate: voters done / voters invited across boards shared in range
-  const boardsWithVoters = await prisma.board.findMany({
-    where: baseWhere,
-    select: {
-      voters: { select: { completedAt: true, openedAt: true } },
-    },
-  });
+  const { snapshot, boards, orders } = await windowed(shop, days);
+  const currency = snapshot.shopCurrency || "USD";
+  const shopOrders = orders.filter((o) => o.currencyCode === currency);
+  const revenue = shopOrders.reduce((n, o) => n + o.valueCents, 0);
+  const aov = shopOrders.length > 0 ? Math.round(revenue / shopOrders.length) : 0;
 
   let votersInvited = 0;
   let votersDone = 0;
   let boardsOpened = 0;
   let boardsVoted = 0;
-  for (const b of boardsWithVoters) {
+  for (const b of boards) {
     votersInvited += b.voters.length;
     votersDone += b.voters.filter((v) => v.completedAt).length;
     if (b.voters.some((v) => v.openedAt)) boardsOpened++;
@@ -113,41 +91,49 @@ export async function boardPerformance(shop, params) {
   }
   const voteRate = votersInvited > 0 ? Math.round((votersDone / votersInvited) * 100) : 0;
 
-  // Get earliest tracking event date for funnel note
-  const firstTrackingEvent = await prisma.analyticsEvent.findFirst({
-    where: { shop, type: { in: ["button_impression", "button_save"] } },
-    orderBy: { createdAt: "asc" },
-    select: { createdAt: true },
-  });
-  const trackingSince = firstTrackingEvent?.createdAt?.toISOString().slice(0, 10) || null;
-
   const data = {
     days,
-    revenueCents: revenue,
+    revenueCents: snapshot.ordersOk ? revenue : null,
     currency,
-    orders,
-    aovCents: aov,
+    orders: snapshot.ordersOk ? orders.length : null,
+    aovCents: snapshot.ordersOk ? aov : null,
     voteRatePct: voteRate,
     votersDone,
     votersInvited,
-    sharedBoards: boardsWithVoters.length,
+    sharedBoards: boards.length,
     funnel: {
-      buttonSeen: impressionVisitors.length,
-      saved: countMap["button_save"] || 0,
-      shared: boardsWithVoters.length,
+      buttonSeen: null,
+      saved: null,
+      shared: boards.length,
       opened: boardsOpened,
       voted: boardsVoted,
-      addedToCart: countMap["results_add_loved"] || 0,
-      ordered: orders,
+      addedToCart: null,
+      ordered: snapshot.ordersOk ? orders.length : null,
     },
-    funnelNote: trackingSince
-      ? `Button seen and Saved come from storefront tracking (analytics cookies) since ${trackingSince}. Opened = boards with at least one voter who opened; Voted = boards with at least one voter done.`
-      : "Button seen and Saved come from storefront tracking (analytics cookies). Opened = boards with at least one voter who opened; Voted = boards with at least one voter done.",
-    note: "Vote rate = people who finished voting / people invited. An order counts only when its cart was filled from the results page.",
+    funnelNote: `Button seen, Saved and Added to cart: ${EVENTS_NOT_CONNECTED} Opened = boards with at least one voter who opened; Voted = boards with at least one voter done.`,
+    note: "Vote rate = people who finished voting / people invited. Revenue and orders are Shopify orders whose cart came from a board (last 60 days at most).",
   };
 
   setCache(key, data);
   return data;
+}
+
+async function productTitles(admin, ids) {
+  const titleMap = new Map();
+  if (!ids.length) return titleMap;
+  try {
+    const response = await admin.graphql(
+      `query GetProductTitles($ids: [ID!]!) { nodes(ids: $ids) { ... on Product { id title } } }`,
+      { variables: { ids } }
+    );
+    const json = await response.json();
+    for (const node of json.data?.nodes || []) {
+      if (node?.id && node?.title) titleMap.set(node.id, node.title);
+    }
+  } catch {
+    // Titles unavailable
+  }
+  return titleMap;
 }
 
 /**
@@ -160,44 +146,22 @@ export async function topSharedProducts(shop, admin, params) {
   const cached = getCached(key);
   if (cached) return cached;
 
-  const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
-
-  // Get boards shared in range
-  const boards = await prisma.board.findMany({
-    where: { shop, status: { in: ["SHARED", "VOTED"] }, sharedAt: { gte: since } },
-    select: { id: true },
-  });
-
-  if (boards.length === 0) {
-    const data = { days, products: [] };
-    setCache(key, data);
-    return data;
-  }
-
-  const boardIds = boards.map((b) => b.id);
-
-  // Get all items with votes
-  const items = await prisma.boardItem.findMany({
-    where: { boardId: { in: boardIds } },
-    select: { boardId: true, productId: true, votes: { select: { verdict: true } } },
-  });
-
-  // Count boards and votes per product
+  const { boards } = await windowed(shop, days);
   const productStats = new Map();
-  for (const item of items) {
-    if (!productStats.has(item.productId)) {
-      productStats.set(item.productId, { boards: new Set(), love: 0, total: 0 });
-    }
-    const p = productStats.get(item.productId);
-    p.boards.add(item.boardId);
-    if (item.votes[0]) {
-      p.total++;
-      if (item.votes[0].verdict === "LOVE") p.love++;
+  for (const b of boards) {
+    for (const item of b.items) {
+      if (!productStats.has(item.productId)) productStats.set(item.productId, { boards: new Set(), love: 0, total: 0 });
+      const p = productStats.get(item.productId);
+      p.boards.add(b.id);
+      // First voter's verdict per piece (as before)
+      if (item.votes[0]) {
+        p.total++;
+        if (item.votes[0].verdict === "LOVE") p.love++;
+      }
     }
   }
 
-  // Sort by board count
-  const sorted = Array.from(productStats.entries())
+  const sorted = [...productStats.entries()]
     .map(([productId, stats]) => ({
       productId,
       boardCount: stats.boards.size,
@@ -206,30 +170,13 @@ export async function topSharedProducts(shop, admin, params) {
     .sort((a, b) => b.boardCount - a.boardCount)
     .slice(0, limit);
 
-  // Fetch product titles in one call
-  const productIds = sorted.map((p) => p.productId);
-  let titleMap = new Map();
-  if (productIds.length > 0) {
-    try {
-      const response = await admin.graphql(
-        `query GetProductTitles($ids: [ID!]!) { nodes(ids: $ids) { ... on Product { id title } } }`,
-        { variables: { ids: productIds } }
-      );
-      const json = await response.json();
-      for (const node of json.data?.nodes || []) {
-        if (node?.id && node?.title) titleMap.set(node.id, node.title);
-      }
-    } catch {
-      // Titles unavailable
-    }
-  }
-
+  const titleMap = await productTitles(admin, sorted.map((p) => p.productId));
   const products = sorted.map((p) => ({
     productId: p.productId,
     title: titleMap.get(p.productId) || "Product",
     boardCount: p.boardCount,
     lovePct: p.lovePct,
-    adminUrl: `shopify:admin/products/${p.productId.split("/").pop()}`,
+    adminUrl: `shopify:admin/products/${String(p.productId).split("/").pop()}`,
   }));
 
   const data = { days, products };
@@ -238,70 +185,39 @@ export async function topSharedProducts(shop, admin, params) {
 }
 
 /**
- * product_partner_feedback: votes for a specific product
- * Optimized cold start: search for product by title (max 5 results),
- * filter to ones in our board_items, then count votes.
- * Warm: uses 10-minute cache of product titles.
+ * product_partner_feedback: votes for a specific product (all boards).
+ * Finds the product by title (Admin search, max 5) among products on boards.
  */
 export async function productPartnerFeedback(shop, admin, params) {
   const { product_title, product_id } = params;
+  const snapshot = await getBoardSnapshot(shop);
+  const onBoards = new Set(snapshot.boards.flatMap((b) => b.items.map((i) => i.productId)));
 
   let productId = product_id;
   let productTitle = null;
 
   if (!productId && product_title) {
-    const titleKey = cacheKey(shop, "product_titles", {});
-    let titleMap = getCached(titleKey);
-
-    if (titleMap) {
-      // Warm path: search cached titles
-      const searchLower = product_title.toLowerCase();
-      for (const [id, title] of titleMap) {
-        if (title.toLowerCase().includes(searchLower)) {
-          productId = id;
-          productTitle = title;
+    const searchText = String(product_title).slice(0, 100).replace(/"/g, '\\"');
+    try {
+      const response = await admin.graphql(
+        `query SearchProducts($query: String!) {
+          products(first: 5, query: $query) {
+            nodes { id title }
+          }
+        }`,
+        { variables: { query: `title:*${searchText}*` } }
+      );
+      const json = await response.json();
+      for (const c of json.data?.products?.nodes || []) {
+        if (onBoards.has(c.id)) {
+          productId = c.id;
+          productTitle = c.title;
           break;
         }
       }
-    } else {
-      // Cold path: search Admin API directly, filter to board products
-      const searchText = product_title.slice(0, 100).replace(/"/g, '\\"');
-      try {
-        const response = await admin.graphql(
-          `query SearchProducts($query: String!) {
-            products(first: 5, query: $query) {
-              nodes { id title }
-            }
-          }`,
-          { variables: { query: `title:*${searchText}*` } }
-        );
-        const json = await response.json();
-        const candidates = json.data?.products?.nodes || [];
-
-        if (candidates.length > 0) {
-          // Get product IDs that exist in our board_items
-          const candidateIds = candidates.map((c) => c.id);
-          const boardProducts = await prisma.boardItem.findMany({
-            where: { productId: { in: candidateIds }, board: { shop } },
-            distinct: ["productId"],
-            select: { productId: true },
-          });
-          const boardProductIds = new Set(boardProducts.map((b) => b.productId));
-
-          // Pick first candidate that exists in board_items
-          for (const c of candidates) {
-            if (boardProductIds.has(c.id)) {
-              productId = c.id;
-              productTitle = c.title;
-              break;
-            }
-          }
-        }
-      } catch {
-        // Search failed, fall through to error
-      }
+    } catch {
+      // Search failed, fall through to error
     }
-
     if (!productId) {
       return { error: "Product not found on any board. Try a different search term." };
     }
@@ -311,50 +227,26 @@ export async function productPartnerFeedback(shop, admin, params) {
     return { error: "Provide a product title or ID." };
   }
 
-  // Get title from cache or single API call if we only have ID
-  if (!productTitle && productId) {
-    const titleKey = cacheKey(shop, "product_titles", {});
-    const titleMap = getCached(titleKey);
-    productTitle = titleMap?.get(productId);
-
-    if (!productTitle) {
-      try {
-        const response = await admin.graphql(
-          `query GetProduct($id: ID!) { product(id: $id) { title } }`,
-          { variables: { id: productId } }
-        );
-        const json = await response.json();
-        productTitle = json.data?.product?.title || "Product";
-      } catch {
-        productTitle = "Product";
-      }
-    }
+  if (!productTitle) {
+    productTitle = (await productTitles(admin, [productId])).get(productId) || "Product";
   }
 
-  // Get votes for this product - count ALL voters' votes
-  const items = await prisma.boardItem.findMany({
-    where: { productId, board: { shop } },
-    select: { votes: { select: { verdict: true } } },
-  });
-
+  // Every voter's vote on this product
   let love = 0, maybe = 0, pass = 0;
-  for (const item of items) {
-    // Count every vote from every voter
-    for (const vote of item.votes) {
-      if (vote.verdict === "LOVE") love++;
-      else if (vote.verdict === "MAYBE") maybe++;
-      else if (vote.verdict === "PASS") pass++;
+  for (const b of snapshot.boards) {
+    for (const item of b.items) {
+      if (item.productId !== productId) continue;
+      for (const vote of item.votes) {
+        if (vote.verdict === "LOVE") love++;
+        else if (vote.verdict === "MAYBE") maybe++;
+        else if (vote.verdict === "PASS") pass++;
+      }
     }
   }
 
   const total = love + maybe + pass;
   if (total < 5) {
-    return {
-      productId,
-      title: productTitle,
-      message: "Not enough votes yet (need 5+)",
-      totalVotes: total,
-    };
+    return { productId, title: productTitle, message: "Not enough votes yet (need 5+)", totalVotes: total };
   }
 
   return {
@@ -365,7 +257,7 @@ export async function productPartnerFeedback(shop, admin, params) {
     notForUs: pass,
     totalVotes: total,
     lovePct: Math.round((love / total) * 100),
-    adminUrl: `shopify:admin/products/${productId.split("/").pop()}`,
+    adminUrl: `shopify:admin/products/${String(productId).split("/").pop()}`,
   };
 }
 
@@ -379,115 +271,35 @@ export async function ordersFromBoards(shop, params) {
   const cached = getCached(key);
   if (cached) return cached;
 
-  const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
-
-  const orders = await prisma.analyticsEvent.findMany({
-    where: { shop, type: "order_from_board", createdAt: { gte: since } },
-    orderBy: { createdAt: "desc" },
-    take: limit,
-    select: { orderId: true, boardId: true, valueCents: true, currencyCode: true, createdAt: true, meta: true },
-  });
-
-  // Get board item counts and loved counts
-  const boardIds = orders.map((o) => o.boardId).filter(Boolean);
-  const boardsData = boardIds.length
-    ? await prisma.board.findMany({
-        where: { id: { in: boardIds } },
-        select: { id: true, items: { select: { votes: { select: { verdict: true } } } } },
-      })
-    : [];
-  const boardMap = new Map(boardsData.map((b) => [b.id, b]));
-
-  const results = orders.map((o) => {
-    const board = o.boardId ? boardMap.get(o.boardId) : null;
-    const pieces = board?.items.length || 0;
-    const loved = board?.items.filter((i) => i.votes[0]?.verdict === "LOVE").length || 0;
+  const { snapshot, orders } = await windowed(shop, days);
+  const byRef = new Map(snapshot.boards.map((b) => [b.id, b]));
+  const results = orders.slice(0, limit).map((o) => {
+    const board = byRef.get(o.boardRef);
     const numericId = o.orderId?.match(/Order\/(\d+)$/)?.[1];
-
     return {
-      orderName: o.meta?.orderName || "Order",
+      orderName: o.orderName || "Order",
       date: o.createdAt.toISOString().slice(0, 10),
       amountCents: o.valueCents,
       currency: o.currencyCode || "USD",
-      pieces,
-      loved,
+      pieces: board?.items.length || 0,
+      loved: board?.items.filter((i) => i.votes[0]?.verdict === "LOVE").length || 0,
       adminUrl: numericId ? `shopify:admin/orders/${numericId}` : null,
     };
   });
 
-  const data = { days, orders: results };
+  const data = snapshot.ordersOk
+    ? { days, orders: results }
+    : { days, orders: [], message: "Orders can't be read right now." };
   setCache(key, data);
   return data;
 }
 
 /**
- * shares_by_channel: channel counts and vote rates
+ * shares_by_channel: share channels are tracking events, not connected yet (H14)
  */
 export async function sharesByChannel(shop, params) {
   const days = parseDays(params.days);
-  const key = cacheKey(shop, "shares_by_channel", { days });
-  const cached = getCached(key);
-  if (cached) return cached;
-
-  const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
-
-  // Get share_channel events
-  const events = await prisma.analyticsEvent.findMany({
-    where: { shop, type: "share_channel", createdAt: { gte: since }, boardId: { not: null } },
-    orderBy: { createdAt: "asc" },
-    select: { boardId: true, meta: true },
-  });
-
-  // First share per board
-  const seenBoards = new Set();
-  const boardChannel = new Map();
-  for (const e of events) {
-    if (!seenBoards.has(e.boardId)) {
-      seenBoards.add(e.boardId);
-      boardChannel.set(e.boardId, e.meta?.channel || "unknown");
-    }
-  }
-
-  // Get boards with at least one voter done (voter-based completion)
-  const votedBoards = await prisma.board.findMany({
-    where: { id: { in: Array.from(boardChannel.keys()) } },
-    select: {
-      id: true,
-      voters: { select: { completedAt: true } },
-    },
-  });
-  const votedIds = new Set(
-    votedBoards.filter((b) => b.voters.some((v) => v.completedAt)).map((b) => b.id)
-  );
-
-  // Aggregate by channel
-  const channelStats = {};
-  for (const [boardId, channel] of boardChannel) {
-    if (!channelStats[channel]) channelStats[channel] = { total: 0, voted: 0 };
-    channelStats[channel].total++;
-    if (votedIds.has(boardId)) channelStats[channel].voted++;
-  }
-
-  const friendlyNames = {
-    whatsapp: "WhatsApp",
-    email: "Email",
-    sms: "SMS",
-    copy: "Copy link",
-    native: "Share sheet",
-    unknown: "Other",
-  };
-
-  const channels = Object.entries(channelStats)
-    .map(([channel, stats]) => ({
-      channel: friendlyNames[channel] || channel,
-      shares: stats.total,
-      voteRatePct: stats.total >= 5 ? Math.round((stats.voted / stats.total) * 100) : null,
-    }))
-    .sort((a, b) => b.shares - a.shares);
-
-  const data = { days, channels };
-  setCache(key, data);
-  return data;
+  return { days, channels: [], available: false, message: EVENTS_NOT_CONNECTED };
 }
 
 /**
@@ -527,10 +339,12 @@ export async function topBoardCustomers(shop, admin, params) {
   const cached = getCached(key);
   if (cached) return cached;
 
-  // Get customer data from audit service
-  const { customers, guestCount } = await getTopBoardCustomers(shop, days, limit * 2);
+  const [{ customers, guestCount }, snapshot] = await Promise.all([
+    getTopBoardCustomers(shop, days, limit * 2),
+    getBoardSnapshot(shop),
+  ]);
+  const currency = snapshot.shopCurrency || "USD";
 
-  // Filter to repeat-only if requested
   let filtered = repeatOnly ? customers.filter((c) => c.isRepeat) : customers;
   filtered = filtered.slice(0, limit);
 
@@ -540,22 +354,12 @@ export async function topBoardCustomers(shop, admin, params) {
     return data;
   }
 
-  // Fetch customer names from Admin API
-  const customerIds = filtered.map((c) => c.customerId);
-  const { map: nameMap } = await fetchCustomerNames(admin, customerIds);
-
-  // Get currency from latest order
-  const latestOrder = await prisma.analyticsEvent.findFirst({
-    where: { shop, type: "order_from_board", currencyCode: { not: null } },
-    orderBy: { createdAt: "desc" },
-    select: { currencyCode: true },
-  });
-  const currency = latestOrder?.currencyCode || "USD";
-
+  const { map: nameMap } = await fetchCustomerNames(admin, filtered.map((c) => c.customerId));
   const result = filtered.map((c) => {
     const numericId = c.customerId.match(/Customer\/(\d+)$/)?.[1];
     return {
       name: nameMap.get(c.customerId) || "Customer",
+      boardsShared: c.boards,
       boardOrders: c.orders,
       revenueCents: c.revenue,
       status: c.isRepeat ? "repeat" : "first",
@@ -578,62 +382,26 @@ export async function partnerReasons(shop, params) {
   const cached = getCached(key);
   if (cached) return cached;
 
-  const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+  const { boards } = await windowed(shop, days);
+  const reasonChips = (await getSettings(shop)).reasonChips;
 
-  // Get boards shared in range
-  const boards = await prisma.board.findMany({
-    where: { shop, status: { in: ["SHARED", "VOTED"] }, sharedAt: { gte: since } },
-    select: { id: true },
-  });
-
-  if (boards.length === 0) {
-    const data = { days, passReasons: [], maybeReasons: [], totalReasons: 0, otherTextsByProduct: [] };
-    setCache(key, data);
-    return data;
-  }
-
-  const boardIds = boards.map((b) => b.id);
-
-  // Get votes with reasons
-  const items = await prisma.boardItem.findMany({
-    where: { boardId: { in: boardIds } },
-    select: {
-      productId: true,
-      votes: {
-        where: { reason: { not: null } },
-        select: { verdict: true, reason: true, reasonText: true, createdAt: true },
-      },
-    },
-  });
-
-  // Get shop's reason chips for label lookup
-  const settings = await getSettings(shop);
-  const reasonChips = settings.reasonChips;
-
-  // Count reasons and collect other texts by product
   const passCounts = {};
   const maybeCounts = {};
   let total = 0;
   const otherByProduct = new Map();
 
-  for (const item of items) {
-    for (const vote of item.votes) {
-      total++;
-      if (vote.verdict === "PASS") {
-        passCounts[vote.reason] = (passCounts[vote.reason] || 0) + 1;
-      } else if (vote.verdict === "MAYBE") {
-        maybeCounts[vote.reason] = (maybeCounts[vote.reason] || 0) + 1;
-      }
-      // Collect "other" texts by product (no names, no board/customer ids)
-      if (vote.reason === "other" && vote.reasonText) {
-        if (!otherByProduct.has(item.productId)) {
-          otherByProduct.set(item.productId, []);
+  for (const b of boards) {
+    for (const item of b.items) {
+      for (const vote of item.votes) {
+        if (!vote.reason) continue;
+        total++;
+        if (vote.verdict === "PASS") passCounts[vote.reason] = (passCounts[vote.reason] || 0) + 1;
+        else if (vote.verdict === "MAYBE") maybeCounts[vote.reason] = (maybeCounts[vote.reason] || 0) + 1;
+        // Collect "other" texts by product (no names, no board/customer ids)
+        if (vote.reason === "other" && vote.reasonText) {
+          if (!otherByProduct.has(item.productId)) otherByProduct.set(item.productId, []);
+          otherByProduct.get(item.productId).push({ text: vote.reasonText, verdict: vote.verdict, at: vote.at?.getTime() || 0 });
         }
-        otherByProduct.get(item.productId).push({
-          text: vote.reasonText,
-          verdict: vote.verdict,
-          createdAt: vote.createdAt,
-        });
       }
     }
   }
@@ -641,20 +409,14 @@ export async function partnerReasons(shop, params) {
   const passReasons = Object.entries(passCounts)
     .map(([reason, count]) => ({ reason: getReasonLabel("PASS", reason, reasonChips), count }))
     .sort((a, b) => b.count - a.count);
-
   const maybeReasons = Object.entries(maybeCounts)
     .map(([reason, count]) => ({ reason: getReasonLabel("MAYBE", reason, reasonChips), count }))
     .sort((a, b) => b.count - a.count);
 
-  // Build other texts by product: latest 10 per product
-  const otherTextsByProduct = [];
-  for (const [productId, texts] of otherByProduct) {
-    const sorted = texts.sort((a, b) => b.createdAt - a.createdAt).slice(0, 10);
-    otherTextsByProduct.push({
-      productId,
-      texts: sorted.map((t) => ({ text: t.text, verdict: t.verdict })),
-    });
-  }
+  const otherTextsByProduct = [...otherByProduct].map(([productId, texts]) => ({
+    productId,
+    texts: texts.sort((a, b) => b.at - a.at).slice(0, 10).map((t) => ({ text: t.text, verdict: t.verdict })),
+  }));
 
   const data = {
     days,
@@ -679,22 +441,7 @@ export async function groupVotingStats(shop, params) {
   const cached = getCached(key);
   if (cached) return cached;
 
-  const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
-
-  const boards = await prisma.board.findMany({
-    where: {
-      shop,
-      status: { in: ["SHARED", "VOTED"] },
-      sharedAt: { gte: since },
-    },
-    select: {
-      hidePrices: true,
-      groupToken: true,
-      _count: { select: { voters: true } },
-      voters: { select: { completedAt: true } },
-    },
-  });
-
+  const { boards } = await windowed(shop, days);
   if (boards.length === 0) {
     const data = {
       days,
@@ -710,51 +457,32 @@ export async function groupVotingStats(shop, params) {
     return data;
   }
 
-  // Count boards by voter count: 1 (solo), 2-3 (small), 4-5 (large)
-  let solo = 0, small = 0, large = 0;
-  let soloVoted = 0, smallVoted = 0, largeVoted = 0;
-  let soloInvited = 0, smallInvited = 0, largeInvited = 0;
+  // Boards by voter count: 1 (solo), 2-3 (small), 4-5 (large)
+  const size = { solo: { boards: 0, invited: 0, voted: 0 }, small: { boards: 0, invited: 0, voted: 0 }, large: { boards: 0, invited: 0, voted: 0 } };
   let totalVoters = 0;
   let hidePricesCount = 0;
   let groupLinkCount = 0;
-
   for (const b of boards) {
-    const vc = b._count.voters;
+    const vc = b.voters.length;
     const done = b.voters.filter((v) => v.completedAt).length;
     totalVoters += vc;
-
-    if (vc === 1) {
-      solo++;
-      soloInvited += vc;
-      soloVoted += done;
-    } else if (vc <= 3) {
-      small++;
-      smallInvited += vc;
-      smallVoted += done;
-    } else {
-      large++;
-      largeInvited += vc;
-      largeVoted += done;
-    }
-
+    const bucket = vc <= 1 ? size.solo : vc <= 3 ? size.small : size.large;
+    bucket.boards++;
+    bucket.invited += vc;
+    bucket.voted += done;
     if (b.hidePrices) hidePricesCount++;
-    if (b.groupToken) groupLinkCount++;
+    if (b.hasGroupLink) groupLinkCount++;
   }
 
   const totalBoards = boards.length;
-  const groupBoards = small + large;
-
+  const rate = (s) => (s.invited >= 5 ? Math.round((s.voted / s.invited) * 100) : null);
   const data = {
     days,
     totalBoards,
-    byVoterCount: { solo, small, large },
-    pctGroupBoards: Math.round((groupBoards / totalBoards) * 100),
+    byVoterCount: { solo: size.solo.boards, small: size.small.boards, large: size.large.boards },
+    pctGroupBoards: Math.round(((size.small.boards + size.large.boards) / totalBoards) * 100),
     avgVotersPerBoard: Math.round((totalVoters / totalBoards) * 10) / 10,
-    voteRateByGroupSize: {
-      solo: soloInvited >= 5 ? Math.round((soloVoted / soloInvited) * 100) : null,
-      small: smallInvited >= 5 ? Math.round((smallVoted / smallInvited) * 100) : null,
-      large: largeInvited >= 5 ? Math.round((largeVoted / largeInvited) * 100) : null,
-    },
+    voteRateByGroupSize: { solo: rate(size.solo), small: rate(size.small), large: rate(size.large) },
     pctHidePrices: Math.round((hidePricesCount / totalBoards) * 100),
     pctGroupLink: Math.round((groupLinkCount / totalBoards) * 100),
     note: "Vote rate by group size: solo=1 voter, small=2-3 voters, large=4-5 voters. Null if <5 people in that group.",

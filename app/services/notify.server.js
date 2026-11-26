@@ -12,7 +12,7 @@ import { decrypt } from "../utils/crypto.server.js";
 import { log } from "../utils/log.server.js";
 import { tokenRef } from "../utils/tokens.server.js";
 import { fetchVariants } from "./products.server.js";
-import { recordEvent } from "../models/events.server.js";
+import { track } from "../lib/analytics.server.js";
 import { getSettings } from "../models/settings.server.js";
 import {
   getVoterForNotify,
@@ -355,7 +355,7 @@ export async function sendVotingCompleted(voterToken, boardHandle, shop) {
       notifyErrorCode: null,
     });
     log.info("notify.sent", { shop, ref: tokenRef(voterToken) });
-    await recordEvent(shop, "notify_sent", { boardId: board.boardRef });
+    track(shop, { type: "notify_sent", boardRef: board.boardRef });
     return { ok: true };
   }
 
