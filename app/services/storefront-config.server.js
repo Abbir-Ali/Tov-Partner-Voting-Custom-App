@@ -6,7 +6,7 @@ import {
 import { log } from "../utils/log.server.js";
 
 // Bump this when the storefront config shape changes.
-export const CONFIG_VERSION = 4;
+export const CONFIG_VERSION = 5;
 
 /**
  * Syncs storefront config to the app metafield (theme extensions read this).
@@ -38,6 +38,8 @@ export async function syncStorefrontConfig(admin, shop) {
       allowHidePrices: settings.allowHidePrices,
       hidePricesDefault: settings.hidePricesDefault,
       allowGroupLinks: settings.allowGroupLinks,
+      smartSaveEnabled: settings.smartSaveEnabled === true,
+      smartSaveThreshold: settings.smartSaveThreshold,
     });
 
     // Write to app metafield

@@ -43,6 +43,8 @@ const bundles = [
   // Lazy on first use (approved H12c3): list picker and toast
   { entry: 'entry-picker.js', output: 'pvb-list-picker.js', limit: 5000 },
   { entry: 'entry-toast.js', output: 'pvb-toast.js', limit: 5000 },
+  // Smart Save: lazy, product pages only, when on in Settings (H13)
+  { entry: 'entry-smart.js', output: 'pvb-smart.js', limit: 3000 },
   // Lazy server-mode chunk: picker wiring, guest merge, share claim (H12c3b)
   { entry: 'entry-server-lazy.js', output: 'pvb-server-lazy.js', limit: 10000 }
 ];

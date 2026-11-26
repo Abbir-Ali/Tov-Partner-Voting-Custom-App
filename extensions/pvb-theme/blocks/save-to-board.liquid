@@ -6,11 +6,12 @@
 
 {% assign config_raw = app.metafields.pvb.config.value %}
 {% if config_raw != blank and config_raw.enabled %}
-  {% comment %} Skip gift cards and excluded tag {% endcomment %}
+  {% comment %}
+    Gift cards: no button. Exclude tag: can be saved, can't be shared for voting
+    (the block is kept and flagged with data-pvb-excluded).
+  {% endcomment %}
   {% assign is_excluded = false %}
-  {% if product.gift_card? %}
-    {% assign is_excluded = true %}
-  {% elsif config_raw.excludeTag != blank %}
+  {% if config_raw.excludeTag != blank %}
     {% assign exclude_tag_lower = config_raw.excludeTag | downcase %}
     {% for tag in product.tags %}
       {% assign tag_lower = tag | downcase %}
@@ -21,7 +22,7 @@
     {% endfor %}
   {% endif %}
 
-  {% unless is_excluded %}
+  {% unless product.gift_card? %}
   {% comment %} Load core.js externally (schema JS can't import it) {% endcomment %}
   <script src="{{ 'pvb-core.js' | asset_url }}" defer></script>
   {% comment %} Wishlist data fallback if drawer not present {% endcomment %}
@@ -43,6 +44,8 @@
     {% endif %}
     data-label-full="{{ block.settings.label_full | escape }}"
     data-view-label="{{ block.settings.view_label | escape }}"
+    {% if is_excluded %}data-pvb-excluded="1"{% endif %}
+    {% if config_raw.smartSaveEnabled %}data-smart="{{ config_raw.smartSaveThreshold | default: 3 }}"{% endif %}
     style="--pvb-btn-max-width: {{ block.settings.max_width }}px;"
   >
     <button

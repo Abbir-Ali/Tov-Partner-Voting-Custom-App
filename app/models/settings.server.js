@@ -105,6 +105,9 @@ function getDefaultSettings() {
     // Wishlist limits
     wishlistMaxItems: 200,
     wishlistMaxLists: 10,
+    // Smart Save: off until the merchant turns it on
+    smartSaveEnabled: false,
+    smartSaveThreshold: 3,
     // Storefront sync fields
     storefrontSyncedVersion: null,
     storefrontSyncedAt: null,
@@ -320,6 +323,14 @@ export function validateGeneralSettings(input) {
   }
   if (input.wishlistMaxLists !== undefined) {
     data.wishlistMaxLists = validateInt("wishlistMaxLists", input.wishlistMaxLists, LIMITS.wishlistMaxLists);
+  }
+
+  // Smart Save
+  if (input.smartSaveEnabled !== undefined) {
+    data.smartSaveEnabled = parseBool(input.smartSaveEnabled);
+  }
+  if (input.smartSaveThreshold !== undefined) {
+    data.smartSaveThreshold = validateInt("smartSaveThreshold", input.smartSaveThreshold, LIMITS.smartSaveThreshold);
   }
 
   const tag = String(input.excludeTag ?? "").trim();

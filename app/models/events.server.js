@@ -29,6 +29,9 @@ const ALLOWED_TYPES = new Set([
   "list_unshare",
   "list_link_rotated",
   "list_to_board",
+  // Smart Save (client, via pixel)
+  "wishlist_add",
+  "smart_save_undo",
   // Order events (via webhook)
   "order_from_board",
 ]);
@@ -44,6 +47,8 @@ export const CLIENT_ALLOWED_TYPES = new Set([
   "drawer_add_all",
   "results_add_loved",
   "results_add_maybe",
+  "wishlist_add",
+  "smart_save_undo",
 ]);
 
 /**

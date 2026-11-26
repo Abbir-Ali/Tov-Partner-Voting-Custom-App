@@ -197,6 +197,16 @@ name = "Wishlist Max Lists"
 type = "number_integer"
 description = "Maximum lists per customer (default 10)"
 
+[metaobjects.app.pvb_settings.fields.smart_save_enabled]
+name = "Smart Save Enabled"
+type = "boolean"
+description = "Save pieces automatically after repeat product page visits (default off)"
+
+[metaobjects.app.pvb_settings.fields.smart_save_threshold]
+name = "Smart Save Threshold"
+type = "number_integer"
+description = "Product page visits before Smart Save saves the piece (2-10, default 3)"
+
 # -----------------------------------------------------------------------------
 # pvb_board: One entry per board, handle = shareToken
 # -----------------------------------------------------------------------------

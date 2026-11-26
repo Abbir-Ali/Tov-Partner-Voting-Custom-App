@@ -460,7 +460,11 @@ async function buildWishlistPage({ url, admin, shopName }) {
         pub: l.visibility === "public" && l.shareHandle ? l.shareHandle : null,
         // Public list ref, sent with "Get a Second Opinion" for analytics
         ref: l.listRef || null,
-        items: l.items.map((i) => ({ variantId: i.variantId, productId: i.productId, handle: i.handle })),
+        // saveType only for Smart Save items ("Saved for you" caption)
+        items: l.items.map((i) => ({
+          variantId: i.variantId, productId: i.productId, handle: i.handle,
+          ...(i.saveType === "smart" ? { saveType: "smart" } : {}),
+        })),
       }));
     } catch (err) {
       log.error("proxy.wishlist_page", { code: err.code || "unknown" });

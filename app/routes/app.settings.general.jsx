@@ -21,6 +21,8 @@ export const loader = async ({ request }) => {
     hidePricesDefault: settings.hidePricesDefault,
     allowGroupLinks: settings.allowGroupLinks,
     wishlistMaxItems: settings.wishlistMaxItems,
+    smartSaveEnabled: settings.smartSaveEnabled,
+    smartSaveThreshold: settings.smartSaveThreshold,
   };
 };
 
@@ -38,6 +40,8 @@ export const action = async ({ request }) => {
     hidePricesDefault: formData.get("hidePricesDefault"),
     allowGroupLinks: formData.get("allowGroupLinks"),
     wishlistMaxItems: formData.get("wishlistMaxItems"),
+    smartSaveEnabled: formData.get("smartSaveEnabled"),
+    smartSaveThreshold: formData.get("smartSaveThreshold"),
   };
 
   const { data, errors } = validateGeneralSettings(input);
@@ -182,10 +186,41 @@ export default function GeneralSettings() {
         <s-section>
           <div className="pvb-settings-layout">
             <div className="pvb-settings-help">
+              <h3>Smart Save</h3>
+              <p>
+                Save a piece to the shopper&apos;s wishlist after they view its
+                product page a few times. They see a short note with Undo.
+                Visit counts stay in the shopper&apos;s browser.
+              </p>
+            </div>
+            <div className="pvb-settings-fields">
+              <s-switch
+                label="Save pieces automatically after repeat visits"
+                name="smartSaveEnabled"
+                checked={settings.smartSaveEnabled || undefined}
+              />
+              <s-number-field
+                label="Visits before saving"
+                name="smartSaveThreshold"
+                min={LIMITS.smartSaveThreshold[0]}
+                max={LIMITS.smartSaveThreshold[1]}
+                step={1}
+                value={String(settings.smartSaveThreshold)}
+                error={errors.smartSaveThreshold}
+                help-text="Product page visits by the same shopper, at least 30 minutes apart. Between 2 and 10."
+              />
+            </div>
+          </div>
+        </s-section>
+
+        <s-section>
+          <div className="pvb-settings-layout">
+            <div className="pvb-settings-help">
               <h3>Exclusions</h3>
               <p>
-                Products with this tag won&apos;t show the Save to Board button.
-                Gift cards are always excluded.
+                Products with this tag can be saved to the wishlist, but
+                can&apos;t be shared for voting. Gift cards are always excluded
+                from sharing.
               </p>
             </div>
             <div className="pvb-settings-fields">

@@ -106,6 +106,11 @@ export async function processEvents(shop, events) {
       if (typeof evt.meta.added === "number") safeMeta.added = evt.meta.added;
       if (typeof evt.meta.failed === "number") safeMeta.failed = evt.meta.failed;
       if (typeof evt.meta.status === "string") safeMeta.status = evt.meta.status;
+      // Smart Save: wishlist_add source and the product (numeric id only)
+      if (evt.meta.source === "smart" || evt.meta.source === "manual") safeMeta.source = evt.meta.source;
+      if (typeof evt.meta.productId === "string" && /^\d{1,20}$/.test(evt.meta.productId)) {
+        safeMeta.productId = evt.meta.productId;
+      }
       if (Object.keys(safeMeta).length > 0) meta = safeMeta;
     }
 
