@@ -1,5 +1,7 @@
 # Testing Reference
 
+> Since H09 there is no database (no Prisma, no Postgres). Data lives in Shopify metaobjects and a customer metafield; events go to `logs/events.log`. `psql`/`prisma` steps in older task sections below are history only.
+
 ## Test Customer Setup
 
 Automated tests (my-boards-check, etc.) use a dedicated test customer to avoid polluting real customer data.
@@ -49,7 +51,7 @@ Automated tests (my-boards-check, etc.) use a dedicated test customer to avoid p
   - `GET /apps/board/api/boards/<shareToken>` — fetch board by token
   - `POST /apps/board/api/e` — events ingest (results page sendBeacon)
   - `POST /pixel/e` — events ingest (Web Pixel, CORS enabled)
-- **Local DB:** Postgres 17, database `voting_board_dev`, user `voting_board`
+- **Storage:** Shopify metaobjects (`pvb_board`, `pvb_voter`, `pvb_settings`, `pvb_list`) and a customer metafield. No local database.
 
 ## Running the app
 
@@ -139,29 +141,13 @@ localStorage stores numeric IDs (`"123"`). The `toNumericId()` helper in core.js
 trailing digits for comparison. This affects `hasItem`, `removeItem`, `findVariant`, and
 the ineligible items display in share.js.
 
-## Checking the database (PowerShell)
+## Checking the data
 
-One-line `psql -c "..."` breaks on quoted identifiers in PowerShell. Use interactive psql instead:
+There is no database. To look at data:
 
-```
-psql -U voting_board -h localhost -d voting_board_dev
-```
-
-Then run SQL at the `voting_board_dev=>` prompt, and `\q` to exit.
-
-**Prompt guide:**
-- `PS D:\...>` = PowerShell
-- `voting_board_dev=>` = psql (SQL goes here)
-- Browser F12 console = fetch() snippets
-
-**Useful queries:**
-
-```sql
-select shop, enabled, "boardExpiryDays", copy from shop_settings;
-
-select id, status, "partnerFirstName", "expiresAt"
-from boards order by "createdAt" desc limit 5;
-```
+- Events: `npm run events` (counts for the last 24h and the last 10 lines of `logs/events.log`).
+- App log: `npm run log`.
+- Boards and voters: Shopify admin → Content → Metaobjects (`pvb_board`, `pvb_voter`), or the app's Boards page.
 
 ## Board API browser test (storefront -> F12 -> Console)
 
@@ -999,35 +985,26 @@ Screenshots output: `.kiro/handoff/screens/<viewport>.png` (never committed).
 
 ## Utility Scripts
 
-### Order attribution backfill
+### Clear test customer boards
 
-Re-attributes recent orders with `_pvb_board` cart attribute. Run after a webhook miss (e.g. stale tunnel).
-
-```powershell
-npm run orders:backfill                # last 7 days
-npm run orders:backfill -- --days 2   # last 2 days
-```
-
-Idempotent. Skips orders already attributed. Requires offline session in DB.
-
-### Clear board data (demo prep)
-
-Deletes all board rows (votes, voters, board_items, boards, analytics events). Keeps sessions and shop settings.
+Deletes the `TEST_CUSTOMER_ID` customer's boards (`pvb_board`) and their voters (`pvb_voter`). Never touches other customers, guest boards or settings. Refuses to run without `TEST_CUSTOMER_ID`, with the real customer, or with `NODE_ENV=production`.
 
 ```powershell
-npm run data:clear-boards -- --yes
+npm run data:clear-boards            # dry run: lists boards and voter counts
+npm run data:clear-boards -- --yes   # delete
 ```
 
-Refuses to run in production (NODE_ENV=production). Prints before/after row counts.
+Restart `shopify app dev` afterwards so the admin board snapshot drops the deleted boards.
 
-### Seed dashboard (demo data)
-
-Creates realistic board data for admin demos. The DB must be cleared first.
+### Webhook subscriptions
 
 ```powershell
-npm run seed:dashboard -- --boards 5000
-npm run seed:dashboard:clear    # remove seed rows only (keeps real boards)
+node scripts/check-webhooks.js
 ```
+
+Lists shop-level webhook subscriptions for `TEST_SHOP`. Webhooks declared in `shopify.app.toml` are app-level and do not show here, so "No webhook subscriptions found." is normal.
+
+Removed in H09 (they used Prisma): `orders:backfill` (revenue reads Shopify orders live), `seed:dashboard`, `seed:group`, `time:boards`, `migrate-settings`.
 
 
 ## Wishlist Storage Test (Task 25 / H11b)
@@ -1309,3 +1286,17 @@ console.log(del);
 2. Get a Second Opinion from a list → `share_open`, `board_shared`, `list_to_board` (`boardRef`, `listRef` only).
 3. Open the vote link and vote → `partner_opened`, `vote_completed`, `notify_sent`.
 4. Delete the test board and voter; remove any test saves.
+
+## Remove Prisma (H09)
+
+- No `prisma/`, no `app/db.server.js`, no `@prisma/client` / `prisma` / `@shopify/shopify-app-session-storage-prisma`. `shopify app dev` runs only `react-router dev` (no `prisma generate` / `migrate deploy`). `DATABASE_URL` is not needed.
+- Fallback: git tag `pre-metaobjects` (see `docs/FALLBACK-POSTGRES.md`).
+- Full check list (all must pass before a commit): `npm run lint`, `node scripts/routes-import-check.mjs`, `npm run build:theme`, `npm run build`, then `node scripts/<name>-check.mjs` for board, core-queue, lists, wishlist, my-boards, recent-shares, smart-save, admin-data, analytics, jobs. `jobs-check` expects `9 passed, 0 failed`.
+- Proof: `git grep -n -i "prisma\|db.server\|DATABASE_URL"` shows only `docs/FALLBACK-POSTGRES.md`, the plan/history docs and `CHANGELOG.md`.
+
+### Browser steps (after restarting `shopify app dev`)
+
+1. The dev terminal shows no Prisma lines and no build errors.
+2. Storefront: save a piece, share a board, open the vote link and vote. `npm run events` shows `button_save`, `board_shared`, `vote_completed`.
+3. Admin: Home, Boards and Analytics load with no error banner.
+4. Delete the test board (`npm run data:clear-boards` if it is on the test customer).

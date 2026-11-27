@@ -86,7 +86,7 @@ function getDailyRevenue(snapshot, days) {
 
 // ---------------------------------------------------------------------------
 // Board, voter and vote numbers: from the metaobject snapshot (board-snapshot.server.js).
-// Event numbers (views, saves, channels, revenue): Postgres until H06.
+// Event numbers (views, saves, channels): empty until BigQuery (H14). Revenue: Shopify orders.
 // ---------------------------------------------------------------------------
 
 function boardsInRange(snapshot, days) {
@@ -113,7 +113,7 @@ function getVotesCast(boards) {
 /**
  * Funnel: board steps and orders from the snapshot.
  * Button seen, Saved and Added to cart come from tracking events: null (empty state)
- * until BigQuery is connected (H06). Old Postgres events are not used.
+ * until BigQuery is connected (H14).
  */
 function getFunnelData(boards, snapshot, days) {
   const { since } = getDateRange(days);

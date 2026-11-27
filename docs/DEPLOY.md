@@ -2,6 +2,27 @@
 
 This document is for the backend team that hosts the app. It grows with H20; today it covers scheduled jobs.
 
+## Runtime
+
+- **No database.** Nothing to provision or migrate. All data lives in Shopify metaobjects and a customer metafield on the shop. `DATABASE_URL` is not used.
+- Node 22 (`>=22.12`). Build with `npm ci && npm run build`, start with `npm run start` (the Dockerfile does this).
+- Sessions use in-memory storage, so run **one instance** for now; a restart only means the next admin load re-authenticates.
+- `logs/` must be writable: analytics events go to `logs/events.log` (10 MB, 3 files) and stdout when `ANALYTICS_DRIVER=log` (default).
+
+**Environment** (see `.env.example`)
+
+| Variable | Value |
+|---|---|
+| `SHOPIFY_API_KEY`, `SHOPIFY_API_SECRET`, `SHOPIFY_APP_URL`, `SCOPES` | From the Partner app config. |
+| `APP_ENCRYPTION_KEY` | 32-byte base64 key for Klaviyo keys at rest. |
+| `APP_EVENT_SALT` | Salt for hashing visitor ids in events. |
+| `PVB_JOB_SECRET`, `PVB_SHOPS` | Cleanup job, see below. |
+| `ANALYTICS_DRIVER` | `log` (default) or `pipeline`. |
+| `ANALYTICS_PIPELINE_URL`, `ANALYTICS_PIPELINE_SECRET` | Only for `pipeline`; without both, events fall back to the log. |
+| `LOG_DEBUG` | `1` for debug lines in the app log. |
+
+Fallback: the Postgres version is at git tag `pre-metaobjects` (see `docs/FALLBACK-POSTGRES.md`).
+
 ## Jobs
 
 ### `POST /jobs/cleanup`

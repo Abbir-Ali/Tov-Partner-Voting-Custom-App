@@ -1,0 +1,18 @@
+---
+description: Partner Voting Board project rules and the handoff flow
+alwaysApply: true
+---
+
+Read and follow these files as project rules (same rules Kiro and Claude Code use):
+- @AGENTS.md
+- @.kiro/steering/project.md
+- @.kiro/steering/review.md
+
+Handoff flow:
+- When Abbir says "run the handoff", read `.kiro/handoff/prompt.md` from disk and do exactly that task. Don't rely on memory of an older prompt.
+- When you stop, write the full report to `.kiro/handoff/report.md` (overwrite). Its first line = the prompt's first line. Include what changed, files, bundle sizes, check results (real final lines), test steps and a "Not done" section.
+- Commit only when the prompt says so (Step 0 / commit handoffs). Never push. Never commit `.kiro/handoff/`, `.env`, `logs/`, `.claude/settings.local.json`, `scripts/oneoff/`.
+- Never write to customer 10230090825813 (Abbir's real account) from scripts; use `TEST_CUSTOMER_ID`.
+- Don't change build size limits without asking.
+- Abbir doesn't run terminal commands himself: run lint, builds and check scripts yourself in the terminal. `shopify app dev` is started by Abbir in his own terminal; don't stop it.
+- Reply to Abbir in Roman Urdu; code, docs and reports in English.

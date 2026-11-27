@@ -66,3 +66,5 @@ When Prisma is removed from the app, keep:
 - This document (`docs/FALLBACK-POSTGRES.md`)
 - The `pre-metaobjects` tag in git history
 - Do not delete `prisma/migrations` from git history (reachable from the tag)
+
+Prisma removed in H09 (merged to main as 'Merge task-41-remove-prisma (H09)'); restore from tag pre-metaobjects.
