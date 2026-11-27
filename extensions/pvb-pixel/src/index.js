@@ -48,6 +48,7 @@ register(({ analytics, init, settings }) => {
     pvb_drawer_add_all: "drawer_add_all",
     pvb_wishlist_add: "wishlist_add",
     pvb_smart_save_undo: "smart_save_undo",
+    pvb_wishlist_remove: "wishlist_remove",
   };
 
   for (const [customEvent, eventType] of Object.entries(eventMap)) {

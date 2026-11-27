@@ -34,6 +34,7 @@ async function readAll(admin, type) {
     after = r.pageInfo.endCursor;
   }
   log.warn("snapshot.page_limit", { type });
+  items.truncated = true;
   return items;
 }
 
@@ -185,10 +186,24 @@ async function build(shop) {
     list.sort((a, b) => (toDate(a.openedAt)?.getTime() || 0) - (toDate(b.openedAt)?.getTime() || 0));
   }
 
+  // Server-only map for jobs (notify retry): "boardRef:vN" -> voter token.
+  // Kept apart from the board objects so no page can serialize a token.
+  const voterTokens = new Map();
   const boards = rawBoards
     .filter((b) => b.shop === shop && b.boardRef && LIVE_STATUSES.has(b.status))
-    .map((b) => normalizeBoard(b, votersFor(b, byHandle, groupByBoard)))
+    .map((b) => {
+      const rows = votersFor(b, byHandle, groupByBoard);
+      rows.forEach((v, i) => voterTokens.set(`${b.boardRef}:v${i}`, v.handle));
+      return normalizeBoard(b, rows);
+    })
     .sort((a, b) => (b.sharedAt?.getTime() || 0) - (a.sharedAt?.getTime() || 0));
+  // Voters whose board no longer exists (cleanup job)
+  const liveHandles = new Set(rawBoards.map((b) => b.handle));
+  const linked = new Set([...voterTokens.values()]);
+  for (const b of rawBoards) for (const h of Array.isArray(b.voterHandles) ? b.voterHandles : []) linked.add(h);
+  const orphanVoters = rawVoters
+    .filter((v) => !linked.has(v.handle) && !(v.boardHandle && liveHandles.has(v.boardHandle)))
+    .map((v) => ({ id: v.id, handle: v.handle, boardHandle: v.boardHandle || null }));
 
   // One order per board (newest); orders for unknown refs are ignored
   const refs = new Set(boards.map((b) => b.id));
@@ -202,7 +217,7 @@ async function build(shop) {
 
   const ms = Date.now() - start;
   log.info("snapshot.built", { shop, boards: boards.length, voters: rawVoters.length, orders: attributedOrders.length, ms });
-  return { boards, orderByBoard, attributedOrders, ordersOk: orders.ok, shopCurrency, builtAt: Date.now(), buildMs: ms };
+  return { boards, orderByBoard, attributedOrders, ordersOk: orders.ok, shopCurrency, voterTokens, orphanVoters, readTruncated: !!(rawBoards.truncated || rawVoters.truncated), builtAt: Date.now(), buildMs: ms };
 }
 
 /**

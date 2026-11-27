@@ -100,7 +100,7 @@ export async function getAdminToken(shop) {
  * Drop the cached token for a shop (used on 401 retry).
  * @param {string} shop
  */
-function dropToken(shop) {
+export function dropToken(shop) {
   tokenCache.delete(shop);
 }
 
