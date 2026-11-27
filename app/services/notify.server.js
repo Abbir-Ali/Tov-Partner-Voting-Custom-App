@@ -6,7 +6,9 @@
  * H05b: sendVotingCompleted uses voter model. Admin retry functions stay Prisma (Rule 9).
  */
 
-import db from "../db.server.js";
+import { acquireLock } from "../lib/keyed-lock.server.js";
+import { getByHandle, update } from "../lib/store.server.js";
+import { getBoardSnapshot, clearBoardSnapshot } from "./board-snapshot.server.js";
 import { getAdminClient } from "./admin-token.server.js";
 import { decrypt } from "../utils/crypto.server.js";
 import { log } from "../utils/log.server.js";
@@ -189,6 +191,16 @@ export async function sendTestEvent(shop, email) {
  * @param {string} shop - The shop domain
  */
 export async function sendVotingCompleted(voterToken, boardHandle, shop) {
+  // One send per voter at a time (job, admin load and the vote route can overlap)
+  const release = await acquireLock(`notify:${voterToken}`);
+  try {
+    return await sendVotingCompletedNow(voterToken, boardHandle, shop);
+  } finally {
+    release();
+  }
+}
+
+async function sendVotingCompletedNow(voterToken, boardHandle, shop) {
   // Load voter with board data using voter model
   const voter = await getVoterForNotify(shop, voterToken);
 
@@ -374,44 +386,64 @@ export async function sendVotingCompleted(voterToken, boardHandle, shop) {
   return { ok: false, code: result.code };
 }
 
+// Admin load retries pending emails at most every 10 minutes per shop (the job runs it too)
+const PENDING_THROTTLE_MS = 10 * 60 * 1000;
+const PENDING_BATCH = 10;
+const lastPendingRun = new Map();
+
+// Cutoff for pending/failed: the later of 24 hours ago or when Klaviyo was connected
+function retryCutoff(settings) {
+  const cutoff = new Date(Date.now() - RETRY_WINDOW_HOURS * 60 * 60 * 1000);
+  return cutoff > settings.klaviyoConnectedAt ? cutoff : settings.klaviyoConnectedAt;
+}
+
+/**
+ * Voters that finished after the cutoff and weren't notified (from the board snapshot).
+ * @returns {Promise<Array<{ token: string, boardHandle: string, attempts: number }>>}
+ */
+async function openNotifications(shop, settings, { fresh = false } = {}) {
+  const snapshot = await getBoardSnapshot(shop, { force: fresh });
+  const cutoff = retryCutoff(settings);
+  const open = [];
+  for (const b of snapshot.boards) {
+    for (const v of b.voters) {
+      if (!v.completedAt || v.completedAt < cutoff || v.notifiedAt || v.notifyErrorCode === "skipped_old") continue;
+      const token = snapshot.voterTokens.get(`${b.id}:${v.id}`);
+      if (token) open.push({ token, boardHandle: b.handle, attempts: v.notifyAttempts });
+    }
+  }
+  return open;
+}
+
 /**
  * Retries pending notifications for a shop (voters that completed but weren't notified).
- * Called from admin Home loader for self-healing.
+ * Called from admin Home (throttled) and the cleanup job (force).
  * Only sends for voters finished after Klaviyo was connected and within 24 hours.
- *
- * Note: This function uses Prisma (Rule 9: admin stays on Prisma until H07).
- * It gets the voter token from Prisma and passes it to sendVotingCompleted.
+ * sendVotingCompleted re-reads each voter, so a stale snapshot can't send twice.
+ * @param {string} shop
+ * @param {{ force?: boolean }} [opts] - force skips the 10-minute throttle and reads fresh data
  */
-export async function sendPendingNotifications(shop) {
+export async function sendPendingNotifications(shop, { force = false } = {}) {
   const settings = await getSettings(shop);
   if (!settings?.klaviyoConnectedAt) {
     return { attempted: 0, sent: 0 };
   }
+  if (!force && Date.now() - (lastPendingRun.get(shop) || 0) < PENDING_THROTTLE_MS) {
+    return { attempted: 0, sent: 0, throttled: true };
+  }
+  lastPendingRun.set(shop, Date.now());
 
-  const retryCutoff = new Date(Date.now() - RETRY_WINDOW_HOURS * 60 * 60 * 1000);
-  // Use the later of: 24h ago or when Klaviyo was connected
-  const effectiveCutoff = retryCutoff > settings.klaviyoConnectedAt
-    ? retryCutoff
-    : settings.klaviyoConnectedAt;
-
-  const pending = await db.voter.findMany({
-    where: {
-      board: { shop },
-      completedAt: { gte: effectiveCutoff },
-      notifiedAt: null,
-      notifyAttempts: { lt: MAX_ATTEMPTS },
-      OR: [{ notifyErrorCode: null }, { notifyErrorCode: { not: "skipped_old" } }],
-    },
-    select: { token: true, board: { select: { shareToken: true } } },
-    take: 10, // Process max 10 per page load
-  });
+  const pending = (await openNotifications(shop, settings, { fresh: force }))
+    .filter((v) => v.attempts < MAX_ATTEMPTS)
+    .slice(0, PENDING_BATCH);
 
   let sent = 0;
   for (const voter of pending) {
-    // Pass voterToken and boardHandle (shareToken) to sendVotingCompleted
-    const result = await sendVotingCompleted(voter.token, voter.board.shareToken, shop);
+    const result = await sendVotingCompleted(voter.token, voter.boardHandle, shop);
     if (result.ok) sent++;
   }
+  // Counts and banners change after a send
+  if (pending.length) clearBoardSnapshot(shop);
 
   return { attempted: pending.length, sent };
 }
@@ -424,23 +456,8 @@ export async function hasFailedNotifications(shop) {
   if (!settings?.klaviyoConnectedAt) {
     return false;
   }
-
-  const retryCutoff = new Date(Date.now() - RETRY_WINDOW_HOURS * 60 * 60 * 1000);
-  const effectiveCutoff = retryCutoff > settings.klaviyoConnectedAt
-    ? retryCutoff
-    : settings.klaviyoConnectedAt;
-
-  const count = await db.voter.count({
-    where: {
-      board: { shop },
-      completedAt: { gte: effectiveCutoff },
-      notifiedAt: null,
-      notifyAttempts: { gte: MAX_ATTEMPTS },
-      OR: [{ notifyErrorCode: null }, { notifyErrorCode: { not: "skipped_old" } }],
-    },
-  });
-
-  return count > 0;
+  const open = await openNotifications(shop, settings);
+  return open.some((v) => v.attempts >= MAX_ATTEMPTS);
 }
 
 /**
@@ -487,34 +504,27 @@ export async function retryFailedNotifications(shop) {
     return { reset: 0, sent: 0 };
   }
 
-  const retryCutoff = new Date(Date.now() - RETRY_WINDOW_HOURS * 60 * 60 * 1000);
-  const effectiveCutoff = retryCutoff > settings.klaviyoConnectedAt
-    ? retryCutoff
-    : settings.klaviyoConnectedAt;
-
-  // Reset attempts for failed voters
-  const resetResult = await db.voter.updateMany({
-    where: {
-      board: { shop },
-      completedAt: { gte: effectiveCutoff },
-      notifiedAt: null,
-      notifyAttempts: { gte: MAX_ATTEMPTS },
-      OR: [{ notifyErrorCode: null }, { notifyErrorCode: { not: "skipped_old" } }],
-    },
-    data: {
-      notifyAttempts: 0,
-      notifyErrorCode: null,
-    },
-  });
+  const failed = (await openNotifications(shop, settings, { fresh: true })).filter((v) => v.attempts >= MAX_ATTEMPTS);
+  const admin = await getAdminClient(shop);
+  let reset = 0;
+  for (const v of failed) {
+    // One writer per voter; re-read so a send that just happened isn't undone
+    const release = await acquireLock(`pvb_voter:${v.token}`);
+    try {
+      const row = await getByHandle(admin, "pvb_voter", v.token);
+      if (row && !row.notifiedAt && (row.notifyAttempts || 0) >= MAX_ATTEMPTS) {
+        await update(admin, "pvb_voter", row.id, { notifyAttempts: 0, notifyErrorCode: null });
+        reset++;
+      }
+    } finally {
+      release();
+    }
+  }
+  clearBoardSnapshot(shop);
 
   // Now retry them
-  const retryResult = await sendPendingNotifications(shop);
+  const retryResult = await sendPendingNotifications(shop, { force: true });
 
-  log.info("notify.retry_failed", {
-    shop,
-    reset: resetResult.count,
-    sent: retryResult.sent,
-  });
-
-  return { reset: resetResult.count, sent: retryResult.sent };
+  log.info("notify.retry_failed", { shop, reset, sent: retryResult.sent });
+  return { reset, sent: retryResult.sent };
 }

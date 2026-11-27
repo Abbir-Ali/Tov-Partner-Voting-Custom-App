@@ -167,6 +167,10 @@
         else if (removed.length === 1) pvb.toast('Removed from ' + names[removed[0].id]);
         else pvb.toast('Removed from ' + removed.length + ' lists');
         pvb.dispatchEvent('pvb:lists-changed', { item: item, changes: done, names: names });
+        // Analytics (pixel): one event per direction for this piece
+        var ev = { productId: pvb.toNumericId(item.productId), variantId: pvb.toNumericId(item.variantId), source: 'picker' };
+        if (added.length) pvb.publishEvent('wishlist_add', ev);
+        if (removed.length) pvb.publishEvent('wishlist_remove', ev);
       });
     });
   }
