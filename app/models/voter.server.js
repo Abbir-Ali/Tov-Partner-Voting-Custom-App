@@ -356,8 +356,6 @@ export async function setVoterCompleted(shop, voterToken) {
  * Get votes for a board by all voters who have completed.
  * Used for thank-you screen group summary.
  *
- * H05c: Votes will move to voter entries. For now, still reads from Prisma.
- *
  * @param {string} shop
  * @param {string} boardHandle
  * @param {string[]} voterHandles
@@ -367,8 +365,6 @@ export async function getCompletedVotes(shop, boardHandle, voterHandles) {
   const admin = await getAdminClient(shop);
   const voters = await getBoardVoters(admin, boardHandle, voterHandles);
 
-  // H05c: Read votes from voter.votes JSON. For now, return empty.
-  // This will be populated from Prisma in the calling code until H05c.
   const byItem = new Map();
 
   // Get completed voters and their votes from the votes JSON field

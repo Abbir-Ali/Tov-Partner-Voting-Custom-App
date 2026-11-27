@@ -2,8 +2,6 @@
  * Klaviyo notification service for "voting done" emails.
  * Sends events to Klaviyo; the email is built in Klaviyo flows.
  * Updated for group voting: notifications are per voter.
- *
- * H05b: sendVotingCompleted uses voter model. Admin retry functions stay Prisma (Rule 9).
  */
 
 import { acquireLock } from "../lib/keyed-lock.server.js";

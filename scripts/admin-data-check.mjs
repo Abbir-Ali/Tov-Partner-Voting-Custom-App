@@ -131,7 +131,7 @@ async function main() {
     console.log(`${leaks ? "✗" : "✓"} Detail has no tokens        (board ${direct.sample})`);
   }
 
-  // Revenue = attributed Shopify orders (same as Boards "With an order"), never Postgres events
+  // Revenue = attributed Shopify orders (same as Boards "With an order"), never stored events
   const dash30 = await getDashboardData(SHOP, 30);
   const since30 = Date.now() - 30 * 864e5;
   const orderSum = snap.attributedOrders

@@ -1,5 +1,5 @@
 FROM node:22-alpine
-RUN apk add --no-cache openssl
+# No database: data lives in Shopify metaobjects.
 
 EXPOSE 3000
 

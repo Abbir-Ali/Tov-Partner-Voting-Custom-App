@@ -36,9 +36,17 @@ This is NOT an admin voting tool and NOT about Shopify Partners.
 
   Built separately; not in this repo unless a theme app extension is added.
 
-- This app: Shopify React Router template (JavaScript flavor: .js/.jsx), Prisma, Postgres
+- This app: Shopify React Router template (JavaScript flavor: .js/.jsx). No database.
 
-  (currently SQLite from the template; switching to Postgres in Task 2).
+- Storage: Shopify metaobjects (`pvb_board`, `pvb_voter`, `pvb_settings`, `pvb_list`)
+
+  plus a customer metafield for each customer's lists. Access via app/lib/store.server.js.
+
+  Sessions: MemorySessionStorage. Postgres fallback: git tag `pre-metaobjects`.
+
+- Analytics: `track()` in app/lib/analytics.server.js; driver `log` (logs/events.log)
+
+  or `pipeline` (BigQuery, H14).
 
 - Vote page: served on the storefront through an App Proxy at /apps/board/...
 
@@ -60,9 +68,9 @@ This is NOT an admin voting tool and NOT about Shopify Partners.
 
   voter_name, created_at
 
-## Database
+## Data
 
-- Never reset, drop or `db push` the dev database without Abbir's OK in chat. If a migration fails, stop and report the error.
+- No database since H09. Never bulk-delete metaobject data (boards, voters, lists, settings) on a store without Abbir's OK in chat; dev scripts dry-run first.
 
 ## Privacy rules
 
@@ -112,11 +120,9 @@ NOT in Phase 1: SMS, "Start your own board", multiple voters, B2B.
 
 - Follow the template's existing patterns (routes in app/routes, auth via
 
-  app/shopify.server.js, Prisma via app/db.server.js).
+  app/shopify.server.js, metaobjects via app/lib/store.server.js).
 
 - Never commit .env, secrets, or database files.
-
-- Migration folder names use UTC timestamps (Prisma default); never rename them by hand except to fix order before commit.
 
 - After each task: show the diff summary, run `npm run lint`, and
 

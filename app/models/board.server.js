@@ -378,7 +378,7 @@ export async function createBoard({ shop, data, customerId, settings }) {
 
   // No update needed - voterHandles already set in initial create
 
-  // Return shape matches old Prisma version
+  // Return shape kept stable for callers
   const board = {
     id: shareToken, // Handle as id per rule 1
     shop,

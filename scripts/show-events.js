@@ -1,81 +1,62 @@
 #!/usr/bin/env node
 /* eslint-env node */
 /**
- * Quick event viewer for development.
+ * Quick event viewer for development. Reads logs/events.log (and .1, .2).
  * Usage: npm run events
  * Shows counts per type for the last 24 hours and the last 10 events.
  */
-import { PrismaClient } from "@prisma/client";
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
+import process from "node:process";
 
-const db = new PrismaClient();
+const DIR = path.join(process.cwd(), "logs");
+const FILES = ["events.log.2", "events.log.1", "events.log"];
+const DAY_MS = 24 * 60 * 60 * 1000;
 
-async function main() {
-  // Get the first shop from DB
-  const settings = await db.shopSettings.findFirst({
-    select: { shop: true },
-  });
-
-  if (!settings) {
-    console.log("No shop found in database.");
-    process.exit(0);
-  }
-
-  const shop = settings.shop;
-  console.log(`\nEvents for shop: ${shop}\n`);
-
-  // Get counts by type for last 24 hours
-  const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
-  const counts = await db.analyticsEvent.groupBy({
-    by: ["type"],
-    where: {
-      shop,
-      createdAt: { gte: since },
-    },
-    _count: true,
-  });
-
-  console.log("Counts (last 24h):");
-  console.log("─".repeat(30));
-  if (counts.length === 0) {
-    console.log("  (none)");
-  } else {
-    for (const row of counts.sort((a, b) => b._count - a._count)) {
-      console.log(`  ${row.type.padEnd(20)} ${row._count}`);
+function readEvents() {
+  const events = [];
+  for (const name of FILES) {
+    const file = path.join(DIR, name);
+    if (!existsSync(file)) continue;
+    for (const line of readFileSync(file, "utf8").split("\n")) {
+      if (!line.trim()) continue;
+      try {
+        events.push(JSON.parse(line));
+      } catch {
+        // skip a partial line
+      }
     }
   }
-
-  // Get last 10 events
-  const recent = await db.analyticsEvent.findMany({
-    where: { shop },
-    orderBy: { createdAt: "desc" },
-    take: 10,
-    select: {
-      type: true,
-      createdAt: true,
-      boardId: true,
-      valueCents: true,
-    },
-  });
-
-  console.log("\nLast 10 events:");
-  console.log("─".repeat(60));
-  if (recent.length === 0) {
-    console.log("  (none)");
-  } else {
-    for (const e of recent) {
-      const time = e.createdAt.toISOString().replace("T", " ").slice(0, 19);
-      const val = e.valueCents ? ` $${(e.valueCents / 100).toFixed(2)}` : "";
-      const bid = e.boardId ? ` ${e.boardId.slice(0, 8)}` : "";
-      console.log(`  ${time}  ${e.type.padEnd(18)}${val}${bid}`);
-    }
-  }
-
-  console.log("");
+  return events;
 }
 
-main()
-  .catch((e) => {
-    console.error(e);
-    process.exit(1);
-  })
-  .finally(() => db.$disconnect());
+const events = readEvents();
+if (events.length === 0) {
+  console.log("No events in logs/events.log yet.");
+  process.exit(0);
+}
+
+const since = Date.now() - DAY_MS;
+const counts = new Map();
+for (const e of events) {
+  if (Date.parse(e.ts) < since) continue;
+  counts.set(e.type, (counts.get(e.type) || 0) + 1);
+}
+
+console.log("\nCounts (last 24h):");
+console.log("─".repeat(30));
+if (counts.size === 0) console.log("  (none)");
+for (const [type, n] of [...counts].sort((a, b) => b[1] - a[1])) {
+  console.log(`  ${String(type).padEnd(20)} ${n}`);
+}
+
+console.log("\nLast 10 events:");
+console.log("─".repeat(60));
+for (const e of events.slice(-10).reverse()) {
+  const time = String(e.ts || "").replace("T", " ").slice(0, 19);
+  const cents = e.meta?.valueCents;
+  const val = cents ? ` $${(cents / 100).toFixed(2)}` : "";
+  const ref = e.boardRef ? ` ${e.boardRef}` : "";
+  console.log(`  ${time}  ${String(e.type).padEnd(18)}${val}${ref}`);
+}
+console.log("");
