@@ -1,6 +1,63 @@
 # Testing Reference
 
-> Since H09 there is no database (no Prisma, no Postgres). Data lives in Shopify metaobjects and a customer metafield; events go to `logs/events.log`. `psql`/`prisma` steps in older task sections below are history only.
+> Since H09 there is no database (no Prisma, no Postgres). Data lives in Shopify metaobjects and a customer metafield; events go to `logs/events.log`. Old `psql`/`prisma` steps are in `docs/TESTING-HISTORY.md`.
+
+## Full Regression Checklist (browser)
+
+Run in Chrome on `abbir-official-dev-store.myshopify.com` with `shopify app dev` running. Browser steps may use Abbir's own storefront login (manual browsing only; undo any change you make, such as removing a saved piece). Scripts must only use `TEST_CUSTOMER_ID` (the test customer `pvb-test+myboards@example.com`) and never write to Abbir's customer. Guest steps use an incognito window. Keep a terminal on `npm run events` (or `logs/events.log`) to check step 9 as you go. **[Verified 26–27 Nov]** marks steps Claude already checked after H07–H09; the rest are next.
+
+1. **Storefront, logged in**
+   1. PDP heart → list picker opens → pick a list. Expected: heart fills, toast "Saved to …", `wishlist_add`. **[Verified 26–27 Nov]** (save)
+   2. Heart again → remove. Expected: heart empties, toast, `wishlist_remove`. **[Verified 26–27 Nov]** (remove)
+   3. Collection page card hearts. Expected: same save/remove as the PDP, state matches after reload.
+   4. Floating "Your Board" pill. Expected: count matches the pieces saved; text "Your Board(N)".
+   5. Drawer: pieces with image, title, price; shared board rows (My Boards, from `/apps/board/api/my-boards`); View Results opens the results page; Add All to Cart adds every in-stock piece and opens the cart (`drawer_add_all`). **[Verified 26–27 Nov]**
+   6. Wishlist page (`/apps/board/wishlist`): create, rename and delete a list; set public/private; Share List copies the public link; select mode → Move to another list; in-stock toggle hides sold-out pieces; Add to Cart on a piece. Expected: each change survives a reload.
+   7. Public list page (`/apps/board/list/<token>`, private tab): list name with first name only, cards with View Product and Add to Cart, "Start Your Own Wishlist". No email.
+   8. Limits: 11th list → message that 10 lists is the maximum; at 200 pieces (or lower "Wishlist max items" in Settings) the next save → "Wishlist full" toast and the heart does not flip.
+2. **Guest (logged out)**
+   1. Save 2 pieces. Expected: pill count 2, drawer shows them (stored in localStorage).
+   2. Share as guest (needs email). Expected: share link created.
+   3. Log in. Expected: guest pieces merge into the account wishlist, no duplicates; a board shared as guest in this session shows in the drawer.
+   4. Log out. Expected: the claimed board and account pieces are not shown; drawer is empty or guest-only.
+3. **Share flow**
+   1. One partner: name + note → share sheet with every channel button (Copy, WhatsApp, SMS, Email, Messenger as configured). Expected: `share_open`, `board_shared`, `share_channel` per click.
+   2. Copy. Expected: button shows "Copied" and the link is in the clipboard (toast).
+   3. Group: 2+ names. Expected: one group link; the results page lists each voter.
+   4. Daily share limit: Settings "Max shares per shopper per day" = 1, share twice. Expected: limit message on the second; reset to 10 after.
+   5. Excluded tag: save a piece with the exclude tag, share. Expected: the piece is left out and the sheet says so.
+4. **Vote page (incognito)**
+   1. Open the vote link. Expected: welcome screen with the shopper's first name; `partner_opened`.
+   2. Love / Maybe / Not For Us on each card (buttons and swipe). Expected: next card each time.
+   3. Reason chips and Other text. Expected: saved with the verdict (admin board detail shows the reason).
+   4. Undo. Expected: the previous card returns and its vote is removed.
+   5. Done screen after the last card; Start Your Own Board CTA goes to the store. Expected: `vote_completed`.
+   6. Expired link (set `expires_at` on the `pvb_board` metaobject to yesterday). Expected: "This board has closed" + Shop button.
+   7. Stopped link (shopper stops sharing / board stopped). Expected: closed message, no voting.
+   8. Open the link again after voting. Expected: done screen, not a fresh deck; a vote via API returns 409 `locked`.
+5. **Results page** (`/apps/board/results/<owner token>` via the drawer's View Results) **[Verified 26–27 Nov]**
+   1. Loved, Maybe and Not For Us sections with each voter's reasons.
+   2. Add to Cart on a Maybe piece. Expected: button shows "Added", `results_add_maybe`.
+   3. Add Loved to Cart. Expected: cart opens with the loved pieces; cart attributes include `_pvb_board` (the boardRef) and `_pvb_source=results` (check `/cart.js`); `results_add_loved`.
+   4. Group board. Expected: one block per voter.
+6. **Smart Save**
+   1. Settings → General → Smart Save on, "Visits before saving" = 2.
+   2. Visit the same PDP twice (30 min apart, or use the debug skip). Expected: auto-save toast with Undo; `wishlist_add` with `source: smart`.
+   3. Undo. Expected: piece removed, never auto-saved again; `smart_save_undo`.
+   4. Turn it off. Expected: no `data-smart` on the PDP block and `pvb-smart.js` is not loaded.
+7. **Admin** (Shopify admin → Apps → Partner Voting Board)
+   1. Home: last-30-days cards, Latest boards. **[Verified 26–27 Nov]**
+   2. Analytics: revenue from attributed orders; event cards say data appears once BigQuery is connected. **[Verified 26–27 Nov]**
+   3. Boards: status tabs, search as you type, filters, Refresh ("Updated N min ago"). **[Verified 26–27 Nov]**
+   4. Board detail: pieces, voters with verdict and reason, order (if any), notification status, Retry on a failed email.
+   5. Customers: test customer row with boards shared, orders, revenue; Guest shoppers row.
+   6. Settings: change one field on each tab, Save, reload. Expected: value kept and the storefront picks it up (e.g. a label or limit) after a reload.
+   7. Help page loads. Sidekick: ask "Which pieces do partners love most?" and "How many boards were shared this month?". Expected: answers from board data; channel questions say event data isn't connected yet.
+8. **Notifications**
+   1. Klaviyo connected (Settings → Notifications). Finish voting on a board shared by a test profile. Expected: "PVB Voting Completed" event on that Klaviyo profile; `notify_sent`.
+   2. Settings → Notifications "Voting done emails" / Email Health counts go up by one.
+9. **Events**: run `npm run events` after each block above. Expected lines: `button_impression`, `button_save`/`button_unsave`, `wishlist_add`/`wishlist_remove`, `drawer_open`, `drawer_add_all`, `share_open`, `share_channel`, `board_shared`, `list_to_board`, `list_share_public`, `partner_opened`, `vote_completed`, `results_opened`, `results_add_loved`, `results_add_maybe`, `smart_save_undo`, `notify_sent`, `order_from_board`. No tokens, emails or customer ids in any line.
+10. **Clean up**: `npm run data:clear-boards` (dry run), then `npm run data:clear-boards -- --yes`; remove test saves; reset any Settings you changed.
 
 ## Test Customer Setup
 
@@ -24,7 +81,7 @@ Automated tests (my-boards-check, etc.) use a dedicated test customer to avoid p
 - One-off cleanup scripts live in `scripts/oneoff/` (git-ignored, never committed)
 
 **Wishlist checks:**
-- `node scripts/lists-check.mjs`: list CRUD, multi-list items, `removeEverywhere`, model validation (incl. short handle `rug`), `orphanedItems` on delete, merge `firstAdd`, Select Variant, public lists (mirror fields and no email, mirror on add, rotate, stale re-mirror on read, private, delete public list, bad tokens, page cache hit and clear, 61st request refused). Removes every test `pvb_list` mirror in teardown. Expect `33 passed, 0 failed`.
+- `node scripts/lists-check.mjs`: list CRUD, multi-list items, `removeEverywhere`, model validation (incl. short handle `rug`), `orphanedItems` on delete, merge `firstAdd`, Select Variant, public lists (mirror fields and no email, mirror on add, rotate, stale re-mirror on read, private, delete public list, bad tokens, page cache hit and clear, 61st request refused). Removes every test `pvb_list` mirror in teardown. Expect `34 passed, 0 failed`.
 - `node scripts/storefront-json-check.mjs`: fetches a PDP and parses every `pvb-*` JSON script tag. Without a storefront login it skips (`1 skipped`); then check in the browser that the tags parse.
 
 ## Environments
@@ -213,14 +270,9 @@ console.log('Missing partner:', invalidRes.status, await invalidRes.json());
 
 ## Expiry test
 
-In psql, expire a board:
+Shopify admin → Content → Metaobjects → `pvb_board` → open the test board → set `expires_at` to yesterday → Save.
 
-```sql
-update boards set "expiresAt" = now() - interval '1 day'
-where "shareToken" = '<token>';
-```
-
-Then GET that token in the browser. Expected: 410 with code `"expired"`.
+Then GET that token in the browser (`/apps/board/api/boards/<token>`). Expected: 410 with code `"expired"`. The app caches boards for a short time; restart `shopify app dev` if the old value still shows.
 
 ## Daily share limit test
 
@@ -554,13 +606,7 @@ console.log(res.status, await res.json());
 
 ### Expired link test
 
-In psql:
-```sql
-update boards set "expiresAt" = now() - interval '1 day'
-where "shareToken" = '<token>';
-```
-
-Then refresh vote page. Expected: "This board has closed" message with "Shop {Shop}" button.
+Set `expires_at` on the board's `pvb_board` metaobject to yesterday (see "Expiry test" above), then refresh the vote page. Expected: "This board has closed" message with "Shop {Shop}" button.
 
 ### Results placeholder test
 
@@ -614,26 +660,9 @@ Then refresh vote page. Expected: "This board has closed" message with "Shop {Sh
 2. Vote on items
 3. Expected: No card animations, instant transitions
 
-### Database verification (psql)
+### Data check after voting
 
-After voting:
-```sql
--- Check votes were recorded
-select v.id, v.verdict, v."voterName", v."createdAt"
-from votes v
-join board_items bi on v."boardItemId" = bi.id
-join boards b on bi."boardId" = b.id
-where b."shareToken" = '<token>';
-
--- Check board status after completion
-select status, "votingCompletedAt", "partnerOpenedAt"
-from boards where "shareToken" = '<token>';
--- Expected: status = 'VOTED', votingCompletedAt set, partnerOpenedAt set
-
--- Check rate limit counter
-select "voteWrites", "voteWindowStart"
-from boards where "shareToken" = '<token>';
-```
+Shopify admin → Content → Metaobjects → `pvb_voter`: one entry per voter with the verdicts. Or the app's Boards page → the board's detail shows each voter's verdict and reason, and the status (Voted when everyone is done).
 
 ### Error handling
 
@@ -686,34 +715,12 @@ Open the vote page. Expected: The note displays as plain text, no alert, no Liqu
 
 ### Test order attribution without results page
 
-Orders placed from the results page automatically include `_pvb_board` cart attributes. To test tracking when someone bypasses the results page (e.g., adds items to cart manually or shops after voting):
+Orders placed from the results page include `_pvb_board` (the board's `boardRef`) as a cart attribute. To test an order that skips the results page:
 
-1. Complete voting on a board
-2. Note the board ID from psql:
-   ```sql
-   select id from boards where "shareToken" = '<token>';
-   ```
-3. In storefront F12 console, add attributes to the cart:
-   ```javascript
-   fetch('/cart/update.js', {
-     method: 'POST',
-     headers: { 'Content-Type': 'application/json' },
-     body: JSON.stringify({
-       attributes: {
-         _pvb_board: '<board-id>'
-       }
-     })
-   }).then(r => r.json()).then(console.log);
-   ```
-   Board ID comes from step 2 (the psql query).
-4. Complete checkout with a test order
-5. Check the events table after webhook processes:
-   ```sql
-   select * from events
-   where "eventType" = 'ORDER' and "boardId" = '<board-id>'
-   order by "recordedAt" desc limit 1;
-   ```
-   Expected: ORDER event linked to board with revenue captured.
+1. Complete voting on a board. Get its `boardRef` from the admin board detail URL (`/app/boards/<boardRef>`).
+2. In storefront F12 console: `fetch('/cart/update.js', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ attributes: { _pvb_board: '<boardRef>' } }) }).then(r => r.json()).then(console.log);`
+3. Complete checkout with a test order.
+4. Expected: `logs/events.log` gets an `order_from_board` line, and the admin Boards page shows the order on that board after Refresh.
 
 ## App Log
 
@@ -786,17 +793,10 @@ Never logged: emails, names, notes, tokens, request bodies.
 4. Check Klaviyo Analytics → Metrics → PVB Voting Completed
 5. Expected: Event with your email, vote counts, results_url
 
-### Database check (psql)
+### Data check
 
-```sql
--- Check notification status after voting
-select id, status, "notifiedAt", "notifyAttempts", "notifyErrorCode"
-from boards order by "createdAt" desc limit 5;
-
--- Check Klaviyo connection
-select shop, "klaviyoKeyLast4", "klaviyoConnectedAt"
-from shop_settings;
-```
+- Notification status: `pvb_voter` metaobjects (`notified_at`, `notify_attempts`), or Settings → Notifications "Voting done emails" counts.
+- Klaviyo connection: Settings → Notifications shows the key's last 4 characters.
 
 ### Admin banners test
 
@@ -822,7 +822,7 @@ notify.failed        shop=... boardId=... code=401 attempt=1
 
 ### Navigation
 
-After running `npx prisma migrate dev`, open the app. Verify navigation shows:
+Open the app in the Shopify admin. Verify navigation shows:
 - Home · Analytics · Boards · Customers · Settings · Help
 
 ### Home page
@@ -953,25 +953,41 @@ Partner names (voter) and shopper first names from share form are never returned
 
 Automated screenshot and layout-metric tests for the vote page.
 
-### Prerequisites
+### Normal way: `npm run test:vote`
 
-1. `shopify app dev` running with a live tunnel
-2. A valid board share token (get one from psql: `select "shareToken" from boards where status = 'SHARED' limit 1`)
-3. Set the token: `$env:VOTE_URL = "https://abbir-official-dev-store.myshopify.com/apps/board/<token>"`
-4. Screenshots are saved to `.kiro/handoff/screens/` (gitignored via .kiro/handoff/)
-
-### Running
+Prerequisites: `shopify app dev` running; `.env` has `TEST_CUSTOMER_ID` and `STOREFRONT_PASSWORD`. The dev app URL comes from `DEV_APP_URL` if set, else from the newest `.shopify/dev/app-dev-*.json`.
 
 ```powershell
-# Full suite (7 tests: 6 viewport screenshots + 1 drag test)
-npx playwright test tests/vote-layout.spec.js --reporter=list
-
-# Specific viewport
-npx playwright test tests/vote-layout.spec.js -g "iPhone-13"
+npm run test:vote
+npm run test:vote -- --preflight-only   # checks setup only, creates nothing
 ```
 
-**Note:** Tests time out if the dev server is not running or VOTE_URL is not set to an active board.
+What it does:
+1. Preflight: env vars set, dev app reachable.
+2. Creates one board on the test customer (`scripts/test/make-vote-board.mjs`) and runs `tests/vote-layout.spec.js`. The vote URL goes to the test process in memory only. It is never printed or saved. The spec unlocks the storefront password page itself.
+3. Always deletes the test customer's boards and voters afterwards and checks 0 boards remain.
+4. Writes `test-results/vote-summary.json` (passed, failed, skipped, duration, screenshot paths, cleanup ok).
 
+Exit codes: 0 all pass, 1 tests failed, 2 preflight failed, 3 cleanup failed (even if tests passed). If you get 3, run `npm run data:clear-boards` and then `npm run data:clear-boards -- --yes`.
+
+Screenshots are saved to `.kiro/handoff/screens/` (gitignored via .kiro/handoff/).
+
+### Fallback: manual VOTE_URL run
+
+Use this only if `test:vote` cannot run.
+
+1. Share a board on the test customer from the storefront and copy the vote link, or create one with a scratch script in `scripts/oneoff/`. Never paste the token into a tracked file.
+2. Set both variables in the shell only: `$env:VOTE_URL = "<vote link>"` and `$env:STOREFRONT_PASSWORD = "<storefront password>"`.
+3. Run:
+
+```powershell
+npx playwright test tests/vote-layout.spec.js --reporter=list
+npx playwright test tests/vote-layout.spec.js -g "iPhone-13"   # one viewport
+```
+
+4. Delete the board afterwards with `npm run data:clear-boards -- --yes`.
+
+Tests time out if the dev server is not running or VOTE_URL is not an active board.
 ### What is checked
 
 | Test | Check |
@@ -1247,7 +1263,7 @@ console.log(del);
 
 - Boards list, board detail, Customers and the Home board/vote numbers read **metaobjects** (`pvb_board`, `pvb_voter`) through one cached snapshot per shop (`app/services/board-snapshot.server.js`, 10 minutes). Old Postgres boards no longer appear.
 - Attributed orders come from **Shopify orders** with the `_pvb_board` cart attribute (last 60 days, `read_orders`).
-- Event cards (revenue, button seen, saves, channels) still read Postgres until H06. If Postgres is not reachable, Home shows "Connect analytics…" and "—" for revenue instead of failing.
+- Event cards read nothing until H14 (see H07b2 updates below); revenue reads Shopify orders.
 - Board URLs use the public `boardRef` (`/app/boards/<boardRef>`). No tokens reach the page.
 
 ### Check script

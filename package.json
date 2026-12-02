@@ -17,6 +17,7 @@
     "log": "node scripts/show-log.js",
     "events": "node scripts/show-events.js",
     "data:clear-boards": "node scripts/clear-board-data.js",
+    "test:vote": "node scripts/test/test-vote.mjs",
     "shopify": "shopify",
     "graphql-codegen": "graphql-codegen",
     "vite": "vite",

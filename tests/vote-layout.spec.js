@@ -9,7 +9,8 @@ import { test, expect, devices } from "@playwright/test";
  * Run: npx playwright test tests/vote-layout.spec.js --reporter=list
  */
 
-const VOTE_URL = process.env.VOTE_URL || "https://abbir-official-dev-store.myshopify.com/apps/board/4ygSRxWrlaQ4KeMo9yfGMNFkzFwy3DDG";
+const VOTE_URL = process.env.VOTE_URL;
+const STOREFRONT_PASSWORD = process.env.STOREFRONT_PASSWORD;
 const SCREENS_DIR = ".kiro/handoff/screens";
 
 const viewports = [
@@ -21,7 +22,27 @@ const viewports = [
   { name: "desktop-1440x900", width: 1440, height: 900, deviceScaleFactor: 1 },
 ];
 
+// Open the vote page. If the dev store shows the password gate, unlock it first.
+async function openVotePage(page) {
+  await page.goto(VOTE_URL, { waitUntil: "domcontentloaded" });
+  if (new URL(page.url()).pathname.startsWith("/password")) {
+    await page.fill('input[type="password"]', STOREFRONT_PASSWORD);
+    await Promise.all([
+      page.waitForURL((u) => !u.pathname.startsWith("/password"), { waitUntil: "domcontentloaded" }),
+      page.keyboard.press("Enter"),
+    ]);
+    // The gate redirects to the store home page, so go back to the vote page.
+    if (page.url() !== VOTE_URL) {
+      await page.goto(VOTE_URL, { waitUntil: "domcontentloaded" });
+    }
+  }
+  await page.waitForSelector("#pvb-data", { state: "attached", timeout: 20000 });
+}
 test.describe("Vote page layout", () => {
+  test.setTimeout(60000);
+  test.skip(!VOTE_URL, "Set VOTE_URL to a test board's vote link");
+  test.skip(!STOREFRONT_PASSWORD, "Set STOREFRONT_PASSWORD (dev store storefront password)");
+
   for (const vp of viewports) {
     test(`screenshot at ${vp.name}`, async ({ browser }) => {
       const context = await browser.newContext({
@@ -30,7 +51,7 @@ test.describe("Vote page layout", () => {
       });
       const page = await context.newPage();
 
-      await page.goto(VOTE_URL, { waitUntil: "networkidle" });
+      await openVotePage(page);
 
       // Click Start Voting if on welcome screen
       const startBtn = page.locator("#pvb-start-btn");
@@ -85,7 +106,7 @@ test.describe("Vote page layout", () => {
     });
     const page = await context.newPage();
 
-    await page.goto(VOTE_URL, { waitUntil: "networkidle" });
+    await openVotePage(page);
 
     const startBtn = page.locator("#pvb-start-btn");
     if (await startBtn.isVisible({ timeout: 2000 }).catch(() => false)) {
