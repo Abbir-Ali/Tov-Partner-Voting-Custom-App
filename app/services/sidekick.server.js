@@ -97,6 +97,8 @@ export async function boardPerformance(shop, params) {
     currency,
     orders: snapshot.ordersOk ? orders.length : null,
     aovCents: snapshot.ordersOk ? aov : null,
+    wholeValueCents: snapshot.ordersOk ? shopOrders.reduce((n, o) => n + (o.orderValueCents ?? o.valueCents), 0) : null,
+    oldMethodOrders: snapshot.ordersOk ? orders.filter((o) => o.attribution !== "lines").length : null,
     voteRatePct: voteRate,
     votersDone,
     votersInvited,
@@ -111,7 +113,7 @@ export async function boardPerformance(shop, params) {
       ordered: snapshot.ordersOk ? orders.length : null,
     },
     funnelNote: `Button seen, Saved and Added to cart: ${EVENTS_NOT_CONNECTED} Opened = boards with at least one voter who opened; Voted = boards with at least one voter done.`,
-    note: "Vote rate = people who finished voting / people invited. Revenue and orders are Shopify orders whose cart came from a board (last 60 days at most).",
+    note: "Vote rate = people who finished voting / people invited. Revenue is the value of order lines added from a board (wholeValueCents is the full value of those orders). Orders marked old method count the whole order because their lines carry no board tag. Last 60 days at most.",
   };
 
   setCache(key, data);
@@ -280,6 +282,8 @@ export async function ordersFromBoards(shop, params) {
       orderName: o.orderName || "Order",
       date: o.createdAt.toISOString().slice(0, 10),
       amountCents: o.valueCents,
+      orderTotalCents: o.orderValueCents ?? o.valueCents,
+      attribution: o.attribution === "lines" ? "board lines only" : "whole order (old method)",
       currency: o.currencyCode || "USD",
       pieces: board?.items.length || 0,
       loved: board?.items.filter((i) => i.votes[0]?.verdict === "LOVE").length || 0,

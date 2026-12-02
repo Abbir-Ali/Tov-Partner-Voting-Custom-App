@@ -166,11 +166,15 @@
     return r.json();
   }
 
+  function lineProps() {
+    return { _pvb_board: String(boardId) };
+  }
+
   async function addOneToCart(variantId) {
     const r = await fetch(routes.cartAdd, {
       method: "POST", credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ items: [{ id: variantId, quantity: 1 }] })
+      body: JSON.stringify({ items: [{ id: variantId, quantity: 1, properties: lineProps() }] })
     });
     return r.status !== 422 && r.ok;
   }
@@ -181,7 +185,7 @@
     const r = await fetch(routes.cartAdd, {
       method: "POST", credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ items: validIds.map((id) => ({ id, quantity: 1 })) })
+      body: JSON.stringify({ items: validIds.map((id) => ({ id, quantity: 1, properties: lineProps() })) })
     });
     if (r.ok) return { added: validIds, failed: [] };
     if (r.status === 422) {
@@ -252,7 +256,7 @@
       if (inCart) {
         rightHtml += `<span class="pvb-btn-ghost added">Added</span>`;
       } else {
-        rightHtml += `<button class="pvb-btn-ghost pvb-add-single" data-variant="${item.variantId}">Add to Cart</button>`;
+        rightHtml += `<button class="pvb-btn-ghost pvb-add-single${verdict === "PASS" ? " pvb-btn-quiet" : ""}" data-variant="${item.variantId}">Add to Cart</button>`;
       }
     }
     const reasonDisplay = vote ? getReasonDisplay(vote.reason, vote.reasonText, verdict) : null;
@@ -330,7 +334,7 @@
       if (inCart) {
         rightHtml += `<span class="pvb-btn-ghost added">Added</span>`;
       } else {
-        rightHtml += `<button class="pvb-btn-ghost pvb-add-single" data-variant="${item.variantId}">Add to Cart</button>`;
+        rightHtml += `<button class="pvb-btn-ghost pvb-add-single${section === "notForUs" ? " pvb-btn-quiet" : ""}" data-variant="${item.variantId}">Add to Cart</button>`;
       }
     }
 
@@ -475,7 +479,7 @@
       await setCartAttributes({ _pvb_board: String(boardId), _pvb_source: "results" });
       addedItems.add(item.variantId);
       cartVariants.add(String(item.variantId));
-      sendEvent("results_add_maybe", { valueCents: item.priceCents || 0 });
+      sendEvent(btn.classList.contains("pvb-btn-quiet") ? "results_add_pass" : "results_add_maybe", { valueCents: item.priceCents || 0 });
       btn.textContent = "Added";
       btn.classList.add("added");
       btn.disabled = true;
@@ -529,7 +533,7 @@
     for (const it of maybe) maybeHtml += itemRowSingle(it, true, "pvb-tag-maybe", "Maybe", true);
     html += section("Maybe", maybe.length, maybeHtml, false);
     let passHtml = "";
-    for (const it of pass) passHtml += itemRowSingle(it, true, "pvb-tag-pass", "Not For Us", false);
+    for (const it of pass) passHtml += itemRowSingle(it, true, "pvb-tag-pass", "Not For Us", true);
     html += section("Not For Us", pass.length, passHtml, true);
     html += `<div class="pvb-spacer"></div>`;
 
@@ -605,7 +609,7 @@
     for (const it of classified.maybe) maybeHtml += itemRowGroup(it, "maybe", true);
     everyoneHtml += section("Maybe", classified.maybe.length, maybeHtml, false, "everyone");
     let nfuHtml = "";
-    for (const it of classified.notForUs) nfuHtml += itemRowGroup(it, "notForUs", false);
+    for (const it of classified.notForUs) nfuHtml += itemRowGroup(it, "notForUs", true);
     everyoneHtml += section("Not For Us", classified.notForUs.length, nfuHtml, true, "everyone");
     everyoneHtml += `</div>`;
 

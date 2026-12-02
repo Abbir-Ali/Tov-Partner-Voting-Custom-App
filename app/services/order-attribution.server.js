@@ -6,6 +6,7 @@ import { track } from "../lib/analytics.server.js";
 import { getSettings } from "../models/settings.server.js";
 import { getBoardByRef } from "../models/board.server.js";
 import { addBuyerTag } from "./customer-tag.server.js";
+import { splitOrderValue } from "./board-snapshot.server.js";
 import { log } from "../utils/log.server.js";
 
 /**
@@ -64,7 +65,22 @@ export async function attributeOrder(shop, order, admin = null) {
     order.currentSubtotalPriceSet?.shopMoney?.amount ||
     "0";
   const subtotal = parseFloat(subtotalStr);
-  const valueCents = Math.round(subtotal * 100);
+  const orderValueCents = Math.round(subtotal * 100);
+
+  // Line-level split: lines carrying this board in the _pvb_board property.
+  // Without any such line (old method) the whole order counts.
+  const lineNodes = (order.line_items || order.lineItems || []).map((l) => ({
+    title: l.title || l.name,
+    quantity: l.quantity,
+    customAttributes: (l.properties || l.customAttributes || []).map((p) => ({ key: p.name || p.key, value: p.value })),
+    discountedTotalSet: {
+      shopMoney: { amount: String((parseFloat(l.price || "0") * (Number(l.quantity) || 1)) - parseFloat(l.total_discount || "0")) },
+    },
+  }));
+  const split = lineNodes.length > 0
+    ? splitOrderValue(lineNodes, boardRef, orderValueCents)
+    : { attribution: "whole_order", boardValueCents: orderValueCents };
+  const valueCents = split.boardValueCents;
 
   const currencyCode =
     order.currency ||

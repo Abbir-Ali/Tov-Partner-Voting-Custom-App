@@ -36,7 +36,7 @@ import { VoterFaces, VOTER_FACES_STYLES } from "../components/VoterFaces.jsx";
 // Shown when board data can't be read (Home must still load)
 const EMPTY_DASHBOARD = {
   revenueOk: false,
-  revenue: { valueCents: 0, currencyCode: "USD" },
+  revenue: { valueCents: 0, orderTotalCents: 0, currencyCode: "USD" },
   boardsShared: 0,
   listBoards: 0,
   votesCast: 0,
@@ -494,6 +494,11 @@ export default function Index() {
                 : "—"}
             </div>
             <div className="pvb-kpi-label">Revenue from boards</div>
+            {dashboard.revenueOk && dashboard.revenue.orderTotalCents > dashboard.revenue.valueCents && (
+              <div className="pvb-kpi-sub">
+                {formatCurrency(dashboard.revenue.valueCents, dashboard.revenue.currencyCode)} of {formatCurrency(dashboard.revenue.orderTotalCents, dashboard.revenue.currencyCode)} in these orders
+              </div>
+            )}
           </div>
           <div className="pvb-kpi-card">
             <div className="pvb-kpi-value">{dashboard.boardsShared}</div>

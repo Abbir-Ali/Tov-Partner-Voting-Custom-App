@@ -6,6 +6,7 @@ import {
   fetchCustomerNames,
   fetchVariantData,
 } from "../services/audit.server.js";
+import { getBoardSnapshot } from "../services/board-snapshot.server.js";
 import { getSettings } from "../models/settings.server.js";
 import { getReasonLabel } from "../models/reasons.shared.js";
 import { AVATAR_SPRITE, AVATAR_BG } from "../models/avatars.shared.js";
@@ -46,6 +47,15 @@ export const loader = async ({ request, params }) => {
     ? customerResult.map.get(board.shopperCustomerId) || "Customer"
     : board.shopperFirstName || "Guest";
   board.isGuest = !board.shopperCustomerId;
+
+  // Attach the line split (board value vs whole order) from the cached snapshot
+  if (board.order) {
+    const snap = await getBoardSnapshot(shop);
+    const full = snap.attributedOrders.find((o) => o.orderId === board.order.orderId);
+    board.order.attribution = full?.attribution || "whole_order";
+    board.order.orderValueCents = full?.orderValueCents ?? board.order.valueCents;
+    board.order.lines = full?.lines || [];
+  }
 
   // Attach order customer name
   if (board.order?.customerId) {
@@ -278,9 +288,27 @@ export default function BoardDetailPage() {
             <div className="pvb-summary-label">Order</div>
             <div className="pvb-summary-value">
               {board.order ? (
-                <a href={`shopify:admin/orders/${numericId(board.order.orderId)}`}>
-                  {board.order.orderName}{board.order.valueCents > 0 ? ` (${formatCurrency(board.order.valueCents, board.order.currencyCode)})` : ""}
-                </a>
+                <>
+                  <a href={`shopify:admin/orders/${numericId(board.order.orderId)}`}>
+                    {board.order.orderName}
+                  </a>
+                  {board.order.orderValueCents > 0 && (
+                    <div>
+                      {board.order.attribution === "lines"
+                        ? `${formatCurrency(board.order.valueCents, board.order.currencyCode)} of ${formatCurrency(board.order.orderValueCents, board.order.currencyCode)} from the board`
+                        : `Whole order (old method): ${formatCurrency(board.order.orderValueCents, board.order.currencyCode)}`}
+                    </div>
+                  )}
+                  {board.order.attribution === "lines" && board.order.lines.length > 0 && (
+                    <ul style={{ margin: "4px 0 0", paddingLeft: "18px", fontSize: "12px", fontWeight: 400 }}>
+                      {board.order.lines.map((l, i) => (
+                        <li key={i}>
+                          {l.title}{l.quantity > 1 ? ` x${l.quantity}` : ""}: {formatCurrency(l.cents, board.order.currencyCode)}, {l.fromBoard ? "From board" : "Added separately"}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </>
               ) : (
                 "—"
               )}

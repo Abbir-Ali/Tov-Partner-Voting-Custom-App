@@ -44,6 +44,58 @@ function toDate(value) {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
+const LINE_BATCH = 5; // 5 orders x 100 lines stays under the query cost limit
+
+/**
+ * Split one order into board and other lines. A line is "from the board" when its
+ * _pvb_board line property equals the board ref. Orders with no such line use the
+ * whole order (old method, attribution "whole_order").
+ * @param {Array|null} lineNodes - Order lineItems nodes (null when unknown)
+ * @param {string} boardRef
+ * @param {number} orderValueCents
+ */
+export function splitOrderValue(lineNodes, boardRef, orderValueCents) {
+  const lines = (lineNodes || []).map((l) => {
+    const prop = (l.customAttributes || []).find((a) => a.key === "_pvb_board");
+    const cents = Math.round(parseFloat(l.discountedTotalSet?.shopMoney?.amount || "0") * 100);
+    return {
+      title: String(l.title || "Item").slice(0, 120),
+      quantity: Number(l.quantity) || 1,
+      cents,
+      fromBoard: !!prop && String(prop.value) === String(boardRef),
+    };
+  });
+  if (!lines.some((l) => l.fromBoard)) {
+    return { attribution: "whole_order", boardValueCents: orderValueCents, orderValueCents, lines };
+  }
+  const boardValueCents = lines.filter((l) => l.fromBoard).reduce((n, l) => n + l.cents, 0);
+  return { attribution: "lines", boardValueCents, orderValueCents, lines };
+}
+
+/** Read line items for a few orders at a time. Returns a Map of order id -> nodes. */
+async function readOrderLines(admin, orderIds) {
+  const query = `query PvbOrderLines($ids: [ID!]!) {
+    nodes(ids: $ids) {
+      ... on Order {
+        id
+        lineItems(first: 100) {
+          nodes { title quantity customAttributes { key value } discountedTotalSet { shopMoney { amount } } }
+        }
+      }
+    }
+  }`;
+  const map = new Map();
+  for (let i = 0; i < orderIds.length; i += LINE_BATCH) {
+    try {
+      const data = await gql(admin, query, { ids: orderIds.slice(i, i + LINE_BATCH) });
+      for (const n of data.nodes || []) if (n?.id) map.set(n.id, n.lineItems?.nodes || []);
+    } catch (err) {
+      log.warn("snapshot.order_lines_failed", { code: err?.code || "unknown" });
+    }
+  }
+  return map;
+}
+
 /**
  * Orders with a _pvb_board cart attribute (last 60 days).
  * @returns {Promise<{ list: Array, ok: boolean }>}
@@ -82,6 +134,16 @@ async function readAttributedOrders(admin) {
       }
       if (!data.orders.pageInfo.hasNextPage) break;
       after = data.orders.pageInfo.endCursor;
+    }
+    const lineMap = await readOrderLines(admin, list.map((o) => o.orderId));
+    for (const o of list) {
+      const split = splitOrderValue(lineMap.get(o.orderId) || null, o.boardRef, o.valueCents);
+      o.orderValueCents = o.valueCents;
+      o.boardValueCents = split.boardValueCents;
+      o.attribution = split.attribution;
+      o.lines = split.lines;
+      // valueCents is the board revenue everywhere downstream
+      o.valueCents = split.boardValueCents;
     }
     return { list, ok: true };
   } catch (err) {

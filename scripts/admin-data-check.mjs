@@ -12,7 +12,7 @@ import "dotenv/config";
 import { getAdminClient } from "../app/services/admin-token.server.js";
 import { findMany } from "../app/lib/store.server.js";
 import { getBoardVoters } from "../app/models/voter.server.js";
-import { getBoardSnapshot } from "../app/services/board-snapshot.server.js";
+import { getBoardSnapshot, splitOrderValue } from "../app/services/board-snapshot.server.js";
 import {
   getBoardSummaryCounts,
   getAuditBoards,
@@ -82,6 +82,22 @@ async function directCounts(admin) {
 
 async function main() {
   console.log(`Admin data check (shop: ${SHOP}), read-only\n`);
+
+  // Line-level attribution split with fake orders (no network)
+  const fakeLine = (title, cents, board) => ({
+    title, quantity: 1,
+    customAttributes: board ? [{ key: "_pvb_board", value: board }] : [],
+    discountedTotalSet: { shopMoney: { amount: (cents / 100).toFixed(2) } },
+  });
+  const mixed = splitOrderValue([fakeLine("A", 10000, "b1"), fakeLine("B", 17900, "b1"), fakeLine("C", 60000, null)], "b1", 87900);
+  compare("Split: 2 board + 1 other", [mixed.attribution, mixed.boardValueCents, mixed.orderValueCents], ["lines", 27900, 87900]);
+  compare("Split: line flags", mixed.lines.map((l) => l.fromBoard), [true, true, false]);
+  const legacy = splitOrderValue([fakeLine("A", 10000, null), fakeLine("B", 5000, null)], "b1", 15000);
+  compare("Split: no properties", [legacy.attribution, legacy.boardValueCents], ["whole_order", 15000]);
+  const otherBoard = splitOrderValue([fakeLine("A", 10000, "b2")], "b1", 10000);
+  compare("Split: other board ref", otherBoard.attribution, "whole_order");
+  compare("Split: lines unknown", splitOrderValue(null, "b1", 5000).attribution, "whole_order");
+
   const admin = await getAdminClient(SHOP);
 
   let t = Date.now();

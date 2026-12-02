@@ -76,3 +76,5 @@ html,body{margin:0;padding:0;background:var(--s);min-height:100dvh;font-family:M
 .pvb-toast.show{opacity:1}
 
 .pvb-hidden{display:none!important}
+.pvb-btn-ghost.pvb-btn-quiet{border-color:var(--t);color:var(--t);font-weight:600}
+.pvb-btn-ghost.pvb-btn-quiet:hover,.pvb-btn-ghost.pvb-btn-quiet:focus-visible{background:var(--t);color:var(--c)}

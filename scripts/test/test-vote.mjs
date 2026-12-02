@@ -63,7 +63,7 @@ function run(cmd, args, env, scrub = []) {
     let out = "";
     const clean = (s) => {
       let t = s.toString();
-      for (const v of scrub) if (v) t = t.split(v).join("[hidden]");
+      for (const v of scrub) if (v && String(v).length >= 8) t = t.split(v).join("[hidden]");
       return t.replace(/\/apps\/board\/[A-Za-z0-9_-]{8,}/g, "/apps/board/[hidden]");
     };
     const onData = (d) => {
