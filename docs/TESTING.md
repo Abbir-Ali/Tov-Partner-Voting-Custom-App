@@ -1316,3 +1316,15 @@ console.log(del);
 2. Storefront: save a piece, share a board, open the vote link and vote. `npm run events` shows `button_save`, `board_shared`, `vote_completed`.
 3. Admin: Home, Boards and Analytics load with no error banner.
 4. Delete the test board (`npm run data:clear-boards` if it is on the test customer).
+## Line-level attribution (H23)
+
+- Results page adds send a hidden line property `_pvb_board` (the board ref) on every added line. The cart attribute `_pvb_board` stays: it is how the admin finds board orders and the fallback for old orders.
+- Not For Us pieces on the results page show a quieter outline Add to Cart (same flow as Maybe, event `results_add_pass`).
+- Admin revenue (Home, Analytics, board detail, Sidekick) counts only lines with the property. Orders with no tagged line count the whole order and are labelled "Whole order (old method)".
+
+Manual test (dev store, voted board):
+1. Open the board's results page. Not For Us pieces show a quieter Add to Cart. Click one: the button shows Added.
+2. Add a different product to the cart on the storefront first, then click Add Loved to Cart. Open `/cart.js`: the board lines have `properties._pvb_board`, the other line has none. Checkout shows no extra property text.
+3. Place a test order (Bogus Gateway). In admin Boards, open that board: the order shows "$X of $Y from the board" and each line is marked From board or Added separately.
+4. Open the board with old order #1012: it shows "Whole order (old method)". Home and Analytics revenue use the board value.
+5. `node scripts/admin-data-check.mjs` includes the split checks (2 board lines + 1 other; no properties gives whole_order).

@@ -50,6 +50,9 @@ function getRevenueData(snapshot, days) {
   const sum = (list) => list.reduce((n, o) => n + (o.valueCents || 0), 0);
   return {
     valueCents: sum(inShopCurrency(current)),
+    // Full value of the same orders, and how many still use the old whole-order method
+    orderTotalCents: inShopCurrency(current).reduce((n, o) => n + (o.orderValueCents ?? o.valueCents ?? 0), 0),
+    oldMethodCount: inShopCurrency(current).filter((o) => o.attribution !== "lines").length,
     // Same orders as valueCents, so average order value stays in one currency
     orderCount: inShopCurrency(current).length,
     // Orders are read for 60 days, so the prior period is only known up to 30-day ranges
@@ -258,7 +261,7 @@ function getGroupVotingStats(boards) {
   };
 }
 
-const EMPTY_REVENUE = { valueCents: 0, previousValueCents: null, orderCount: 0, currencyCode: "USD", hasMultipleCurrencies: false };
+const EMPTY_REVENUE = { valueCents: 0, orderTotalCents: 0, oldMethodCount: 0, previousValueCents: null, orderCount: 0, currencyCode: "USD", hasMultipleCurrencies: false };
 const EMPTY_NOTIFY = { sent: 0, pending: 0, failed: 0 };
 
 /**
@@ -282,7 +285,7 @@ export async function getDashboardData(shop, days) {
 
   const revenue = getRevenueData(snapshot, validDays);
   const rev = revenue || EMPTY_REVENUE;
-  const aov = rev.orderCount > 0 ? Math.round(rev.valueCents / rev.orderCount) : 0;
+  const aov = rev.orderCount > 0 ? Math.round((rev.orderTotalCents ?? rev.valueCents) / rev.orderCount) : 0;
 
   return {
     range: validDays,

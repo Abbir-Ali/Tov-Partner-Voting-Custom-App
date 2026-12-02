@@ -30,6 +30,7 @@ export const EVENT_SCHEMA = {
   drawer_add_all: { client: true, meta: { added: int, failed: int } },
   results_add_loved: { client: true, meta: { added: int, failed: int } },
   results_add_maybe: { client: true, meta: { added: int, failed: int } },
+  results_add_pass: { client: true, meta: { added: int, failed: int } },
   wishlist_add: { client: true, meta: { source: oneOf(["smart", "manual", "picker"]) } },
   wishlist_remove: { client: true, meta: { source: oneOf(["picker"]) } },
   smart_save_undo: { client: true, meta: {} },

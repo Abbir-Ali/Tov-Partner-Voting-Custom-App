@@ -287,8 +287,7 @@ export default function AnalyticsPage() {
       {/* Revenue and funnel */}
       <s-section heading="Revenue and Funnel">
         <p className="pvb-section-help">
-          Revenue from orders placed through the results page. Only counts when
-          the cart was filled from a board.
+          Revenue from the lines added from a board on the results page. Older orders count the whole order.
         </p>
         <div className="pvb-kpi-card">
           <span className="pvb-kpi-value">
@@ -296,6 +295,16 @@ export default function AnalyticsPage() {
               ? formatCurrency(dashboard.revenue.valueCents, dashboard.revenue.currencyCode)
               : "—"}
           </span>
+          {dashboard.revenueOk && dashboard.revenue.orderTotalCents > dashboard.revenue.valueCents && (
+            <div className="pvb-kpi-sub">
+              {formatCurrency(dashboard.revenue.valueCents, dashboard.revenue.currencyCode)} of {formatCurrency(dashboard.revenue.orderTotalCents, dashboard.revenue.currencyCode)} in these orders came from boards
+            </div>
+          )}
+          {dashboard.revenueOk && dashboard.revenue.oldMethodCount > 0 && (
+            <div className="pvb-kpi-sub">
+              {dashboard.revenue.oldMethodCount} {dashboard.revenue.oldMethodCount === 1 ? "order uses" : "orders use"} the old method (whole order counted)
+            </div>
+          )}
           {!dashboard.revenueOk && (
             <div className="pvb-kpi-sub">Orders can&apos;t be read right now. Reload in a minute.</div>
           )}
