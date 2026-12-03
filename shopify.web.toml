@@ -2,4 +2,4 @@ name = "React Router"
 roles = ["frontend", "backend"]
 webhooks_path = "/webhooks/app/uninstalled"
 [commands]
-dev = "npm exec react-router dev"
+dev = "node node_modules/@react-router/dev/bin.js dev"

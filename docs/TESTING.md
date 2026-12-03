@@ -1366,3 +1366,27 @@ The new scope `read_inventory` and the two webhooks (`products/update`, `invento
 5. Set the variant inventory to 0, then to 10 (wait for the first change to register). Expect `Back In Stock` with old and new quantity.
 6. Set the inventory to 5 or less from above 5. Expect `Low Stock`. Within the cooldown no second alert is sent.
 7. Logs hold counts and codes only: `wishlist_alerts.done`, `wishlist_alerts.capped`, `wishlist_alerts.failed`. No email or customer id.
+
+
+## GDPR Webhooks (H19)
+
+Shopify sends three mandatory privacy webhooks. All three verify the signature with `authenticate.webhook`, always answer 200 and log codes and counts only (no customer id, email, name or shop data).
+
+| Topic | Route | What it does |
+|---|---|---|
+| `customers/redact` | `/webhooks/customers/redact` | Deletes the customer's wishlist metafield, their `pvb_list` mirrors, their own entries in each `pvb_product_savers` index, and every board with their `customer_id` plus its voters. |
+| `customers/data_request` | `/webhooks/customers/data-request` | Collects the customer's lists, wishlist items and boards (voter first names only, no share tokens). Stores and sends nothing; only the counts are logged. |
+| `shop/redact` | `/webhooks/shop/redact` | Deletes every `pvb_board`, `pvb_voter`, `pvb_list`, `pvb_product_savers` and `pvb_settings` entry. At most 250 deletes per delivery; the rest is reported as `gdpr.shop_redact_capped`. |
+
+Shopify sends `shop/redact` 48 hours after uninstall, when the app usually has no admin token. The route then logs `gdpr.no_admin` and answers 200. Data left behind is cleaned up by Shopify together with the app's metaobject definitions.
+
+### Check script
+- `npm run check:gdpr`: offline, injected fakes. Covers redact (metafield, lists, saver entries, boards and voters gone, another customer's data kept), data request (only that customer, no tokens), shop redact (all entry types, 250 cap), missing customer no-op and no customer id or email in logs. Expect `40 passed, 0 failed`.
+
+### Browser steps (after Abbir runs the Shopify app deploy)
+The compliance subscriptions in `shopify.app.toml` only exist after `shopify app deploy`. Never use customer 10230090825813 for the redact test; create a throwaway test customer on the dev store, save a piece, share a board, then redact that one.
+1. Run `shopify app webhook trigger --topic customers/data_request --api-version 2026-10 --delivery-method http --address <DEV_APP_URL>/webhooks/customers/data-request --client-secret <app secret>` (the app secret stays in `.env`; do not paste it into chat or logs). The sample payload carries a fake customer id, so expect `gdpr.data_collected` with `lists: 0, items: 0, boards: 0` in `npm run log`.
+2. For a real check, send the same payload with the throwaway customer's id in `customer.id` (Shopify CLI `--help` shows how to pass a custom payload, or POST a signed payload with your own tooling). Expect `gdpr.data_collected` with that customer's counts.
+3. `customers/redact` with the throwaway customer id: expect `gdpr.customer_redacted` with `metafield: true`, and counts for mirrors, savers, boards and voters. The public list link of that customer now shows the not-found page, and the board's results link no longer opens.
+4. `shop/redact` only on a store you can throw away: expect `gdpr.shop_redacted` with counts per type and `capped: false`. In the admin, Content, Metaobjects shows no `pvb_*` entries afterwards. If the log says `gdpr.shop_redact_capped`, trigger it again.
+5. A bad signature (wrong client secret) must return 401 and log nothing.
