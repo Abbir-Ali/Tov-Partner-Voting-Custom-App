@@ -1390,3 +1390,8 @@ The compliance subscriptions in `shopify.app.toml` only exist after `shopify app
 3. `customers/redact` with the throwaway customer id: expect `gdpr.customer_redacted` with `metafield: true`, and counts for mirrors, savers, boards and voters. The public list link of that customer now shows the not-found page, and the board's results link no longer opens.
 4. `shop/redact` only on a store you can throw away: expect `gdpr.shop_redacted` with counts per type and `capped: false`. In the admin, Content, Metaobjects shows no `pvb_*` entries afterwards. If the log says `gdpr.shop_redact_capped`, trigger it again.
 5. A bad signature (wrong client secret) must return 401 and log nothing.
+
+## Vote Page Variants (H24)
+
+- Offline: `npm run check:vote-variants`. A fake admin rejects bad variables like Shopify. Expect "All variants checks passed".
+- After `npm run test:vote`, run `npm run log`. Expect no `proxy.vote_page_variants` lines. If one appears, its `query` field names the call site (`group_join`, `board_items`, `group_preview`, `board_items_legacy`) and `code` the cause.
