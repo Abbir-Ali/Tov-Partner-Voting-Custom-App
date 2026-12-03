@@ -419,7 +419,16 @@ export default function AnalyticsPage() {
                     {order.itemCount} piece{order.itemCount !== 1 ? "s" : ""} · loved{" "}
                     {order.lovedCount}
                   </td>
-                  <td>{formatCurrency(order.valueCents, order.currencyCode)}</td>
+                  <td>
+                    {order.attribution === "lines" ? (
+                      `${formatCurrency(order.valueCents, order.currencyCode)} of ${formatCurrency(order.orderValueCents, order.currencyCode)}`
+                    ) : (
+                      <>
+                        {formatCurrency(order.valueCents, order.currencyCode)}
+                        <span style={{ color: "#82736C" }}> · whole order (old method)</span>
+                      </>
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>

@@ -150,6 +150,8 @@ function getLatestOrders(snapshot, days, limit = 10) {
         orderName: o.orderName,
         numericOrderId: o.orderId?.match(/Order\/(\d+)$/)?.[1] || null,
         valueCents: o.valueCents,
+        orderValueCents: o.orderValueCents ?? o.valueCents,
+        attribution: o.attribution || "whole_order",
         currencyCode: o.currencyCode,
         createdAt: o.createdAt,
         itemCount: board ? board.items.length : 0,

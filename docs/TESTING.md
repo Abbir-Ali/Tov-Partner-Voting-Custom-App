@@ -1328,3 +1328,6 @@ Manual test (dev store, voted board):
 3. Place a test order (Bogus Gateway). In admin Boards, open that board: the order shows "$X of $Y from the board" and each line is marked From board or Added separately.
 4. Open the board with old order #1012: it shows "Whole order (old method)". Home and Analytics revenue use the board value.
 5. `node scripts/admin-data-check.mjs` includes the split checks (2 board lines + 1 other; no properties gives whole_order).
+6. Analytics, Orders from Boards: a split order shows "$502 of $646"; an old order shows "$878 · whole order (old method)" with the second part in muted text.
+7. Board with two orders (for example "rOOM IDEA"): the board detail Order block lists both, newest first (#1013 split with lines marked, #1012 "Whole order (old method)"), each with "Ordered by". The Boards list row shows #1013 "+1 more" and the board total. Home revenue is unchanged.
+8. `admin-data-check.mjs` also checks one board with two fake orders: `board.orders.length` is 2, newest first, and board revenue is the split value plus the whole order.
