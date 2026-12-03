@@ -1,0 +1,11 @@
+{
+  "title": "Share Flow — Step 2 (Mobile)",
+  "id": "projects/14537527921490803615/screens/node_14462676055099205587",
+  "device": "MOBILE",
+  "width": "390",
+  "height": "884",
+  "area": "storefront",
+  "files": [
+    "screen.html"
+  ]
+}

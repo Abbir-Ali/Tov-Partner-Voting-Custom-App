@@ -1,0 +1,11 @@
+{
+  "title": "Admin — Settings (Storefront & Wishlist)",
+  "id": "projects/14537527921490803615/screens/node_11107317376294298527",
+  "device": "DESKTOP",
+  "width": "1280",
+  "height": "1024",
+  "area": "admin",
+  "files": [
+    "screen.html"
+  ]
+}

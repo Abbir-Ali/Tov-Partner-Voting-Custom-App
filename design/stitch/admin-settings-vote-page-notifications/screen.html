@@ -1,0 +1,484 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin — Settings (Vote Page &amp; Notifications) · Partner Voting Board</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="dcaed551f61cf505===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'accent': '#7C341F',
+        'accent-hover': '#662816',
+        'accent-pressed': '#521E0F',
+        'love': '#1F6B4E',
+        'maybe': '#8A611C',
+        'not-for-us': '#8C4A4A',
+        'success': '#1F6B4E',
+        'warning': '#946316',
+        'error': '#A63333',
+        'info': '#2B5B7A',
+        'light-primary': '#7C341F',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#F5E3DC',
+        'light-on-primary-container': '#5A1B08',
+        'light-secondary': '#6E5850',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#EFE5E1',
+        'light-on-secondary-container': '#382E2C',
+        'light-tertiary': '#005450',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#DFF2EF',
+        'light-on-tertiary-container': '#003734',
+        'light-background': '#F5F1ED',
+        'light-on-background': '#221A18',
+        'light-surface': '#F9F6F3',
+        'light-on-surface': '#221A18',
+        'light-surface-variant': '#EDE6E1',
+        'light-on-surface-variant': '#54433E',
+        'light-surface-container-low': '#F4F0EC',
+        'light-surface-container': '#F9F6F3',
+        'light-surface-container-high': '#FFFFFF',
+        'light-outline': '#7A6A65',
+        'light-outline-variant': '#DED5D0',
+        'light-love-tint': '#E3F2EC',
+        'light-on-love-tint': '#134733',
+        'light-maybe-tint': '#F7EEDB',
+        'light-on-maybe-tint': '#5E400E',
+        'light-not-for-us-tint': '#F5E4E4',
+        'light-on-not-for-us-tint': '#612E2E',
+        'light-success-tint': '#E3F2EC',
+        'light-warning-tint': '#F7EEDB',
+        'light-error-tint': '#F8E1E1',
+        'light-info-tint': '#E1EEF5',
+        'light-ambient-1': '#EAD9CF',
+        'light-ambient-2': '#DCE4DF',
+        'light-ambient-3': '#E7DFD3',
+        'light-error': '#A63333',
+        'light-on-error': '#FFFFFF',
+        'dark-primary': '#FFB5A0',
+        'dark-on-primary': '#4A1506',
+        'dark-primary-container': '#5A2414',
+        'dark-on-primary-container': '#FFDBD1',
+        'dark-secondary': '#D9C3BB',
+        'dark-on-secondary': '#382A25',
+        'dark-secondary-container': '#3A312E',
+        'dark-on-secondary-container': '#EDE0DB',
+        'dark-tertiary': '#81D5CE',
+        'dark-on-tertiary': '#003734',
+        'dark-tertiary-container': '#183C39',
+        'dark-on-tertiary-container': '#B2ECE6',
+        'dark-background': '#161312',
+        'dark-on-background': '#F2ECE9',
+        'dark-surface': '#221D1C',
+        'dark-on-surface': '#F2ECE9',
+        'dark-surface-variant': '#332B29',
+        'dark-on-surface-variant': '#CBBFB9',
+        'dark-surface-container-low': '#1D1918',
+        'dark-surface-container': '#262120',
+        'dark-surface-container-high': '#302A28',
+        'dark-outline': '#9C8E89',
+        'dark-outline-variant': '#3D3532',
+        'dark-love-tint': '#19382C',
+        'dark-on-love-tint': '#9CE0C4',
+        'dark-maybe-tint': '#3B2E17',
+        'dark-on-maybe-tint': '#F2CFA0',
+        'dark-not-for-us-tint': '#3D2424',
+        'dark-on-not-for-us-tint': '#F0B6B6',
+        'dark-success-tint': '#19382C',
+        'dark-warning-tint': '#3B2E17',
+        'dark-error-tint': '#422020',
+        'dark-info-tint': '#1B3242',
+        'dark-ambient-1': '#33211B',
+        'dark-ambient-2': '#1C2925',
+        'dark-ambient-3': '#2B251E',
+        'dark-error': '#F29999',
+        'dark-on-error': '#4A1212',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '14px',
+        'md': '14px',
+        'lg': '20px',
+        'pill': '9999px',
+      },
+      spacing: {
+        'space-1': '4px',
+        'space-2': '8px',
+        'space-3': '12px',
+        'space-4': '16px',
+        'space-5': '20px',
+        'space-6': '24px',
+        'space-8': '32px',
+        'space-10': '40px',
+        'space-12': '48px',
+        'space-16': '64px',
+      },
+      fontFamily: {
+        'display': ['"Gelasio"', 'sans-serif'],
+        'h1': ['"Gelasio"', 'sans-serif'],
+        'h2': ['"Gelasio"', 'sans-serif'],
+        'h3': ['"PT Sans"', 'sans-serif'],
+        'h4': ['"PT Sans"', 'sans-serif'],
+        'body': ['"PT Sans"', 'sans-serif'],
+        'label': ['"PT Sans"', 'sans-serif'],
+        'caption': ['"PT Sans"', 'sans-serif'],
+        'eyebrow': ['"PT Sans"', 'sans-serif'],
+        'price': ['"PT Sans"', 'sans-serif'],
+        'kpi': ['"Gelasio"', 'sans-serif'],
+      },
+      fontSize: {
+        'display': ['48px', { lineHeight: '54px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'display-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'h1': ['36px', { lineHeight: '44px', letterSpacing: '-0.35px', fontWeight: '600' }],
+        'h1-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'h2': ['28px', { lineHeight: '34px', letterSpacing: '-0.2px', fontWeight: '500' }],
+        'h3': ['22px', { lineHeight: '28px', letterSpacing: '-0.1px', fontWeight: '700' }],
+        'h4': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '700' }],
+        'body-lg': ['17px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '19px', letterSpacing: '0px', fontWeight: '400' }],
+        'label': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '700' }],
+        'caption': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'eyebrow': ['11px', { lineHeight: '14px', letterSpacing: '1.2px', fontWeight: '700' }],
+        'price': ['16px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '700' }],
+        'kpi-numeric': ['32px', { lineHeight: '36px', letterSpacing: '-0.3px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '140ms',
+        'surface-enter': '280ms',
+        'surface-exit': '180ms',
+        'card-swipe': '360ms',
+        'card-flip': '420ms',
+        'heart-pop': '260ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+        'card-swipe': '0ms',
+        'card-flip': '0ms',
+        'heart-pop': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-enter': 'cubic-bezier(0.16, 1, 0.3, 1)',
+        'surface-exit': 'cubic-bezier(0.4, 0, 1, 1)',
+        'card-swipe': 'cubic-bezier(0.22, 1, 0.36, 1)',
+        'card-flip': 'cubic-bezier(0.34, 1.25, 0.64, 1)',
+        'heart-pop': 'cubic-bezier(0.34, 1.56, 0.64, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Gelasio:wght@500;600&amp;family=PT+Sans:wght@400;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+      font-variation-settings: 'FILL' 0, 'wght' 300, 'GRAD' 0, 'opsz' 20;
+    }
+    .glass-panel {
+      background: rgba(255, 255, 255, 0.65);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.45);
+      box-shadow: 0 12px 36px -8px rgba(34, 26, 24, 0.08);
+    }
+    .glass-strong {
+      background: rgba(255, 255, 255, 0.84);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border: 1px solid rgba(255, 255, 255, 0.55);
+      box-shadow: 0 16px 40px -10px rgba(34, 26, 24, 0.14);
+    }
+    .glass-sidebar {
+      background: rgba(255, 255, 255, 0.58);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-right: 1px solid rgba(255, 255, 255, 0.45);
+    }
+    .glass-topbar {
+      background: rgba(255, 255, 255, 0.48);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.45);
+    }
+    .ambient-field {
+      filter: blur(110px);
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body class="bg-light-background text-light-on-surface font-body antialiased">
+
+  <div class="relative min-h-screen flex overflow-x-hidden">
+    <!-- Soft Ambient Background -->
+    <div class="fixed inset-0 overflow-hidden pointer-events-none z-0">
+      <div class="ambient-field absolute -top-24 -left-16 w-96 h-96 rounded-full bg-light-ambient-1 opacity-75"></div>
+      <div class="ambient-field absolute top-1/3 right-0 w-96 h-96 rounded-full bg-light-ambient-2 opacity-70"></div>
+      <div class="ambient-field absolute bottom-0 left-1/3 w-96 h-96 rounded-full bg-light-ambient-3 opacity-70"></div>
+    </div>
+
+    <!-- Admin Left Sidebar -->
+    <aside class="relative z-10 w-56 shrink-0 min-h-screen glass-sidebar flex flex-col justify-between p-4">
+      <div class="flex flex-col gap-5">
+        <div class="flex items-center justify-between px-2 pt-1">
+          <div class="flex items-center gap-2">
+            <span data-design-text-token="h4" class="font-display text-h4 text-light-on-surface">Atelier</span>
+            <span data-design-text-token="eyebrow" class="px-2 py-0.5 rounded-pill bg-light-surface-variant text-light-on-surface-variant text-eyebrow uppercase">Admin</span>
+          </div>
+        </div>
+
+        <nav aria-label="Admin Navigation" class="flex flex-col gap-1">
+          <a href="#" class="flex items-center gap-2.5 px-3 py-2 rounded-sm text-light-on-surface-variant hover:bg-white/50 transition-colors">
+            <span class="material-symbols-outlined text-lg">home</span>
+            <span data-design-text-token="label" class="text-label">Home</span>
+          </a>
+          <a href="#" class="flex items-center gap-2.5 px-3 py-2 rounded-sm text-light-on-surface-variant hover:bg-white/50 transition-colors">
+            <span class="material-symbols-outlined text-lg">analytics</span>
+            <span data-design-text-token="label" class="text-label">Analytics</span>
+          </a>
+          <a href="#" class="flex items-center gap-2.5 px-3 py-2 rounded-sm text-light-on-surface-variant hover:bg-white/50 transition-colors">
+            <span class="material-symbols-outlined text-lg">dashboard</span>
+            <span data-design-text-token="label" class="text-label">Boards</span>
+          </a>
+          <a href="#" class="flex items-center gap-2.5 px-3 py-2 rounded-sm text-light-on-surface-variant hover:bg-white/50 transition-colors">
+            <span class="material-symbols-outlined text-lg">group</span>
+            <span data-design-text-token="label" class="text-label">Customers</span>
+          </a>
+          <a href="#" class="flex items-center gap-2.5 px-3 py-2 rounded-sm bg-light-primary-container text-light-on-primary-container">
+            <span class="material-symbols-outlined text-lg" style="font-variation-settings: &#39;FILL&#39; 1, &#39;wght&#39; 400;">settings</span>
+            <span data-design-text-token="label" class="text-label">Settings</span>
+          </a>
+          <a href="#" class="flex items-center gap-2.5 px-3 py-2 rounded-sm text-light-on-surface-variant hover:bg-white/50 transition-colors">
+            <span class="material-symbols-outlined text-lg">help</span>
+            <span data-design-text-token="label" class="text-label">Help</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="pt-3 border-t border-light-outline-variant/60 flex items-center gap-2.5 px-2">
+        <div class="w-7 h-7 rounded-pill bg-light-primary text-light-on-primary flex items-center justify-center shrink-0">
+          <span data-design-text-token="caption" class="text-caption">AT</span>
+        </div>
+        <div class="min-w-0">
+          <p data-design-text-token="label" class="text-label text-light-on-surface truncate">Atelier Flagship</p>
+          <p data-design-text-token="caption" class="text-caption text-light-on-surface-variant truncate">Store Team</p>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Column -->
+    <div class="relative z-10 flex-1 min-w-0 flex flex-col">
+      <!-- Top Bar -->
+      <header class="h-14 px-6 glass-topbar flex items-center justify-between sticky top-0 z-20">
+        <h1 data-design-text-token="h4" class="font-display text-h4 text-light-on-surface">Settings</h1>
+        <button type="button" data-component-id="btn-ask-sidekick" data-component-type="button" data-component-variant="secondary" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-pill bg-white/75 hover:bg-white border border-light-outline-variant text-light-on-surface transition-colors shadow-sm">
+          <span class="material-symbols-outlined text-base text-light-primary">auto_awesome</span>
+          <span data-design-text-token="label" class="text-label">Ask Sidekick</span>
+        </button>
+      </header>
+
+      <!-- Settings Body with Left Sub-nav -->
+      <main class="p-6 max-w-6xl w-full mx-auto grid grid-cols-12 gap-5 items-start">
+        <!-- Settings Sub-nav -->
+        <nav aria-label="Settings sections" class="col-span-3 glass-panel rounded-md p-2 flex flex-col gap-1">
+          <a href="#" class="px-3 py-2 rounded-sm text-light-on-surface-variant hover:bg-white/50 transition-colors">
+            <span data-design-text-token="label" class="text-label">Storefront &amp; Wishlist</span>
+          </a>
+          <a href="#" aria-current="page" class="px-3 py-2 rounded-sm bg-light-primary-container text-light-on-primary-container">
+            <span data-design-text-token="label" class="text-label">Vote Page &amp; Notifications</span>
+          </a>
+        </nav>
+
+        <!-- Grouped Settings Cards -->
+        <div class="col-span-9 flex flex-col gap-4">
+          <!-- Card 1: Vote Page Rules & Preview -->
+          <section class="glass-panel rounded-md p-4 flex flex-col gap-4">
+            <div>
+              <h2 data-design-text-token="label" class="text-label text-light-on-surface">Vote Page Rules</h2>
+              <p data-design-text-token="caption" class="text-caption text-light-on-surface-variant">Control board expiry, voter limits, and feedback chips.</p>
+            </div>
+
+            <div class="grid grid-cols-12 gap-4 items-start">
+              <div class="col-span-7 flex flex-col gap-3">
+                <div class="grid grid-cols-2 gap-3">
+                  <div class="flex flex-col gap-1">
+                    <label for="board-expiry" data-design-text-token="caption" class="text-caption text-light-on-surface-variant">Board expiry (days)</label>
+                    <input id="board-expiry" type="number" value="30" class="px-3 py-1.5 rounded-sm bg-white/75 border border-light-outline-variant text-body-sm text-light-on-surface tabular-nums focus:border-light-primary focus:ring-0">
+                  </div>
+                  <div class="flex flex-col gap-1">
+                    <label for="max-voters" data-design-text-token="caption" class="text-caption text-light-on-surface-variant">Max voters</label>
+                    <input id="max-voters" type="number" value="5" class="px-3 py-1.5 rounded-sm bg-white/75 border border-light-outline-variant text-body-sm text-light-on-surface tabular-nums focus:border-light-primary focus:ring-0">
+                  </div>
+                </div>
+
+                <div class="flex items-center justify-between gap-3 py-1">
+                  <span data-design-text-token="body-sm" class="text-body-sm text-light-on-surface">Show prices on vote page</span>
+                  <button type="button" role="switch" aria-checked="true" aria-label="Show prices on vote page" class="w-10 h-6 rounded-pill bg-light-primary p-0.5 flex justify-end items-center">
+                    <span class="w-5 h-5 rounded-pill bg-white shadow-sm"></span>
+                  </button>
+                </div>
+
+                <!-- Reason Chips Editor -->
+                <div class="flex flex-col gap-2">
+                  <span data-design-text-token="body-sm" class="text-body-sm text-light-on-surface">Reason chips (drag to reorder)</span>
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-pill bg-white/80 border border-light-outline-variant">
+                      <span class="material-symbols-outlined text-xs text-light-on-surface-variant">drag_indicator</span>
+                      <span data-design-text-token="caption" class="text-caption text-light-on-surface">Color</span>
+                      <span class="material-symbols-outlined text-xs text-light-on-surface-variant">close</span>
+                    </span>
+                    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-pill bg-white/80 border border-light-outline-variant">
+                      <span class="material-symbols-outlined text-xs text-light-on-surface-variant">drag_indicator</span>
+                      <span data-design-text-token="caption" class="text-caption text-light-on-surface">Size</span>
+                      <span class="material-symbols-outlined text-xs text-light-on-surface-variant">close</span>
+                    </span>
+                    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-pill bg-white/80 border border-light-outline-variant">
+                      <span class="material-symbols-outlined text-xs text-light-on-surface-variant">drag_indicator</span>
+                      <span data-design-text-token="caption" class="text-caption text-light-on-surface">Price</span>
+                      <span class="material-symbols-outlined text-xs text-light-on-surface-variant">close</span>
+                    </span>
+                    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-pill bg-white/80 border border-light-outline-variant">
+                      <span class="material-symbols-outlined text-xs text-light-on-surface-variant">drag_indicator</span>
+                      <span data-design-text-token="caption" class="text-caption text-light-on-surface">Style</span>
+                      <span class="material-symbols-outlined text-xs text-light-on-surface-variant">close</span>
+                    </span>
+                    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-pill bg-white/80 border border-light-outline-variant">
+                      <span class="material-symbols-outlined text-xs text-light-on-surface-variant">drag_indicator</span>
+                      <span data-design-text-token="caption" class="text-caption text-light-on-surface">Material</span>
+                      <span class="material-symbols-outlined text-xs text-light-on-surface-variant">close</span>
+                    </span>
+                    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-pill bg-white/80 border border-light-outline-variant">
+                      <span class="material-symbols-outlined text-xs text-light-on-surface-variant">drag_indicator</span>
+                      <span data-design-text-token="caption" class="text-caption text-light-on-surface">Comfort</span>
+                      <span class="material-symbols-outlined text-xs text-light-on-surface-variant">close</span>
+                    </span>
+                    <button type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-pill border border-dashed border-light-outline text-light-primary hover:bg-white/60">
+                      <span class="material-symbols-outlined text-xs">add</span>
+                      <span data-design-text-token="caption" class="text-caption">Add reason</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Live Vote Card Preview -->
+              <div class="col-span-5 rounded-md bg-white/60 border border-white/70 p-3 flex flex-col gap-2">
+                <span data-design-text-token="eyebrow" class="text-eyebrow uppercase text-light-on-surface-variant">Vote Card Preview</span>
+                <div class="rounded-sm overflow-hidden bg-light-surface-variant h-24">
+                  <img src="https://lh3.googleusercontent.com/aida/ALJJyrAKy1H3S0FSEDy5J4meLOlDQnYWgZ_lIZuBwznVr8uxIhcUuSOymyEGWzfZT-SUkHnSgeehmAx--4p1HJfF2-aSckFi2v6rRK8zP5dC2M5SuDOyLnWz2Tkk4S3A3bQdb6pasUO23Ipg4RpYMAIlY0f1XWmEgpKmiztgfT5y3hNJNkxW1Dk4cNvGFKy8GUW76nJfEXEkbWOPK09wj_x4Exj1fcigloxo_qqmums_NJi2Ozu-F0MZhi61XfAU8GZy" alt="Vote card preview" class="w-full h-full object-cover" data-stitch-original-src="20c063bf74e52f49===../../images/lounge_chair_walnut.jpg">
+                </div>
+                <div class="flex items-baseline justify-between gap-2">
+                  <span data-design-text-token="label" class="text-label text-light-on-surface">Soren Lounge Chair</span>
+                  <span data-design-text-token="caption" class="text-caption text-light-on-surface-variant tabular-nums">$1,299</span>
+                </div>
+                <div class="grid grid-cols-3 gap-1.5 pt-0.5">
+                  <span data-design-text-token="caption" class="py-1 text-center rounded-pill bg-light-not-for-us-tint text-light-on-not-for-us-tint text-caption">Not For Us</span>
+                  <span data-design-text-token="caption" class="py-1 text-center rounded-pill bg-light-maybe-tint text-light-on-maybe-tint text-caption">Maybe</span>
+                  <span data-design-text-token="caption" class="py-1 text-center rounded-pill bg-light-love-tint text-light-on-love-tint text-caption">Love</span>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Card 2: Klaviyo Connection & Email Health -->
+          <section class="glass-panel rounded-md p-4 flex flex-col gap-3">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <h2 data-design-text-token="label" class="text-label text-light-on-surface">Klaviyo Connection</h2>
+                <span data-design-text-token="caption" class="px-2 py-0.5 rounded-pill bg-light-love-tint text-light-on-love-tint text-caption">Connected</span>
+              </div>
+              <span data-design-text-token="caption" class="text-caption text-light-on-surface-variant tabular-nums">Email Health: 14 sent / 0 pending / 0 failed</span>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <input type="password" aria-label="Klaviyo API Key" value="pk_live_99887766554494a2" readonly class="flex-1 px-3 py-1.5 rounded-sm bg-white/75 border border-light-outline-variant text-body-sm text-light-on-surface tabular-nums focus:border-light-primary focus:ring-0">
+              <button type="button" class="px-3.5 py-1.5 rounded-pill bg-white/80 border border-light-outline-variant text-light-on-surface hover:bg-white transition-colors shrink-0">
+                <span data-design-text-token="label" class="text-label">Test Connection</span>
+              </button>
+            </div>
+          </section>
+
+          <!-- Card 3: Alert Toggles with Thresholds -->
+          <section class="glass-panel rounded-md p-4 flex flex-col gap-3">
+            <h2 data-design-text-token="label" class="text-label text-light-on-surface">Automated Alerts</h2>
+
+            <div class="divide-y divide-light-outline-variant/50">
+              <div class="py-2 flex items-center justify-between gap-4">
+                <div>
+                  <p data-design-text-token="body-sm" class="text-body-sm text-light-on-surface">Price Drop</p>
+                  <p data-design-text-token="caption" class="text-caption text-light-on-surface-variant tabular-nums">Threshold: 10% or more</p>
+                </div>
+                <button type="button" role="switch" aria-checked="true" aria-label="Price Drop alert" class="w-10 h-6 rounded-pill bg-light-primary p-0.5 flex justify-end items-center">
+                  <span class="w-5 h-5 rounded-pill bg-white shadow-sm"></span>
+                </button>
+              </div>
+
+              <div class="py-2 flex items-center justify-between gap-4">
+                <div>
+                  <p data-design-text-token="body-sm" class="text-body-sm text-light-on-surface">Low Stock</p>
+                  <p data-design-text-token="caption" class="text-caption text-light-on-surface-variant tabular-nums">Threshold: under 5 units</p>
+                </div>
+                <button type="button" role="switch" aria-checked="true" aria-label="Low Stock alert" class="w-10 h-6 rounded-pill bg-light-primary p-0.5 flex justify-end items-center">
+                  <span class="w-5 h-5 rounded-pill bg-white shadow-sm"></span>
+                </button>
+              </div>
+
+              <div class="py-2 flex items-center justify-between gap-4">
+                <div>
+                  <p data-design-text-token="body-sm" class="text-body-sm text-light-on-surface">Back in Stock</p>
+                  <p data-design-text-token="caption" class="text-caption text-light-on-surface-variant">Notify shoppers when saved pieces restock</p>
+                </div>
+                <button type="button" role="switch" aria-checked="true" aria-label="Back in Stock alert" class="w-10 h-6 rounded-pill bg-light-primary p-0.5 flex justify-end items-center">
+                  <span class="w-5 h-5 rounded-pill bg-white shadow-sm"></span>
+                </button>
+              </div>
+
+              <div class="py-2 flex items-center justify-between gap-4">
+                <div>
+                  <p data-design-text-token="body-sm" class="text-body-sm text-light-on-surface">Voting Reminder</p>
+                  <p data-design-text-token="caption" class="text-caption text-light-on-surface-variant tabular-nums">Send after 24 hours if unopened</p>
+                </div>
+                <button type="button" role="switch" aria-checked="true" aria-label="Reminder after 24 hours" class="w-10 h-6 rounded-pill bg-light-primary p-0.5 flex justify-end items-center">
+                  <span class="w-5 h-5 rounded-pill bg-white shadow-sm"></span>
+                </button>
+              </div>
+
+              <div class="pt-2 flex items-center justify-between gap-4">
+                <div>
+                  <p data-design-text-token="body-sm" class="text-body-sm text-light-on-surface">Shared List</p>
+                  <p data-design-text-token="caption" class="text-caption text-light-on-surface-variant">Confirmation email when a board is shared</p>
+                </div>
+                <button type="button" role="switch" aria-checked="true" aria-label="Shared List alert" class="w-10 h-6 rounded-pill bg-light-primary p-0.5 flex justify-end items-center">
+                  <span class="w-5 h-5 rounded-pill bg-white shadow-sm"></span>
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <!-- Sticky Save / Discard Bar -->
+          <div class="sticky bottom-4 z-30 glass-strong rounded-md px-4 py-2.5 flex items-center justify-between gap-4">
+            <span data-design-text-token="body-sm" class="text-body-sm text-light-on-surface-variant">Unsaved changes in Vote Page &amp; Notifications</span>
+            <div class="flex items-center gap-2">
+              <button type="button" class="px-3.5 py-1.5 rounded-pill bg-white/80 border border-light-outline-variant text-light-on-surface hover:bg-white transition-colors">
+                <span data-design-text-token="label" class="text-label">Discard</span>
+              </button>
+              <button type="button" class="px-4 py-1.5 rounded-pill bg-light-primary text-light-on-primary hover:bg-accent-hover transition-colors shadow-sm">
+                <span data-design-text-token="label" class="text-label">Save Changes</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+
+
+</body></html>

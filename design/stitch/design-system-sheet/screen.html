@@ -1,0 +1,688 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Partner Voting Board — Design System Sheet</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="dcaed551f61cf505===../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'accent': '#7C341F',
+        'accent-hover': '#662816',
+        'accent-pressed': '#521E0F',
+        'love': '#1F6B4E',
+        'maybe': '#8A611C',
+        'not-for-us': '#8C4A4A',
+        'success': '#1F6B4E',
+        'warning': '#946316',
+        'error': '#A63333',
+        'info': '#2B5B7A',
+        'light-primary': '#7C341F',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#F5E3DC',
+        'light-on-primary-container': '#5A1B08',
+        'light-secondary': '#6E5850',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#EFE5E1',
+        'light-on-secondary-container': '#382E2C',
+        'light-tertiary': '#005450',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#DFF2EF',
+        'light-on-tertiary-container': '#003734',
+        'light-background': '#F5F1ED',
+        'light-on-background': '#221A18',
+        'light-surface': '#F9F6F3',
+        'light-on-surface': '#221A18',
+        'light-surface-variant': '#EDE6E1',
+        'light-on-surface-variant': '#54433E',
+        'light-surface-container-low': '#F4F0EC',
+        'light-surface-container': '#F9F6F3',
+        'light-surface-container-high': '#FFFFFF',
+        'light-outline': '#7A6A65',
+        'light-outline-variant': '#DED5D0',
+        'light-love-tint': '#E3F2EC',
+        'light-on-love-tint': '#134733',
+        'light-maybe-tint': '#F7EEDB',
+        'light-on-maybe-tint': '#5E400E',
+        'light-not-for-us-tint': '#F5E4E4',
+        'light-on-not-for-us-tint': '#612E2E',
+        'light-success-tint': '#E3F2EC',
+        'light-warning-tint': '#F7EEDB',
+        'light-error-tint': '#F8E1E1',
+        'light-info-tint': '#E1EEF5',
+        'light-ambient-1': '#EAD9CF',
+        'light-ambient-2': '#DCE4DF',
+        'light-ambient-3': '#E7DFD3',
+        'light-error': '#A63333',
+        'light-on-error': '#FFFFFF',
+        'dark-primary': '#FFB5A0',
+        'dark-on-primary': '#4A1506',
+        'dark-primary-container': '#5A2414',
+        'dark-on-primary-container': '#FFDBD1',
+        'dark-secondary': '#D9C3BB',
+        'dark-on-secondary': '#382A25',
+        'dark-secondary-container': '#3A312E',
+        'dark-on-secondary-container': '#EDE0DB',
+        'dark-tertiary': '#81D5CE',
+        'dark-on-tertiary': '#003734',
+        'dark-tertiary-container': '#183C39',
+        'dark-on-tertiary-container': '#B2ECE6',
+        'dark-background': '#161312',
+        'dark-on-background': '#F2ECE9',
+        'dark-surface': '#221D1C',
+        'dark-on-surface': '#F2ECE9',
+        'dark-surface-variant': '#332B29',
+        'dark-on-surface-variant': '#CBBFB9',
+        'dark-surface-container-low': '#1D1918',
+        'dark-surface-container': '#262120',
+        'dark-surface-container-high': '#302A28',
+        'dark-outline': '#9C8E89',
+        'dark-outline-variant': '#3D3532',
+        'dark-love-tint': '#19382C',
+        'dark-on-love-tint': '#9CE0C4',
+        'dark-maybe-tint': '#3B2E17',
+        'dark-on-maybe-tint': '#F2CFA0',
+        'dark-not-for-us-tint': '#3D2424',
+        'dark-on-not-for-us-tint': '#F0B6B6',
+        'dark-success-tint': '#19382C',
+        'dark-warning-tint': '#3B2E17',
+        'dark-error-tint': '#422020',
+        'dark-info-tint': '#1B3242',
+        'dark-ambient-1': '#33211B',
+        'dark-ambient-2': '#1C2925',
+        'dark-ambient-3': '#2B251E',
+        'dark-error': '#F29999',
+        'dark-on-error': '#4A1212',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '14px',
+        'md': '14px',
+        'lg': '20px',
+        'pill': '9999px',
+      },
+      spacing: {
+        'space-1': '4px',
+        'space-2': '8px',
+        'space-3': '12px',
+        'space-4': '16px',
+        'space-5': '20px',
+        'space-6': '24px',
+        'space-8': '32px',
+        'space-10': '40px',
+        'space-12': '48px',
+        'space-16': '64px',
+      },
+      fontFamily: {
+        'display': ['"Gelasio"', 'sans-serif'],
+        'h1': ['"Gelasio"', 'sans-serif'],
+        'h2': ['"Gelasio"', 'sans-serif'],
+        'h3': ['"PT Sans"', 'sans-serif'],
+        'h4': ['"PT Sans"', 'sans-serif'],
+        'body': ['"PT Sans"', 'sans-serif'],
+        'label': ['"PT Sans"', 'sans-serif'],
+        'caption': ['"PT Sans"', 'sans-serif'],
+        'eyebrow': ['"PT Sans"', 'sans-serif'],
+        'price': ['"PT Sans"', 'sans-serif'],
+        'kpi': ['"Gelasio"', 'sans-serif'],
+      },
+      fontSize: {
+        'display': ['48px', { lineHeight: '54px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'display-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'h1': ['36px', { lineHeight: '44px', letterSpacing: '-0.35px', fontWeight: '600' }],
+        'h1-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'h2': ['28px', { lineHeight: '34px', letterSpacing: '-0.2px', fontWeight: '500' }],
+        'h3': ['22px', { lineHeight: '28px', letterSpacing: '-0.1px', fontWeight: '700' }],
+        'h4': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '700' }],
+        'body-lg': ['17px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '19px', letterSpacing: '0px', fontWeight: '400' }],
+        'label': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '700' }],
+        'caption': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'eyebrow': ['11px', { lineHeight: '14px', letterSpacing: '1.2px', fontWeight: '700' }],
+        'price': ['16px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '700' }],
+        'kpi-numeric': ['32px', { lineHeight: '36px', letterSpacing: '-0.3px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '140ms',
+        'surface-enter': '280ms',
+        'surface-exit': '180ms',
+        'card-swipe': '360ms',
+        'card-flip': '420ms',
+        'heart-pop': '260ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+        'card-swipe': '0ms',
+        'card-flip': '0ms',
+        'heart-pop': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-enter': 'cubic-bezier(0.16, 1, 0.3, 1)',
+        'surface-exit': 'cubic-bezier(0.4, 0, 1, 1)',
+        'card-swipe': 'cubic-bezier(0.22, 1, 0.36, 1)',
+        'card-flip': 'cubic-bezier(0.34, 1.25, 0.64, 1)',
+        'heart-pop': 'cubic-bezier(0.34, 1.56, 0.64, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Gelasio:ital,wght@0,500;0,600;1,500&amp;family=PT+Sans:wght@400;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+      font-variation-settings: 'FILL' 0, 'wght' 300, 'GRAD' 0, 'opsz' 24;
+    }
+    .icon-bold { font-variation-settings: 'FILL' 0, 'wght' 500, 'GRAD' 0, 'opsz' 24; }
+    .icon-filled { font-variation-settings: 'FILL' 1, 'wght' 500, 'GRAD' 0, 'opsz' 24; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .glass-subtle { background: rgba(255,255,255,0.55); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 1px solid rgba(255,255,255,0.40); box-shadow: 0 8px 24px -6px rgba(34,26,24,0.06); }
+    .glass-regular { background: rgba(255,255,255,0.65); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,0.40); box-shadow: 0 12px 36px -8px rgba(34,26,24,0.08); }
+    .glass-strong { background: rgba(255,255,255,0.78); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); border: 1px solid rgba(255,255,255,0.50); box-shadow: 0 24px 56px -12px rgba(34,26,24,0.12); }
+    .dark-glass-subtle { background: rgba(28,24,23,0.42); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 1px solid rgba(255,255,255,0.10); box-shadow: 0 8px 24px -6px rgba(0,0,0,0.35); }
+    .dark-glass-regular { background: rgba(32,27,26,0.52); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,0.12); box-shadow: 0 16px 40px -8px rgba(0,0,0,0.45); }
+    .dark-glass-strong { background: rgba(38,32,30,0.68); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); border: 1px solid rgba(255,255,255,0.16); box-shadow: 0 24px 56px -12px rgba(0,0,0,0.60); }
+    @keyframes voteSwipeDemo {
+      0%, 15% { transform: translateX(0) rotate(0deg); opacity: 1; }
+      35% { transform: translateX(36px) rotate(4deg); opacity: 0.92; }
+      55%, 70% { transform: translateX(0) rotate(0deg); opacity: 1; }
+      85% { transform: translateX(-28px) rotate(-3deg); opacity: 0.92; }
+      100% { transform: translateX(0) rotate(0deg); opacity: 1; }
+    }
+    .animate-swipe-demo { animation: voteSwipeDemo 4.2s cubic-bezier(0.22, 1, 0.36, 1) infinite; }
+    .flip-card-inner { transition: transform 420ms cubic-bezier(0.34, 1.25, 0.64, 1); transform-style: preserve-3d; }
+    .flip-card:hover .flip-card-inner, .flip-card.flipped .flip-card-inner { transform: rotateY(180deg); }
+    .flip-face { backface-visibility: hidden; }
+    .flip-back { transform: rotateY(180deg); }
+  </style>
+</head>
+<body class="bg-light-background text-light-on-surface font-body relative overflow-x-hidden antialiased">
+
+  <!-- Soft Ambient Color Fields -->
+  <div class="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
+    <div class="absolute -top-40 -left-32 w-[680px] h-[680px] rounded-full bg-light-ambient-1 opacity-75 blur-[130px]"></div>
+    <div class="absolute top-[30%] -right-40 w-[640px] h-[640px] rounded-full bg-light-ambient-2 opacity-70 blur-[140px]"></div>
+    <div class="absolute bottom-[-120px] left-[25%] w-[720px] h-[520px] rounded-full bg-light-ambient-3 opacity-75 blur-[130px]"></div>
+  </div>
+
+  <div class="max-w-[1360px] mx-auto px-10 py-12 space-y-14">
+
+    <!-- Header -->
+    <header class="glass-strong rounded-lg p-8 flex flex-wrap items-end justify-between gap-6">
+      <div class="max-w-2xl space-y-2">
+        <p class="text-eyebrow uppercase text-light-primary">Design System Foundations · v1.0</p>
+        <h1 class="font-display text-display text-light-on-surface">Partner Voting Board</h1>
+        <p class="text-body-lg text-light-on-surface-variant">
+          A calm, frosted-glass design language for a luxury furniture wishlist and partner second-opinion experience. Furniture photography remains the hero; translucent surfaces frame content with gentle depth.
+        </p>
+      </div>
+      <div class="flex flex-wrap gap-3">
+        <div class="glass-subtle rounded-md px-4 py-2.5">
+          <p class="text-caption text-light-on-surface-variant">Display &amp; Headings</p>
+          <p class="text-label text-light-on-surface">Gelasio</p>
+        </div>
+        <div class="glass-subtle rounded-md px-4 py-2.5">
+          <p class="text-caption text-light-on-surface-variant">UI &amp; Body</p>
+          <p class="text-label text-light-on-surface">PT Sans</p>
+        </div>
+        <div class="glass-subtle rounded-md px-4 py-2.5">
+          <p class="text-caption text-light-on-surface-variant">Primary Accent</p>
+          <p class="text-label text-light-primary">#7C341F</p>
+        </div>
+      </div>
+    </header>
+
+    <!-- 1. COLOR TOKENS -->
+    <section class="space-y-6">
+      <div class="flex items-baseline justify-between border-b border-light-outline-variant pb-3">
+        <div>
+          <p class="text-eyebrow uppercase text-light-primary">01 · Color Tokens</p>
+          <h2 class="font-display text-h1 text-light-on-surface">Light &amp; Dark Surfaces, Glass &amp; Semantics</h2>
+        </div>
+        <p class="text-body-sm text-light-on-surface-variant">All text pairings meet WCAG AA (4.5:1+) on glass &amp; solid fallbacks</p>
+      </div>
+
+      <!-- Light vs Dark Glass & Ambient Showcase -->
+      <div class="grid grid-cols-2 gap-6">
+        <!-- Light Mode Panel -->
+        <div class="rounded-lg p-6 relative overflow-hidden bg-light-background border border-light-outline-variant">
+          <div class="absolute -top-12 -right-12 w-56 h-56 rounded-full bg-light-ambient-1 blur-[60px] opacity-80"></div>
+          <div class="absolute -bottom-12 -left-12 w-56 h-56 rounded-full bg-light-ambient-2 blur-[60px] opacity-80"></div>
+          <div class="relative space-y-5">
+            <div class="flex items-center justify-between">
+              <span class="text-h4 text-light-on-surface">Light Mode (Primary)</span>
+              <span class="text-caption px-2.5 py-1 rounded-pill bg-light-surface-container-high border border-light-outline-variant text-light-on-surface-variant">Canvas #F5F1ED</span>
+            </div>
+
+            <!-- 3 Glass Levels -->
+            <div class="grid grid-cols-3 gap-3">
+              <div class="glass-subtle rounded-md p-3.5 space-y-1">
+                <p class="text-label text-light-on-surface">Glass Subtle</p>
+                <p class="text-caption text-light-on-surface-variant">White 55% · Blur 16px</p>
+                <p class="text-caption text-light-outline">Fallback: #F4F0EC</p>
+              </div>
+              <div class="glass-regular rounded-md p-3.5 space-y-1">
+                <p class="text-label text-light-on-surface">Glass Regular</p>
+                <p class="text-caption text-light-on-surface-variant">White 65% · Blur 20px</p>
+                <p class="text-caption text-light-outline">Fallback: #F9F6F3</p>
+              </div>
+              <div class="glass-strong rounded-md p-3.5 space-y-1">
+                <p class="text-label text-light-on-surface">Glass Strong</p>
+                <p class="text-caption text-light-on-surface-variant">White 78% · Blur 24px</p>
+                <p class="text-caption text-light-outline">Fallback: #FFFFFF</p>
+              </div>
+            </div>
+
+            <!-- Text & Borders -->
+            <div class="glass-regular rounded-md p-4 grid grid-cols-4 gap-3">
+              <div>
+                <div class="h-8 rounded-sm bg-light-on-surface mb-1.5"></div>
+                <p class="text-caption font-bold text-light-on-surface">Text Primary</p>
+                <p class="text-caption text-light-on-surface-variant">#221A18</p>
+              </div>
+              <div>
+                <div class="h-8 rounded-sm bg-light-on-surface-variant mb-1.5"></div>
+                <p class="text-caption font-bold text-light-on-surface">Text Secondary</p>
+                <p class="text-caption text-light-on-surface-variant">#54433E</p>
+              </div>
+              <div>
+                <div class="h-8 rounded-sm bg-light-outline mb-1.5"></div>
+                <p class="text-caption font-bold text-light-on-surface">Text Muted</p>
+                <p class="text-caption text-light-on-surface-variant">#7A6A65</p>
+              </div>
+              <div>
+                <div class="h-8 rounded-sm bg-light-outline-variant mb-1.5"></div>
+                <p class="text-caption font-bold text-light-on-surface">Divider</p>
+                <p class="text-caption text-light-on-surface-variant">#DED5D0</p>
+              </div>
+            </div>
+
+            <!-- Ambient Fields -->
+            <div class="flex items-center gap-3">
+              <span class="text-caption text-light-on-surface-variant w-28">Ambient Fields</span>
+              <div class="flex items-center gap-2">
+                <span class="w-7 h-7 rounded-pill bg-light-ambient-1 border border-black/5" title="#EAD9CF"></span>
+                <span class="text-caption text-light-on-surface-variant">#EAD9CF</span>
+                <span class="w-7 h-7 rounded-pill bg-light-ambient-2 border border-black/5 ml-2" title="#DCE4DF"></span>
+                <span class="text-caption text-light-on-surface-variant">#DCE4DF</span>
+                <span class="w-7 h-7 rounded-pill bg-light-ambient-3 border border-black/5 ml-2" title="#E7DFD3"></span>
+                <span class="text-caption text-light-on-surface-variant">#E7DFD3</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Dark Mode Panel -->
+        <div class="rounded-lg p-6 relative overflow-hidden bg-dark-background border border-dark-outline-variant text-dark-on-surface">
+          <div class="absolute -top-12 -right-12 w-56 h-56 rounded-full bg-dark-ambient-1 blur-[60px] opacity-85"></div>
+          <div class="absolute -bottom-12 -left-12 w-56 h-56 rounded-full bg-dark-ambient-2 blur-[60px] opacity-85"></div>
+          <div class="relative space-y-5">
+            <div class="flex items-center justify-between">
+              <span class="text-h4 text-dark-on-surface">Dark Mode (Smoked Glass)</span>
+              <span class="text-caption px-2.5 py-1 rounded-pill bg-dark-surface-container-high border border-dark-outline-variant text-dark-on-surface-variant">Canvas #161312</span>
+            </div>
+
+            <!-- 3 Smoked Glass Levels -->
+            <div class="grid grid-cols-3 gap-3">
+              <div class="dark-glass-subtle rounded-md p-3.5 space-y-1">
+                <p class="text-label text-dark-on-surface">Glass Subtle</p>
+                <p class="text-caption text-dark-on-surface-variant">Charcoal 42% · 16px</p>
+                <p class="text-caption text-dark-outline">Fallback: #1D1918</p>
+              </div>
+              <div class="dark-glass-regular rounded-md p-3.5 space-y-1">
+                <p class="text-label text-dark-on-surface">Glass Regular</p>
+                <p class="text-caption text-dark-on-surface-variant">Charcoal 52% · 20px</p>
+                <p class="text-caption text-dark-outline">Fallback: #262120</p>
+              </div>
+              <div class="dark-glass-strong rounded-md p-3.5 space-y-1">
+                <p class="text-label text-dark-on-surface">Glass Strong</p>
+                <p class="text-caption text-dark-on-surface-variant">Charcoal 68% · 24px</p>
+                <p class="text-caption text-dark-outline">Fallback: #302A28</p>
+              </div>
+            </div>
+
+            <!-- Text & Borders -->
+            <div class="dark-glass-regular rounded-md p-4 grid grid-cols-4 gap-3">
+              <div>
+                <div class="h-8 rounded-sm bg-dark-on-surface mb-1.5"></div>
+                <p class="text-caption font-bold text-dark-on-surface">Text Primary</p>
+                <p class="text-caption text-dark-on-surface-variant">#F2ECE9</p>
+              </div>
+              <div>
+                <div class="h-8 rounded-sm bg-dark-on-surface-variant mb-1.5"></div>
+                <p class="text-caption font-bold text-dark-on-surface">Text Secondary</p>
+                <p class="text-caption text-dark-on-surface-variant">#CBBFB9</p>
+              </div>
+              <div>
+                <div class="h-8 rounded-sm bg-dark-outline mb-1.5"></div>
+                <p class="text-caption font-bold text-dark-on-surface">Text Muted</p>
+                <p class="text-caption text-dark-on-surface-variant">#9C8E89</p>
+              </div>
+              <div>
+                <div class="h-8 rounded-sm bg-dark-outline-variant mb-1.5"></div>
+                <p class="text-caption font-bold text-dark-on-surface">Divider</p>
+                <p class="text-caption text-dark-on-surface-variant">#3D3532</p>
+              </div>
+            </div>
+
+            <!-- Ambient Fields -->
+            <div class="flex items-center gap-3">
+              <span class="text-caption text-dark-on-surface-variant w-28">Ambient Fields</span>
+              <div class="flex items-center gap-2">
+                <span class="w-7 h-7 rounded-pill bg-dark-ambient-1 border border-white/10"></span>
+                <span class="text-caption text-dark-on-surface-variant">#33211B</span>
+                <span class="w-7 h-7 rounded-pill bg-dark-ambient-2 border border-white/10 ml-2"></span>
+                <span class="text-caption text-dark-on-surface-variant">#1C2925</span>
+                <span class="w-7 h-7 rounded-pill bg-dark-ambient-3 border border-white/10 ml-2"></span>
+                <span class="text-caption text-dark-on-surface-variant">#2B251E</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Brand Accent + Semantic Colors -->
+      <div class="grid grid-cols-12 gap-6">
+        <!-- Brand Accent -->
+        <div class="col-span-4 glass-regular rounded-lg p-5 space-y-4">
+          <h3 class="text-h4 text-light-on-surface">Brand Accent States</h3>
+          <div class="grid grid-cols-2 gap-3">
+            <div class="rounded-md p-3 bg-light-primary text-light-on-primary">
+              <p class="text-label">Default</p>
+              <p class="text-caption opacity-85">#7C341F</p>
+            </div>
+            <div class="rounded-md p-3 bg-accent-hover text-white">
+              <p class="text-label">Hover</p>
+              <p class="text-caption opacity-85">#662816</p>
+            </div>
+            <div class="rounded-md p-3 bg-accent-pressed text-white">
+              <p class="text-label">Pressed</p>
+              <p class="text-caption opacity-85">#521E0F</p>
+            </div>
+            <div class="rounded-md p-3 bg-light-primary-container text-light-on-primary-container">
+              <p class="text-label">Soft Tint</p>
+              <p class="text-caption opacity-85">#F5E3DC</p>
+            </div>
+          </div>
+          <div class="pt-1 flex items-center justify-between text-caption text-light-on-surface-variant">
+            <span>Dark Mode Primary: <strong class="text-light-on-surface">#FFB5A0</strong></span>
+            <span>On-Primary: <strong class="text-light-on-surface">#4A1506</strong></span>
+          </div>
+        </div>
+
+        <!-- Semantic + Verdict Colors -->
+        <div class="col-span-8 glass-regular rounded-lg p-5 space-y-4">
+          <h3 class="text-h4 text-light-on-surface">Semantic &amp; Verdict Roles (Solid + Soft Badge Tint)</h3>
+          <div class="grid grid-cols-7 gap-2.5">
+            <div class="space-y-2">
+              <div class="h-12 rounded-md bg-love flex items-end p-2 text-white text-caption font-bold">Love</div>
+              <div class="rounded-md p-2 bg-light-love-tint text-light-on-love-tint text-caption">
+                <p class="font-bold">#1F6B4E</p>
+                <p class="opacity-80">#E3F2EC</p>
+              </div>
+            </div>
+            <div class="space-y-2">
+              <div class="h-12 rounded-md bg-maybe flex items-end p-2 text-white text-caption font-bold">Maybe</div>
+              <div class="rounded-md p-2 bg-light-maybe-tint text-light-on-maybe-tint text-caption">
+                <p class="font-bold">#8A611C</p>
+                <p class="opacity-80">#F7EEDB</p>
+              </div>
+            </div>
+            <div class="space-y-2">
+              <div class="h-12 rounded-md bg-not-for-us flex items-end p-2 text-white text-caption font-bold">Not For Us</div>
+              <div class="rounded-md p-2 bg-light-not-for-us-tint text-light-on-not-for-us-tint text-caption">
+                <p class="font-bold">#8C4A4A</p>
+                <p class="opacity-80">#F5E4E4</p>
+              </div>
+            </div>
+            <div class="space-y-2">
+              <div class="h-12 rounded-md bg-success flex items-end p-2 text-white text-caption font-bold">Success</div>
+              <div class="rounded-md p-2 bg-light-success-tint text-light-on-love-tint text-caption">
+                <p class="font-bold">#1F6B4E</p>
+                <p class="opacity-80">#E3F2EC</p>
+              </div>
+            </div>
+            <div class="space-y-2">
+              <div class="h-12 rounded-md bg-warning flex items-end p-2 text-white text-caption font-bold">Warning</div>
+              <div class="rounded-md p-2 bg-light-warning-tint text-light-on-maybe-tint text-caption">
+                <p class="font-bold">#946316</p>
+                <p class="opacity-80">#F7EEDB</p>
+              </div>
+            </div>
+            <div class="space-y-2">
+              <div class="h-12 rounded-md bg-error flex items-end p-2 text-white text-caption font-bold">Error</div>
+              <div class="rounded-md p-2 bg-light-error-tint text-error text-caption">
+                <p class="font-bold">#A63333</p>
+                <p class="opacity-80">#F8E1E1</p>
+              </div>
+            </div>
+            <div class="space-y-2">
+              <div class="h-12 rounded-md bg-info flex items-end p-2 text-white text-caption font-bold">Info</div>
+              <div class="rounded-md p-2 bg-light-info-tint text-info text-caption">
+                <p class="font-bold">#2B5B7A</p>
+                <p class="opacity-80">#E1EEF5</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. TYPOGRAPHY -->
+    <section class="space-y-6">
+      <div class="flex items-baseline justify-between border-b border-light-outline-variant pb-3">
+        <div>
+          <p class="text-eyebrow uppercase text-light-primary">02 · Typography</p>
+          <h2 class="font-display text-h1 text-light-on-surface">Type Scale &amp; Editorial Hierarchy</h2>
+        </div>
+        <p class="text-body-sm text-light-on-surface-variant">Gelasio (Display / H1–H2) + PT Sans (UI / Body / Tabular)</p>
+      </div>
+
+      <div class="glass-regular rounded-lg divide-y divide-light-outline-variant/60">
+        <div class="px-6 py-4 grid grid-cols-12 items-baseline gap-4">
+          <span class="col-span-2 text-label text-light-primary">Display</span>
+          <span class="col-span-3 text-caption text-light-on-surface-variant">Gelasio 600 · 48/54px (32px mobile)</span>
+          <p class="col-span-7 font-display text-display text-light-on-surface">Pieces for your living room</p>
+        </div>
+        <div class="px-6 py-4 grid grid-cols-12 items-baseline gap-4">
+          <span class="col-span-2 text-label text-light-primary">H1</span>
+          <span class="col-span-3 text-caption text-light-on-surface-variant">Gelasio 600 · 36/44px (28px mobile)</span>
+          <p class="col-span-7 font-display text-h1 text-light-on-surface">Get a second opinion from your partner</p>
+        </div>
+        <div class="px-6 py-4 grid grid-cols-12 items-baseline gap-4">
+          <span class="col-span-2 text-label text-light-primary">H2</span>
+          <span class="col-span-3 text-caption text-light-on-surface-variant">Gelasio 500 · 28/34px</span>
+          <p class="col-span-7 font-display text-h2 text-light-on-surface">Four pieces loved by both of you</p>
+        </div>
+        <div class="px-6 py-4 grid grid-cols-12 items-baseline gap-4">
+          <span class="col-span-2 text-label text-light-primary">H3 / H4</span>
+          <span class="col-span-3 text-caption text-light-on-surface-variant">PT Sans 700 · 22/28px &amp; 18/24px</span>
+          <div class="col-span-7 flex items-baseline gap-8">
+            <p class="text-h3 text-light-on-surface">Oslo Curved Sofa</p>
+            <p class="text-h4 text-light-on-surface-variant">Korsor Lounge Chair</p>
+          </div>
+        </div>
+        <div class="px-6 py-4 grid grid-cols-12 items-baseline gap-4">
+          <span class="col-span-2 text-label text-light-primary">Body L / M / S</span>
+          <span class="col-span-3 text-caption text-light-on-surface-variant">PT Sans 400 · 17px / 15px / 13px</span>
+          <div class="col-span-7 space-y-1">
+            <p class="text-body-lg text-light-on-surface">Body L: Share a private link so your partner can vote with no account needed.</p>
+            <p class="text-body-md text-light-on-surface-variant">Body M: Solid kiln-dried oak frame upholstered in Belgian linen boucle.</p>
+            <p class="text-body-sm text-light-outline">Body S: Link expires in 14 days. You can add or remove pieces anytime.</p>
+          </div>
+        </div>
+        <div class="px-6 py-4 grid grid-cols-12 items-baseline gap-4">
+          <span class="col-span-2 text-label text-light-primary">Label / Caption / Eyebrow</span>
+          <span class="col-span-3 text-caption text-light-on-surface-variant">13px 700 · 12px 400 · 11px Upper</span>
+          <div class="col-span-7 flex flex-wrap items-center gap-8">
+            <span class="text-label text-light-on-surface">Label: Add Loved to Cart</span>
+            <span class="text-caption text-light-on-surface-variant">Caption: Updated 2 hours ago</span>
+            <span class="text-eyebrow uppercase text-light-primary">Eyebrow: Living Room Board</span>
+          </div>
+        </div>
+        <div class="px-6 py-4 grid grid-cols-12 items-baseline gap-4">
+          <span class="col-span-2 text-label text-light-primary">Price &amp; Numeric KPI</span>
+          <span class="col-span-3 text-caption text-light-on-surface-variant">Tabular numerals (tnum)</span>
+          <div class="col-span-7 flex items-baseline gap-10">
+            <div>
+              <span class="text-price tabular-nums text-light-on-surface">$1,299</span>
+              <span class="text-body-sm tabular-nums text-light-outline line-through ml-2">$1,549</span>
+            </div>
+            <div class="flex items-baseline gap-2">
+              <span class="font-kpi text-kpi-numeric tabular-nums text-light-on-surface">$48,920</span>
+              <span class="text-caption text-love font-bold">+14.2%</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. SPACING, LAYOUT, SHAPE & MOTION -->
+    <section class="space-y-6">
+      <div class="flex items-baseline justify-between border-b border-light-outline-variant pb-3">
+        <div>
+          <p class="text-eyebrow uppercase text-light-primary">03 · Spacing, Layout, Shape &amp; Motion</p>
+          <h2 class="font-display text-h1 text-light-on-surface">4px Grid, Radii, Blur &amp; Swipe Physics</h2>
+        </div>
+        <p class="text-body-sm text-light-on-surface-variant">Breakpoints: Mobile &lt;640px · Tablet 640–1023px · Desktop ≥1024px</p>
+      </div>
+
+      <div class="grid grid-cols-12 gap-6">
+        <!-- 4px Spacing Scale -->
+        <div class="col-span-4 glass-regular rounded-lg p-5 space-y-3">
+          <h3 class="text-h4 text-light-on-surface">4px Spacing Scale</h3>
+          <div class="space-y-2">
+            <div class="flex items-center gap-3"><span class="w-12 text-caption text-light-on-surface-variant">4px</span><div class="h-2.5 w-1 bg-light-primary rounded-pill"></div></div>
+            <div class="flex items-center gap-3"><span class="w-12 text-caption text-light-on-surface-variant">8px</span><div class="h-2.5 w-2 bg-light-primary rounded-pill"></div></div>
+            <div class="flex items-center gap-3"><span class="w-12 text-caption text-light-on-surface-variant">12px</span><div class="h-2.5 w-3 bg-light-primary rounded-pill"></div></div>
+            <div class="flex items-center gap-3"><span class="w-12 text-caption text-light-on-surface-variant">16px</span><div class="h-2.5 w-4 bg-light-primary rounded-pill"></div></div>
+            <div class="flex items-center gap-3"><span class="w-12 text-caption text-light-on-surface-variant">24px</span><div class="h-2.5 w-6 bg-light-primary rounded-pill"></div></div>
+            <div class="flex items-center gap-3"><span class="w-12 text-caption text-light-on-surface-variant">32px</span><div class="h-2.5 w-8 bg-light-primary rounded-pill"></div></div>
+            <div class="flex items-center gap-3"><span class="w-12 text-caption text-light-on-surface-variant">48px</span><div class="h-2.5 w-12 bg-light-primary rounded-pill"></div></div>
+            <div class="flex items-center gap-3"><span class="w-12 text-caption text-light-on-surface-variant">64px</span><div class="h-2.5 w-16 bg-light-primary rounded-pill"></div></div>
+          </div>
+        </div>
+
+        <!-- Layout Grids -->
+        <div class="col-span-4 glass-regular rounded-lg p-5 space-y-4">
+          <h3 class="text-h4 text-light-on-surface">Responsive Layout Grids</h3>
+          <div class="space-y-3">
+            <div>
+              <div class="flex justify-between text-caption text-light-on-surface-variant mb-1"><span>Desktop (≥1024px)</span><span>12 cols · 24px gutter · 32px margin</span></div>
+              <div class="grid grid-cols-12 gap-1 h-5">
+                <div class="bg-light-primary/20 rounded-sm"></div><div class="bg-light-primary/20 rounded-sm"></div><div class="bg-light-primary/20 rounded-sm"></div><div class="bg-light-primary/20 rounded-sm"></div><div class="bg-light-primary/20 rounded-sm"></div><div class="bg-light-primary/20 rounded-sm"></div><div class="bg-light-primary/20 rounded-sm"></div><div class="bg-light-primary/20 rounded-sm"></div><div class="bg-light-primary/20 rounded-sm"></div><div class="bg-light-primary/20 rounded-sm"></div><div class="bg-light-primary/20 rounded-sm"></div><div class="bg-light-primary/20 rounded-sm"></div>
+              </div>
+            </div>
+            <div>
+              <div class="flex justify-between text-caption text-light-on-surface-variant mb-1"><span>Tablet (640–1023px)</span><span>8 cols · 20px gutter · 24px margin</span></div>
+              <div class="grid grid-cols-8 gap-1.5 h-5">
+                <div class="bg-light-primary/20 rounded-sm"></div><div class="bg-light-primary/20 rounded-sm"></div><div class="bg-light-primary/20 rounded-sm"></div><div class="bg-light-primary/20 rounded-sm"></div><div class="bg-light-primary/20 rounded-sm"></div><div class="bg-light-primary/20 rounded-sm"></div><div class="bg-light-primary/20 rounded-sm"></div><div class="bg-light-primary/20 rounded-sm"></div>
+              </div>
+            </div>
+            <div>
+              <div class="flex justify-between text-caption text-light-on-surface-variant mb-1"><span>Mobile (&lt;640px)</span><span>4 cols · 16px gutter · 16px margin</span></div>
+              <div class="grid grid-cols-4 gap-2 h-5">
+                <div class="bg-light-primary/20 rounded-sm"></div><div class="bg-light-primary/20 rounded-sm"></div><div class="bg-light-primary/20 rounded-sm"></div><div class="bg-light-primary/20 rounded-sm"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Radius & Motion -->
+        <div class="col-span-4 glass-regular rounded-lg p-5 space-y-4">
+          <h3 class="text-h4 text-light-on-surface">Corner Radii &amp; Vote Card Motion</h3>
+          <div class="grid grid-cols-4 gap-2 text-center">
+            <div class="p-2.5 bg-white/70 border border-light-outline-variant rounded-sm"><p class="text-label">8px</p><p class="text-caption text-light-on-surface-variant">Small</p></div>
+            <div class="p-2.5 bg-white/70 border border-light-outline-variant rounded-md"><p class="text-label">14px</p><p class="text-caption text-light-on-surface-variant">Medium</p></div>
+            <div class="p-2.5 bg-white/70 border border-light-outline-variant rounded-lg"><p class="text-label">20px</p><p class="text-caption text-light-on-surface-variant">Large</p></div>
+            <div class="p-2.5 bg-white/70 border border-light-outline-variant rounded-pill"><p class="text-label">Full</p><p class="text-caption text-light-on-surface-variant">Pill</p></div>
+          </div>
+          <div class="grid grid-cols-2 gap-3 pt-1">
+            <div class="p-3 rounded-md bg-white/50 border border-white/40 flex items-center justify-between">
+              <div>
+                <p class="text-label">Card Swipe</p>
+                <p class="text-caption text-light-on-surface-variant">360ms · spring-out</p>
+              </div>
+              <div class="w-10 h-12 rounded-sm bg-light-primary/15 border border-light-primary/40 animate-swipe-demo"></div>
+            </div>
+            <div class="flip-card p-3 rounded-md bg-white/50 border border-white/40 flex items-center justify-between cursor-pointer" title="Hover to flip">
+              <div>
+                <p class="text-label">Card Flip</p>
+                <p class="text-caption text-light-on-surface-variant">420ms · hover</p>
+              </div>
+              <div class="w-10 h-12 relative flip-card-inner">
+                <div class="flip-face absolute inset-0 rounded-sm bg-light-primary/20 border border-light-primary/40 flex items-center justify-center text-caption font-bold text-light-primary">A</div>
+                <div class="flip-face flip-back absolute inset-0 rounded-sm bg-love/20 border border-love/40 flex items-center justify-center text-caption font-bold text-love">B</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. ICONOGRAPHY -->
+    <section class="space-y-6">
+      <div class="flex items-baseline justify-between border-b border-light-outline-variant pb-3">
+        <div>
+          <p class="text-eyebrow uppercase text-light-primary">04 · Iconography</p>
+          <h2 class="font-display text-h1 text-light-on-surface">Outline Icon Set at Two Weights</h2>
+        </div>
+        <p class="text-body-sm text-light-on-surface-variant">Material Symbols Outlined · Weight 300 (Resting) &amp; Weight 500 (Active)</p>
+      </div>
+
+      <div class="glass-regular rounded-lg p-6">
+        <div class="grid grid-cols-11 gap-3">
+          <!-- 33 requested icons -->
+          <div class="flex flex-col items-center gap-1.5 p-2.5 rounded-md bg-white/45"><span class="material-symbols-outlined text-[22px]">favorite</span><span class="text-caption text-light-on-surface-variant">Heart Empty</span></div>
+          <div class="flex flex-col items-center gap-1.5 p-2.5 rounded-md bg-white/45"><span class="material-symbols-outlined icon-filled text-[22px] text-light-primary">favorite</span><span class="text-caption text-light-on-surface-variant">Heart Filled</span></div>
+          <div class="flex flex-col items-center gap-1.5 p-2.5 rounded-md bg-white/45"><span class="material-symbols-outlined icon-bold text-[22px] text-maybe">heart_check</span><span class="text-caption text-light-on-surface-variant">Heart Pending</span></div>
+          <div class="flex flex-col items-center gap-1.5 p-2.5 rounded-md bg-white/45"><span class="material-symbols-outlined text-[22px]">share</span><span class="text-caption text-light-on-surface-variant">Share</span></div>
+          <div class="flex flex-col items-center gap-1.5 p-2.5 rounded-md bg-white/45"><span class="material-symbols-outlined text-[22px]">link</span><span class="text-caption text-light-on-surface-variant">Link</span></div>
+          <div class="flex flex-col items-center gap-1.5 p-2.5 rounded-md bg-white/45"><span class="material-symbols-outlined text-[22px]">forum</span><span class="text-caption text-light-on-surface-variant">WhatsApp</span></div>
+          <div class="flex flex-col items-center gap-1.5 p-2.5 rounded-md bg-white/45"><span class="material-symbols-outlined text-[22px]">chat_bubble</span><span class="text-caption text-light-on-surface-variant">Message</span></div>
+          <div class="flex flex-col items-center gap-1.5 p-2.5 rounded-md bg-white/45"><span class="material-symbols-outlined text-[22px]">mail</span><span class="text-caption text-light-on-surface-variant">Email</span></div>
+          <div class="flex flex-col items-center gap-1.5 p-2.5 rounded-md bg-white/45"><span class="material-symbols-outlined text-[22px]">content_copy</span><span class="text-caption text-light-on-surface-variant">Copy</span></div>
+          <div class="flex flex-col items-center gap-1.5 p-2.5 rounded-md bg-white/45"><span class="material-symbols-outlined text-[22px]">shopping_bag</span><span class="text-caption text-light-on-surface-variant">Cart</span></div>
+          <div class="flex flex-col items-center gap-1.5 p-2.5 rounded-md bg-white/45"><span class="material-symbols-outlined text-[22px]">format_list_bulleted</span><span class="text-caption text-light-on-surface-variant">List</span></div>
+
+          <div class="flex flex-col items-center gap-1.5 p-2.5 rounded-md bg-white/45"><span class="material-symbols-outlined text-[22px]">add</span><span class="text-caption text-light-on-surface-variant">Plus</span></div>
+          <div class="flex flex-col items-center gap-1.5 p-2.5 rounded-md bg-white/45"><span class="material-symbols-outlined text-[22px]">close</span><span class="text-caption text-light-on-surface-variant">Close</span></div>
+          <div class="flex flex-col items-center gap-1.5 p-2.5 rounded-md bg-white/45"><span class="material-symbols-outlined icon-bold text-[22px]">check</span><span class="text-caption text-light-on-surface-variant">Check</span></div>
+          <div class="flex flex-col items-center gap-1.5 p-2.5 rounded-md bg-white/45"><span class="material-symbols-outlined text-[22px]">delete</span><span class="text-caption text-light-on-surface-variant">Trash</span></div>
+          <div class="flex flex-col items-center gap-1.5 p-2.5 rounded-md bg-white/45"><span class="material-symbols-outlined text-[22px]">edit</span><span class="text-caption text-light-on-surface-variant">Edit</span></div>
+          <div class="flex flex-col items-center gap-1.5 p-2.5 rounded-md bg-white/45"><span class="material-symbols-outlined text-[22px]">visibility</span><span class="text-caption text-light-on-surface-variant">Eye</span></div>
+          <div class="flex flex-col items-center gap-1.5 p-2.5 rounded-md bg-white/45"><span class="material-symbols-outlined text-[22px]">lock</span><span class="text-caption text-light-on-surface-variant">Private</span></div>
+          <div class="flex flex-col items-center gap-1.5 p-2.5 rounded-md bg-white/45"><span class="material-symbols-outlined text-[22px]">public</span><span class="text-caption text-light-on-surface-variant">Public</span></div>
+          <div class="flex flex-col items-center gap-1.5 p-2.5 rounded-md bg-white/45"><span class="material-symbols-outlined text-[22px]">tune</span><span class="text-caption text-light-on-surface-variant">Filter</span></div>
+          <div class="flex flex-col items-center gap-1.5 p-2.5 rounded-md bg-white/45"><span class="material-symbols-outlined text-[22px]">swap_vert</span><span class="text-caption text-light-on-surface-variant">Sort</span></div>
+          <div class="flex flex-col items-center gap-1.5 p-2.5 rounded-md bg-white/45"><span class="material-symbols-outlined text-[22px]">search</span><span class="text-caption text-light-on-surface-variant">Search</span></div>
+
+          <div class="flex flex-col items-center gap-1.5 p-2.5 rounded-md bg-white/45"><span class="material-symbols-outlined text-[22px]">chevron_right</span><span class="text-caption text-light-on-surface-variant">Chevrons</span></div>
+          <div class="flex flex-col items-center gap-1.5 p-2.5 rounded-md bg-white/45"><span class="material-symbols-outlined text-[22px]">more_horiz</span><span class="text-caption text-light-on-surface-variant">More</span></div>
+          <div class="flex flex-col items-center gap-1.5 p-2.5 rounded-md bg-white/45"><span class="material-symbols-outlined text-[22px]">notifications</span><span class="text-caption text-light-on-surface-variant">Bell</span></div>
+          <div class="flex flex-col items-center gap-1.5 p-2.5 rounded-md bg-white/45"><span class="material-symbols-outlined text-[22px]">bar_chart</span><span class="text-caption text-light-on-surface-variant">Chart</span></div>
+          <div class="flex flex-col items-center gap-1.5 p-2.5 rounded-md bg-white/45"><span class="material-symbols-outlined text-[22px]">group</span><span class="text-caption text-light-on-surface-variant">Users</span></div>
+          <div class="flex flex-col items-center gap-1.5 p-2.5 rounded-md bg-white/45"><span class="material-symbols-outlined text-[22px]">settings</span><span class="text-caption text-light-on-surface-variant">Settings</span></div>
+          <div class="flex flex-col items-center gap-1.5 p-2.5 rounded-md bg-white/45"><span class="material-symbols-outlined text-[22px]">help</span><span class="text-caption text-light-on-surface-variant">Help</span></div>
+          <div class="flex flex-col items-center gap-1.5 p-2.5 rounded-md bg-white/45"><span class="material-symbols-outlined icon-bold text-[22px] text-light-primary">auto_awesome</span><span class="text-caption text-light-on-surface-variant">Sparkle</span></div>
+          <div class="flex flex-col items-center gap-1.5 p-2.5 rounded-md bg-white/45"><span class="material-symbols-outlined text-[22px]">schedule</span><span class="text-caption text-light-on-surface-variant">Clock</span></div>
+          <div class="flex flex-col items-center gap-1.5 p-2.5 rounded-md bg-white/45"><span class="material-symbols-outlined text-[22px]">undo</span><span class="text-caption text-light-on-surface-variant">Undo</span></div>
+          <div class="flex flex-col items-center gap-1.5 p-2.5 rounded-md bg-light-primary-container/60"><span class="material-symbols-outlined icon-bold text-[22px] text-light-primary">favorite</span><span class="text-caption text-light-primary font-bold">Weight 500</span></div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+
+</body></html>

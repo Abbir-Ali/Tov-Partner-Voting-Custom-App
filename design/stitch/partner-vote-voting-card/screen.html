@@ -1,0 +1,275 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Partner Vote — Voting Card — Atelier</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="dcaed551f61cf505===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'accent': '#7C341F',
+        'accent-hover': '#662816',
+        'accent-pressed': '#521E0F',
+        'love': '#1F6B4E',
+        'maybe': '#8A611C',
+        'not-for-us': '#8C4A4A',
+        'success': '#1F6B4E',
+        'warning': '#946316',
+        'error': '#A63333',
+        'info': '#2B5B7A',
+        'light-primary': '#7C341F',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#F5E3DC',
+        'light-on-primary-container': '#5A1B08',
+        'light-secondary': '#6E5850',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#EFE5E1',
+        'light-on-secondary-container': '#382E2C',
+        'light-tertiary': '#005450',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#DFF2EF',
+        'light-on-tertiary-container': '#003734',
+        'light-background': '#F5F1ED',
+        'light-on-background': '#221A18',
+        'light-surface': '#F9F6F3',
+        'light-on-surface': '#221A18',
+        'light-surface-variant': '#EDE6E1',
+        'light-on-surface-variant': '#54433E',
+        'light-surface-container-low': '#F4F0EC',
+        'light-surface-container': '#F9F6F3',
+        'light-surface-container-high': '#FFFFFF',
+        'light-outline': '#7A6A65',
+        'light-outline-variant': '#DED5D0',
+        'light-love-tint': '#E3F2EC',
+        'light-on-love-tint': '#134733',
+        'light-maybe-tint': '#F7EEDB',
+        'light-on-maybe-tint': '#5E400E',
+        'light-not-for-us-tint': '#F5E4E4',
+        'light-on-not-for-us-tint': '#612E2E',
+        'light-success-tint': '#E3F2EC',
+        'light-warning-tint': '#F7EEDB',
+        'light-error-tint': '#F8E1E1',
+        'light-info-tint': '#E1EEF5',
+        'light-ambient-1': '#EAD9CF',
+        'light-ambient-2': '#DCE4DF',
+        'light-ambient-3': '#E7DFD3',
+        'light-error': '#A63333',
+        'light-on-error': '#FFFFFF',
+        'dark-primary': '#FFB5A0',
+        'dark-on-primary': '#4A1506',
+        'dark-primary-container': '#5A2414',
+        'dark-on-primary-container': '#FFDBD1',
+        'dark-secondary': '#D9C3BB',
+        'dark-on-secondary': '#382A25',
+        'dark-secondary-container': '#3A312E',
+        'dark-on-secondary-container': '#EDE0DB',
+        'dark-tertiary': '#81D5CE',
+        'dark-on-tertiary': '#003734',
+        'dark-tertiary-container': '#183C39',
+        'dark-on-tertiary-container': '#B2ECE6',
+        'dark-background': '#161312',
+        'dark-on-background': '#F2ECE9',
+        'dark-surface': '#221D1C',
+        'dark-on-surface': '#F2ECE9',
+        'dark-surface-variant': '#332B29',
+        'dark-on-surface-variant': '#CBBFB9',
+        'dark-surface-container-low': '#1D1918',
+        'dark-surface-container': '#262120',
+        'dark-surface-container-high': '#302A28',
+        'dark-outline': '#9C8E89',
+        'dark-outline-variant': '#3D3532',
+        'dark-love-tint': '#19382C',
+        'dark-on-love-tint': '#9CE0C4',
+        'dark-maybe-tint': '#3B2E17',
+        'dark-on-maybe-tint': '#F2CFA0',
+        'dark-not-for-us-tint': '#3D2424',
+        'dark-on-not-for-us-tint': '#F0B6B6',
+        'dark-success-tint': '#19382C',
+        'dark-warning-tint': '#3B2E17',
+        'dark-error-tint': '#422020',
+        'dark-info-tint': '#1B3242',
+        'dark-ambient-1': '#33211B',
+        'dark-ambient-2': '#1C2925',
+        'dark-ambient-3': '#2B251E',
+        'dark-error': '#F29999',
+        'dark-on-error': '#4A1212',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '14px',
+        'md': '14px',
+        'lg': '20px',
+        'pill': '9999px',
+      },
+      spacing: {
+        'space-1': '4px',
+        'space-2': '8px',
+        'space-3': '12px',
+        'space-4': '16px',
+        'space-5': '20px',
+        'space-6': '24px',
+        'space-8': '32px',
+        'space-10': '40px',
+        'space-12': '48px',
+        'space-16': '64px',
+      },
+      fontFamily: {
+        'display': ['"Gelasio"', 'sans-serif'],
+        'h1': ['"Gelasio"', 'sans-serif'],
+        'h2': ['"Gelasio"', 'sans-serif'],
+        'h3': ['"PT Sans"', 'sans-serif'],
+        'h4': ['"PT Sans"', 'sans-serif'],
+        'body': ['"PT Sans"', 'sans-serif'],
+        'label': ['"PT Sans"', 'sans-serif'],
+        'caption': ['"PT Sans"', 'sans-serif'],
+        'eyebrow': ['"PT Sans"', 'sans-serif'],
+        'price': ['"PT Sans"', 'sans-serif'],
+        'kpi': ['"Gelasio"', 'sans-serif'],
+      },
+      fontSize: {
+        'display': ['48px', { lineHeight: '54px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'display-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'h1': ['36px', { lineHeight: '44px', letterSpacing: '-0.35px', fontWeight: '600' }],
+        'h1-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'h2': ['28px', { lineHeight: '34px', letterSpacing: '-0.2px', fontWeight: '500' }],
+        'h3': ['22px', { lineHeight: '28px', letterSpacing: '-0.1px', fontWeight: '700' }],
+        'h4': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '700' }],
+        'body-lg': ['17px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '19px', letterSpacing: '0px', fontWeight: '400' }],
+        'label': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '700' }],
+        'caption': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'eyebrow': ['11px', { lineHeight: '14px', letterSpacing: '1.2px', fontWeight: '700' }],
+        'price': ['16px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '700' }],
+        'kpi-numeric': ['32px', { lineHeight: '36px', letterSpacing: '-0.3px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '140ms',
+        'surface-enter': '280ms',
+        'surface-exit': '180ms',
+        'card-swipe': '360ms',
+        'card-flip': '420ms',
+        'heart-pop': '260ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+        'card-swipe': '0ms',
+        'card-flip': '0ms',
+        'heart-pop': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-enter': 'cubic-bezier(0.16, 1, 0.3, 1)',
+        'surface-exit': 'cubic-bezier(0.4, 0, 1, 1)',
+        'card-swipe': 'cubic-bezier(0.22, 1, 0.36, 1)',
+        'card-flip': 'cubic-bezier(0.34, 1.25, 0.64, 1)',
+        'heart-pop': 'cubic-bezier(0.34, 1.56, 0.64, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Gelasio:wght@500;600&amp;family=PT+Sans:wght@400;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+      font-variation-settings: 'FILL' 0, 'wght' 300, 'GRAD' 0, 'opsz' 20;
+    }
+    .icon-filled { font-variation-settings: 'FILL' 1, 'wght' 500, 'GRAD' 0, 'opsz' 20; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .glass-subtle { background: rgba(255,255,255,0.55); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 1px solid rgba(255,255,255,0.40); box-shadow: 0 8px 24px -6px rgba(34,26,24,0.06); }
+    .glass-regular { background: rgba(255,255,255,0.65); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,0.40); box-shadow: 0 12px 36px -8px rgba(34,26,24,0.08); }
+    .glass-strong { background: rgba(255,255,255,0.82); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); border: 1px solid rgba(255,255,255,0.52); box-shadow: 0 24px 56px -12px rgba(34,26,24,0.14); }
+  </style>
+</head>
+<body class="bg-light-background text-light-on-surface font-body min-h-screen relative overflow-x-hidden antialiased flex flex-col">
+
+  <!-- Soft Ambient Color Fields -->
+  <div class="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
+    <div class="absolute -top-24 -left-16 w-72 h-72 rounded-pill bg-light-ambient-1 opacity-75 blur-3xl"></div>
+    <div class="absolute top-1/3 -right-16 w-72 h-72 rounded-pill bg-light-ambient-2 opacity-70 blur-3xl"></div>
+    <div class="absolute bottom-0 left-1/4 w-72 h-64 rounded-pill bg-light-ambient-3 opacity-75 blur-3xl"></div>
+  </div>
+
+  <!-- Top Bar: Store Name + Progress + Undo -->
+  <header class="px-5 pt-5 pb-3 grid grid-cols-1 gap-3">
+    <div class="flex items-center justify-between">
+      <span class="font-display text-h4 text-light-on-surface">Atelier</span>
+      <span class="font-body text-label text-light-on-surface-variant tabular-nums">2 of 5</span>
+      <button type="button" class="px-3 py-1.5 rounded-pill glass-subtle font-body text-caption font-bold text-light-on-surface inline-flex items-center gap-1">
+        <span class="material-symbols-outlined">undo</span>
+        <span>Undo</span>
+      </button>
+    </div>
+    <div class="h-1.5 w-full rounded-pill bg-light-outline-variant/60 overflow-hidden">
+      <div class="h-full w-2/5 rounded-pill bg-light-primary"></div>
+    </div>
+  </header>
+
+  <main class="flex-1 px-5 pb-6 flex flex-col justify-between gap-4">
+
+    <!-- Big Swipeable Glass Vote Card -->
+    <article class="glass-strong rounded-lg overflow-hidden grid grid-cols-1">
+      <div class="relative aspect-[4/3]">
+        <img src="https://lh3.googleusercontent.com/aida/ALJJyrAKy1H3S0FSEDy5J4meLOlDQnYWgZ_lIZuBwznVr8uxIhcUuSOymyEGWzfZT-SUkHnSgeehmAx--4p1HJfF2-aSckFi2v6rRK8zP5dC2M5SuDOyLnWz2Tkk4S3A3bQdb6pasUO23Ipg4RpYMAIlY0f1XWmEgpKmiztgfT5y3hNJNkxW1Dk4cNvGFKy8GUW76nJfEXEkbWOPK09wj_x4Exj1fcigloxo_qqmums_NJi2Ozu-F0MZhi61XfAU8GZy" alt="Korsor Lounge Chair" class="w-full h-full object-cover" data-stitch-original-src="20c063bf74e52f49===../../images/lounge_chair_walnut.jpg">
+      </div>
+      <div class="p-4 flex items-start justify-between gap-3">
+        <div>
+          <h1 class="font-display text-h3 text-light-on-surface">Korsor Lounge Chair</h1>
+          <p class="font-body text-body-sm text-light-on-surface-variant">Solid Walnut &amp; Saddle Leather</p>
+        </div>
+        <span class="font-price text-price tabular-nums text-light-on-surface shrink-0">$1,180</span>
+      </div>
+    </article>
+
+    <!-- Three Large Vote Buttons (Swipeable Left / Up / Right with Hints) -->
+    <section class="grid grid-cols-3 gap-2.5">
+      <button type="button" onclick="document.getElementById(&#39;reason-tray&#39;).classList.remove(&#39;hidden&#39;)" class="py-3 px-2 rounded-md bg-light-not-for-us-tint text-light-on-not-for-us-tint font-body text-label flex flex-col items-center gap-1">
+        <span class="material-symbols-outlined">close</span>
+        <span>Not For Us</span>
+        <span class="font-body text-caption">← Swipe</span>
+      </button>
+      <button type="button" onclick="document.getElementById(&#39;reason-tray&#39;).classList.remove(&#39;hidden&#39;)" class="py-3 px-2 rounded-md bg-light-maybe-tint text-light-on-maybe-tint font-body text-label flex flex-col items-center gap-1 ring-2 ring-maybe">
+        <span class="material-symbols-outlined">help</span>
+        <span>Maybe</span>
+        <span class="font-body text-caption">↑ Swipe</span>
+      </button>
+      <a href="../partner-vote-done/PartnerVoteDone.html" class="py-3 px-2 rounded-md bg-love text-white font-body text-label flex flex-col items-center gap-1">
+        <span class="material-symbols-outlined icon-filled">favorite</span>
+        <span>Love</span>
+        <span class="font-body text-caption">→ Swipe</span>
+      </a>
+    </section>
+
+    <!-- Slide-Up Reason Chips Tray (shown after Maybe / Not For Us) -->
+    <section id="reason-tray" class="glass-strong rounded-lg p-4 grid grid-cols-1 gap-3">
+      <div class="flex items-center justify-between">
+        <p class="font-body text-label text-light-on-surface">Why Maybe? (optional)</p>
+        <a href="../partner-vote-done/PartnerVoteDone.html" class="font-body text-caption font-bold text-light-primary">Skip</a>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" class="px-3 py-1.5 rounded-pill glass-subtle font-body text-caption font-bold text-light-on-surface">Color</button>
+        <button type="button" class="px-3 py-1.5 rounded-pill bg-light-primary-container border border-light-primary font-body text-caption font-bold text-light-on-primary-container">Size</button>
+        <button type="button" class="px-3 py-1.5 rounded-pill glass-subtle font-body text-caption font-bold text-light-on-surface">Price</button>
+        <button type="button" class="px-3 py-1.5 rounded-pill glass-subtle font-body text-caption font-bold text-light-on-surface">Style</button>
+        <button type="button" class="px-3 py-1.5 rounded-pill glass-subtle font-body text-caption font-bold text-light-on-surface">Material</button>
+        <button type="button" class="px-3 py-1.5 rounded-pill glass-subtle font-body text-caption font-bold text-light-on-surface">Comfort</button>
+        <button type="button" onclick="document.getElementById(&#39;other-reason-input&#39;).classList.toggle(&#39;hidden&#39;)" class="px-3 py-1.5 rounded-pill glass-subtle font-body text-caption font-bold text-light-on-surface">Other</button>
+      </div>
+      <div id="other-reason-input" class="hidden">
+        <input type="text" placeholder="Add a quick note..." class="w-full px-3 py-2 rounded-md bg-light-surface-container-high border border-light-outline-variant font-body text-body-sm text-light-on-surface">
+      </div>
+    </section>
+
+  </main>
+
+
+</body></html>

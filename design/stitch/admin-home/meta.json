@@ -1,0 +1,11 @@
+{
+  "title": "Admin — Home",
+  "id": "projects/14537527921490803615/screens/node_14172023846967061168",
+  "device": "DESKTOP",
+  "width": "1280",
+  "height": "1024",
+  "area": "admin",
+  "files": [
+    "screen.html"
+  ]
+}

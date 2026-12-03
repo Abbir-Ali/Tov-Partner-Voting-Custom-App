@@ -1,0 +1,11 @@
+{
+  "title": "Admin — Settings (Vote Page & Notifications)",
+  "id": "projects/14537527921490803615/screens/node_4649951626462559012",
+  "device": "DESKTOP",
+  "width": "1280",
+  "height": "1024",
+  "area": "admin",
+  "files": [
+    "screen.html"
+  ]
+}

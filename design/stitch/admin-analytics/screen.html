@@ -1,0 +1,623 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin — Analytics · Partner Voting Board</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="dcaed551f61cf505===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'accent': '#7C341F',
+        'accent-hover': '#662816',
+        'accent-pressed': '#521E0F',
+        'love': '#1F6B4E',
+        'maybe': '#8A611C',
+        'not-for-us': '#8C4A4A',
+        'success': '#1F6B4E',
+        'warning': '#946316',
+        'error': '#A63333',
+        'info': '#2B5B7A',
+        'light-primary': '#7C341F',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#F5E3DC',
+        'light-on-primary-container': '#5A1B08',
+        'light-secondary': '#6E5850',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#EFE5E1',
+        'light-on-secondary-container': '#382E2C',
+        'light-tertiary': '#005450',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#DFF2EF',
+        'light-on-tertiary-container': '#003734',
+        'light-background': '#F5F1ED',
+        'light-on-background': '#221A18',
+        'light-surface': '#F9F6F3',
+        'light-on-surface': '#221A18',
+        'light-surface-variant': '#EDE6E1',
+        'light-on-surface-variant': '#54433E',
+        'light-surface-container-low': '#F4F0EC',
+        'light-surface-container': '#F9F6F3',
+        'light-surface-container-high': '#FFFFFF',
+        'light-outline': '#7A6A65',
+        'light-outline-variant': '#DED5D0',
+        'light-love-tint': '#E3F2EC',
+        'light-on-love-tint': '#134733',
+        'light-maybe-tint': '#F7EEDB',
+        'light-on-maybe-tint': '#5E400E',
+        'light-not-for-us-tint': '#F5E4E4',
+        'light-on-not-for-us-tint': '#612E2E',
+        'light-success-tint': '#E3F2EC',
+        'light-warning-tint': '#F7EEDB',
+        'light-error-tint': '#F8E1E1',
+        'light-info-tint': '#E1EEF5',
+        'light-ambient-1': '#EAD9CF',
+        'light-ambient-2': '#DCE4DF',
+        'light-ambient-3': '#E7DFD3',
+        'light-error': '#A63333',
+        'light-on-error': '#FFFFFF',
+        'dark-primary': '#FFB5A0',
+        'dark-on-primary': '#4A1506',
+        'dark-primary-container': '#5A2414',
+        'dark-on-primary-container': '#FFDBD1',
+        'dark-secondary': '#D9C3BB',
+        'dark-on-secondary': '#382A25',
+        'dark-secondary-container': '#3A312E',
+        'dark-on-secondary-container': '#EDE0DB',
+        'dark-tertiary': '#81D5CE',
+        'dark-on-tertiary': '#003734',
+        'dark-tertiary-container': '#183C39',
+        'dark-on-tertiary-container': '#B2ECE6',
+        'dark-background': '#161312',
+        'dark-on-background': '#F2ECE9',
+        'dark-surface': '#221D1C',
+        'dark-on-surface': '#F2ECE9',
+        'dark-surface-variant': '#332B29',
+        'dark-on-surface-variant': '#CBBFB9',
+        'dark-surface-container-low': '#1D1918',
+        'dark-surface-container': '#262120',
+        'dark-surface-container-high': '#302A28',
+        'dark-outline': '#9C8E89',
+        'dark-outline-variant': '#3D3532',
+        'dark-love-tint': '#19382C',
+        'dark-on-love-tint': '#9CE0C4',
+        'dark-maybe-tint': '#3B2E17',
+        'dark-on-maybe-tint': '#F2CFA0',
+        'dark-not-for-us-tint': '#3D2424',
+        'dark-on-not-for-us-tint': '#F0B6B6',
+        'dark-success-tint': '#19382C',
+        'dark-warning-tint': '#3B2E17',
+        'dark-error-tint': '#422020',
+        'dark-info-tint': '#1B3242',
+        'dark-ambient-1': '#33211B',
+        'dark-ambient-2': '#1C2925',
+        'dark-ambient-3': '#2B251E',
+        'dark-error': '#F29999',
+        'dark-on-error': '#4A1212',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '14px',
+        'md': '14px',
+        'lg': '20px',
+        'pill': '9999px',
+      },
+      spacing: {
+        'space-1': '4px',
+        'space-2': '8px',
+        'space-3': '12px',
+        'space-4': '16px',
+        'space-5': '20px',
+        'space-6': '24px',
+        'space-8': '32px',
+        'space-10': '40px',
+        'space-12': '48px',
+        'space-16': '64px',
+      },
+      fontFamily: {
+        'display': ['"Gelasio"', 'sans-serif'],
+        'h1': ['"Gelasio"', 'sans-serif'],
+        'h2': ['"Gelasio"', 'sans-serif'],
+        'h3': ['"PT Sans"', 'sans-serif'],
+        'h4': ['"PT Sans"', 'sans-serif'],
+        'body': ['"PT Sans"', 'sans-serif'],
+        'label': ['"PT Sans"', 'sans-serif'],
+        'caption': ['"PT Sans"', 'sans-serif'],
+        'eyebrow': ['"PT Sans"', 'sans-serif'],
+        'price': ['"PT Sans"', 'sans-serif'],
+        'kpi': ['"Gelasio"', 'sans-serif'],
+      },
+      fontSize: {
+        'display': ['48px', { lineHeight: '54px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'display-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'h1': ['36px', { lineHeight: '44px', letterSpacing: '-0.35px', fontWeight: '600' }],
+        'h1-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'h2': ['28px', { lineHeight: '34px', letterSpacing: '-0.2px', fontWeight: '500' }],
+        'h3': ['22px', { lineHeight: '28px', letterSpacing: '-0.1px', fontWeight: '700' }],
+        'h4': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '700' }],
+        'body-lg': ['17px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '19px', letterSpacing: '0px', fontWeight: '400' }],
+        'label': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '700' }],
+        'caption': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'eyebrow': ['11px', { lineHeight: '14px', letterSpacing: '1.2px', fontWeight: '700' }],
+        'price': ['16px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '700' }],
+        'kpi-numeric': ['32px', { lineHeight: '36px', letterSpacing: '-0.3px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '140ms',
+        'surface-enter': '280ms',
+        'surface-exit': '180ms',
+        'card-swipe': '360ms',
+        'card-flip': '420ms',
+        'heart-pop': '260ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+        'card-swipe': '0ms',
+        'card-flip': '0ms',
+        'heart-pop': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-enter': 'cubic-bezier(0.16, 1, 0.3, 1)',
+        'surface-exit': 'cubic-bezier(0.4, 0, 1, 1)',
+        'card-swipe': 'cubic-bezier(0.22, 1, 0.36, 1)',
+        'card-flip': 'cubic-bezier(0.34, 1.25, 0.64, 1)',
+        'heart-pop': 'cubic-bezier(0.34, 1.56, 0.64, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Gelasio:wght@500;600&amp;family=PT+Sans:wght@400;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+      font-variation-settings: 'FILL' 0, 'wght' 300, 'GRAD' 0, 'opsz' 20;
+    }
+    .glass-panel {
+      background: rgba(255, 255, 255, 0.65);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.45);
+      box-shadow: 0 12px 36px -8px rgba(34, 26, 24, 0.08);
+    }
+    .glass-sidebar {
+      background: rgba(255, 255, 255, 0.58);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-right: 1px solid rgba(255, 255, 255, 0.45);
+    }
+    .glass-topbar {
+      background: rgba(255, 255, 255, 0.48);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.45);
+    }
+    .ambient-field {
+      filter: blur(110px);
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body class="bg-light-background text-light-on-surface font-body antialiased">
+
+  <div class="relative min-h-screen flex overflow-x-hidden">
+    <!-- Soft Ambient Background -->
+    <div class="fixed inset-0 overflow-hidden pointer-events-none z-0">
+      <div class="ambient-field absolute -top-24 -left-16 w-96 h-96 rounded-full bg-light-ambient-1 opacity-75"></div>
+      <div class="ambient-field absolute top-1/3 right-0 w-96 h-96 rounded-full bg-light-ambient-2 opacity-70"></div>
+      <div class="ambient-field absolute bottom-0 left-1/3 w-96 h-96 rounded-full bg-light-ambient-3 opacity-70"></div>
+    </div>
+
+    <!-- Admin Left Sidebar -->
+    <aside class="relative z-10 w-56 shrink-0 min-h-screen glass-sidebar flex flex-col justify-between p-4">
+      <div class="flex flex-col gap-5">
+        <div class="flex items-center justify-between px-2 pt-1">
+          <div class="flex items-center gap-2">
+            <span data-design-text-token="h4" class="font-display text-h4 text-light-on-surface">Atelier</span>
+            <span data-design-text-token="eyebrow" class="px-2 py-0.5 rounded-pill bg-light-surface-variant text-light-on-surface-variant text-eyebrow uppercase">Admin</span>
+          </div>
+        </div>
+
+        <nav aria-label="Admin Navigation" class="flex flex-col gap-1">
+          <a href="#" class="flex items-center gap-2.5 px-3 py-2 rounded-sm text-light-on-surface-variant hover:bg-white/50 transition-colors">
+            <span class="material-symbols-outlined text-lg">home</span>
+            <span data-design-text-token="label" class="text-label">Home</span>
+          </a>
+          <a href="#" class="flex items-center gap-2.5 px-3 py-2 rounded-sm bg-light-primary-container text-light-on-primary-container">
+            <span class="material-symbols-outlined text-lg" style="font-variation-settings: &#39;FILL&#39; 1, &#39;wght&#39; 400;">analytics</span>
+            <span data-design-text-token="label" class="text-label">Analytics</span>
+          </a>
+          <a href="#" class="flex items-center gap-2.5 px-3 py-2 rounded-sm text-light-on-surface-variant hover:bg-white/50 transition-colors">
+            <span class="material-symbols-outlined text-lg">dashboard</span>
+            <span data-design-text-token="label" class="text-label">Boards</span>
+          </a>
+          <a href="#" class="flex items-center gap-2.5 px-3 py-2 rounded-sm text-light-on-surface-variant hover:bg-white/50 transition-colors">
+            <span class="material-symbols-outlined text-lg">group</span>
+            <span data-design-text-token="label" class="text-label">Customers</span>
+          </a>
+          <a href="#" class="flex items-center gap-2.5 px-3 py-2 rounded-sm text-light-on-surface-variant hover:bg-white/50 transition-colors">
+            <span class="material-symbols-outlined text-lg">settings</span>
+            <span data-design-text-token="label" class="text-label">Settings</span>
+          </a>
+          <a href="#" class="flex items-center gap-2.5 px-3 py-2 rounded-sm text-light-on-surface-variant hover:bg-white/50 transition-colors">
+            <span class="material-symbols-outlined text-lg">help</span>
+            <span data-design-text-token="label" class="text-label">Help</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="pt-3 border-t border-light-outline-variant/60 flex items-center gap-2.5 px-2">
+        <div class="w-7 h-7 rounded-pill bg-light-primary text-light-on-primary flex items-center justify-center shrink-0">
+          <span data-design-text-token="caption" class="text-caption">AT</span>
+        </div>
+        <div class="min-w-0">
+          <p data-design-text-token="label" class="text-label text-light-on-surface truncate">Atelier Flagship</p>
+          <p data-design-text-token="caption" class="text-caption text-light-on-surface-variant truncate">Store Team</p>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Column -->
+    <div class="relative z-10 flex-1 min-w-0 flex flex-col">
+      <!-- Top Bar -->
+      <header class="h-14 px-6 glass-topbar flex items-center justify-between sticky top-0 z-20">
+        <h1 data-design-text-token="h4" class="font-display text-h4 text-light-on-surface">Analytics</h1>
+        <button type="button" data-component-id="btn-ask-sidekick" data-component-type="button" data-component-variant="secondary" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-pill bg-white/75 hover:bg-white border border-light-outline-variant text-light-on-surface transition-colors shadow-sm">
+          <span class="material-symbols-outlined text-base text-light-primary">auto_awesome</span>
+          <span data-design-text-token="label" class="text-label">Ask Sidekick</span>
+        </button>
+      </header>
+
+      <!-- Admin Analytics Content -->
+      <main class="p-6 flex flex-col gap-5 max-w-6xl w-full mx-auto">
+        <!-- Sub-nav: Overview vs Reports + Date range -->
+        <div class="flex items-center justify-between gap-4">
+          <div class="inline-flex items-center p-1 rounded-pill glass-panel">
+            <a href="#" aria-current="page" class="px-3.5 py-1 rounded-pill bg-light-primary text-light-on-primary shadow-sm">
+              <span data-design-text-token="label" class="text-label">Overview</span>
+            </a>
+            <a href="#" class="px-3.5 py-1 rounded-pill text-light-on-surface-variant hover:text-light-on-surface transition-colors">
+              <span data-design-text-token="label" class="text-label">Reports</span>
+            </a>
+          </div>
+          <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-pill glass-panel">
+            <span class="material-symbols-outlined text-sm text-light-on-surface-variant">calendar_today</span>
+            <span data-design-text-token="label" class="text-label text-light-on-surface tabular-nums">Nov 1 – Nov 30, 2026</span>
+          </div>
+        </div>
+
+        <!-- Revenue Area Chart -->
+        <section class="glass-panel rounded-md p-4 flex flex-col gap-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 data-design-text-token="label" class="text-label text-light-on-surface">Board-Attributed Revenue</h2>
+              <p data-design-text-token="caption" class="text-caption text-light-on-surface-variant">Orders containing at least one piece approved on a shared board</p>
+            </div>
+            <div class="text-right">
+              <span data-design-text-token="h3" class="font-kpi text-h3 text-light-on-surface tabular-nums">$878.00</span>
+              <p data-design-text-token="caption" class="text-caption text-light-on-love-tint tabular-nums">+14.2% vs prior period</p>
+            </div>
+          </div>
+
+          <div class="w-full pt-1">
+            <svg viewBox="0 0 800 160" class="w-full h-40 overflow-visible" role="img" aria-label="Revenue area chart over 30 days">
+              <defs>
+                <linearGradient id="revGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#7C341F" stop-opacity="0.24"></stop>
+                  <stop offset="100%" stop-color="#7C341F" stop-opacity="0.01"></stop>
+                </linearGradient>
+              </defs>
+              <!-- Horizontal grid lines -->
+              <line x1="40" y1="20" x2="780" y2="20" stroke="#DED5D0" stroke-dasharray="3 3" stroke-width="1"></line>
+              <line x1="40" y1="75" x2="780" y2="75" stroke="#DED5D0" stroke-dasharray="3 3" stroke-width="1"></line>
+              <line x1="40" y1="130" x2="780" y2="130" stroke="#DED5D0" stroke-width="1"></line>
+              <!-- Y-axis labels -->
+              <text x="0" y="24" fill="#54433E" font-size="11" font-family="PT Sans, sans-serif">$250</text>
+              <text x="0" y="79" fill="#54433E" font-size="11" font-family="PT Sans, sans-serif">$125</text>
+              <text x="14" y="134" fill="#54433E" font-size="11" font-family="PT Sans, sans-serif">$0</text>
+              <!-- Area fill -->
+              <path d="M40,125 L114,116 L188,108 L262,120 L336,92 L410,98 L484,68 L558,76 L632,48 L706,56 L780,32 L780,130 L40,130 Z" fill="url(#revGrad)"></path>
+              <!-- Stroke line -->
+              <path d="M40,125 L114,116 L188,108 L262,120 L336,92 L410,98 L484,68 L558,76 L632,48 L706,56 L780,32" fill="none" stroke="#7C341F" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></path>
+              <!-- Data points -->
+              <circle cx="336" cy="92" r="3.5" fill="#FFFFFF" stroke="#7C341F" stroke-width="2"></circle>
+              <circle cx="484" cy="68" r="3.5" fill="#FFFFFF" stroke="#7C341F" stroke-width="2"></circle>
+              <circle cx="632" cy="48" r="3.5" fill="#FFFFFF" stroke="#7C341F" stroke-width="2"></circle>
+              <circle cx="780" cy="32" r="4" fill="#7C341F" stroke="#FFFFFF" stroke-width="2"></circle>
+              <!-- X-axis labels -->
+              <text x="40" y="150" fill="#54433E" font-size="11" font-family="PT Sans, sans-serif">Nov 1</text>
+              <text x="225" y="150" fill="#54433E" font-size="11" font-family="PT Sans, sans-serif">Nov 8</text>
+              <text x="410" y="150" fill="#54433E" font-size="11" font-family="PT Sans, sans-serif">Nov 15</text>
+              <text x="595" y="150" fill="#54433E" font-size="11" font-family="PT Sans, sans-serif">Nov 22</text>
+              <text x="745" y="150" fill="#54433E" font-size="11" font-family="PT Sans, sans-serif">Nov 30</text>
+            </svg>
+          </div>
+        </section>
+
+        <!-- 4 KPI Tiles -->
+        <section aria-label="Analytics KPIs" class="grid grid-cols-4 gap-3 items-stretch">
+          <div class="glass-panel rounded-md p-4 flex flex-col gap-1">
+            <span data-design-text-token="label" class="text-label text-light-on-surface-variant">Orders from Boards</span>
+            <span data-design-text-token="h2" class="font-kpi text-h2 text-light-on-surface tabular-nums">4</span>
+            <span data-design-text-token="caption" class="text-caption text-light-on-surface-variant">21% of voted boards</span>
+          </div>
+          <div class="glass-panel rounded-md p-4 flex flex-col gap-1">
+            <span data-design-text-token="label" class="text-label text-light-on-surface-variant">Average Order Value</span>
+            <span data-design-text-token="h2" class="font-kpi text-h2 text-light-on-surface tabular-nums">$219.50</span>
+            <span data-design-text-token="caption" class="text-caption text-light-on-love-tint">+$24 vs store avg</span>
+          </div>
+          <div class="glass-panel rounded-md p-4 flex flex-col gap-1">
+            <span data-design-text-token="label" class="text-label text-light-on-surface-variant">Vote Rate</span>
+            <span data-design-text-token="h2" class="font-kpi text-h2 text-light-on-surface tabular-nums">48%</span>
+            <span data-design-text-token="caption" class="text-caption text-light-on-surface-variant">39 votes across 19 boards</span>
+          </div>
+          <div class="glass-panel rounded-md p-4 flex flex-col gap-1">
+            <span data-design-text-token="label" class="text-label text-light-on-surface-variant">Voting-Done Emails Sent</span>
+            <span data-design-text-token="h2" class="font-kpi text-h2 text-light-on-surface tabular-nums">14</span>
+            <span data-design-text-token="caption" class="text-caption text-light-on-surface-variant">78% open rate</span>
+          </div>
+        </section>
+
+        <!-- Horizontal Funnel -->
+        <section class="glass-panel rounded-md p-4 flex flex-col gap-3">
+          <div class="flex items-center justify-between">
+            <h2 data-design-text-token="label" class="text-label text-light-on-surface">Conversion Funnel</h2>
+            <span data-design-text-token="caption" class="text-caption text-light-on-surface-variant">2 steps need storefront pixel tracking</span>
+          </div>
+          <div class="grid grid-cols-7 gap-2 items-stretch">
+            <!-- Step 1: Connect data -->
+            <div class="rounded-sm border border-dashed border-light-outline-variant bg-white/35 p-3 flex flex-col justify-between gap-2">
+              <span data-design-text-token="label" class="text-label text-light-on-surface-variant">1. Button Seen</span>
+              <div class="flex flex-col gap-1">
+                <span data-design-text-token="caption" class="text-caption text-light-on-surface-variant">Not tracked</span>
+                <a href="#" class="text-light-primary hover:underline">
+                  <span data-design-text-token="label" class="text-label">Connect data</span>
+                </a>
+              </div>
+            </div>
+
+            <!-- Step 2: Saved -->
+            <div class="rounded-sm bg-white/60 border border-white/60 p-3 flex flex-col justify-between gap-2">
+              <span data-design-text-token="label" class="text-label text-light-on-surface-variant">2. Saved</span>
+              <div>
+                <p data-design-text-token="h4" class="font-kpi text-h4 text-light-on-surface tabular-nums">184</p>
+                <p data-design-text-token="caption" class="text-caption text-light-on-surface-variant tabular-nums">100%</p>
+              </div>
+            </div>
+
+            <!-- Step 3: Shared -->
+            <div class="rounded-sm bg-white/60 border border-white/60 p-3 flex flex-col justify-between gap-2">
+              <span data-design-text-token="label" class="text-label text-light-on-surface-variant">3. Shared</span>
+              <div>
+                <p data-design-text-token="h4" class="font-kpi text-h4 text-light-on-surface tabular-nums">19</p>
+                <p data-design-text-token="caption" class="text-caption text-light-on-surface-variant tabular-nums">10.3%</p>
+              </div>
+            </div>
+
+            <!-- Step 4: Opened -->
+            <div class="rounded-sm bg-white/60 border border-white/60 p-3 flex flex-col justify-between gap-2">
+              <span data-design-text-token="label" class="text-label text-light-on-surface-variant">4. Opened</span>
+              <div>
+                <p data-design-text-token="h4" class="font-kpi text-h4 text-light-on-surface tabular-nums">16</p>
+                <p data-design-text-token="caption" class="text-caption text-light-on-surface-variant tabular-nums">84.2%</p>
+              </div>
+            </div>
+
+            <!-- Step 5: Voted -->
+            <div class="rounded-sm bg-white/60 border border-white/60 p-3 flex flex-col justify-between gap-2">
+              <span data-design-text-token="label" class="text-label text-light-on-surface-variant">5. Voted</span>
+              <div>
+                <p data-design-text-token="h4" class="font-kpi text-h4 text-light-on-surface tabular-nums">12</p>
+                <p data-design-text-token="caption" class="text-caption text-light-on-surface-variant tabular-nums">75.0%</p>
+              </div>
+            </div>
+
+            <!-- Step 6: Connect data -->
+            <div class="rounded-sm border border-dashed border-light-outline-variant bg-white/35 p-3 flex flex-col justify-between gap-2">
+              <span data-design-text-token="label" class="text-label text-light-on-surface-variant">6. Added to Cart</span>
+              <div class="flex flex-col gap-1">
+                <span data-design-text-token="caption" class="text-caption text-light-on-surface-variant">Not tracked</span>
+                <a href="#" class="text-light-primary hover:underline">
+                  <span data-design-text-token="label" class="text-label">Connect data</span>
+                </a>
+              </div>
+            </div>
+
+            <!-- Step 7: Ordered -->
+            <div class="rounded-sm bg-light-love-tint/70 border border-light-love-tint p-3 flex flex-col justify-between gap-2">
+              <span data-design-text-token="label" class="text-label text-light-on-love-tint">7. Ordered</span>
+              <div>
+                <p data-design-text-token="h4" class="font-kpi text-h4 text-light-on-love-tint tabular-nums">4</p>
+                <p data-design-text-token="caption" class="text-caption text-light-on-love-tint tabular-nums">33.3%</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Orders from Boards Table -->
+        <section class="glass-panel rounded-md overflow-hidden">
+          <div class="px-4 py-3 border-b border-light-outline-variant/60 flex items-center justify-between">
+            <h2 data-design-text-token="label" class="text-label text-light-on-surface">Orders from Boards</h2>
+            <span data-design-text-token="caption" class="text-caption text-light-on-surface-variant">Showing 4 recent orders</span>
+          </div>
+          <div data-component-id="table-standard" data-component-type="table" data-component-variant="standard" class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead class="border-b border-light-outline-variant/70 bg-white/35">
+                <tr>
+                  <th scope="col" class="px-4 py-2.5"><span data-design-text-token="label" class="text-label text-light-on-surface-variant">Order</span></th>
+                  <th scope="col" class="px-4 py-2.5"><span data-design-text-token="label" class="text-label text-light-on-surface-variant">Customer</span></th>
+                  <th scope="col" class="px-4 py-2.5"><span data-design-text-token="label" class="text-label text-light-on-surface-variant">Line Items</span></th>
+                  <th scope="col" class="px-4 py-2.5 text-right"><span data-design-text-token="label" class="text-label text-light-on-surface-variant">Total</span></th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-light-outline-variant/50">
+                <tr class="hover:bg-white/40 transition-colors">
+                  <td class="px-4 py-2.5 align-top">
+                    <p data-design-text-token="label" class="text-label text-light-on-surface tabular-nums">#AT-4092</p>
+                    <p data-design-text-token="caption" class="text-caption text-light-on-surface-variant tabular-nums">Nov 26</p>
+                  </td>
+                  <td class="px-4 py-2.5 align-top"><span data-design-text-token="body-sm" class="text-body-sm text-light-on-surface">Elena Vance</span></td>
+                  <td class="px-4 py-2.5">
+                    <div class="flex flex-col gap-1.5">
+                      <div class="flex items-center gap-2">
+                        <span data-design-text-token="body-sm" class="text-body-sm text-light-on-surface">Luma Alabaster Pendant</span>
+                        <span data-design-text-token="caption" class="px-2 py-0.5 rounded-pill bg-light-love-tint text-light-on-love-tint text-caption">From Board</span>
+                      </div>
+                      <div class="flex items-center gap-2">
+                        <span data-design-text-token="body-sm" class="text-body-sm text-light-on-surface">Brass Ceiling Canopy</span>
+                        <span data-design-text-token="caption" class="px-2 py-0.5 rounded-pill bg-light-surface-variant text-light-on-surface-variant text-caption">Added Separately</span>
+                      </div>
+                    </div>
+                  </td>
+                  <td class="px-4 py-2.5 text-right align-top"><span data-design-text-token="label" class="text-label text-light-on-surface tabular-nums">$340.00</span></td>
+                </tr>
+
+                <tr class="hover:bg-white/40 transition-colors">
+                  <td class="px-4 py-2.5 align-top">
+                    <p data-design-text-token="label" class="text-label text-light-on-surface tabular-nums">#AT-4087</p>
+                    <p data-design-text-token="caption" class="text-caption text-light-on-surface-variant tabular-nums">Nov 24</p>
+                  </td>
+                  <td class="px-4 py-2.5 align-top"><span data-design-text-token="body-sm" class="text-body-sm text-light-on-surface">Sarah Jenkins</span></td>
+                  <td class="px-4 py-2.5">
+                    <div class="flex items-center gap-2">
+                      <span data-design-text-token="body-sm" class="text-body-sm text-light-on-surface">Milo Travertine Side Table</span>
+                      <span data-design-text-token="caption" class="px-2 py-0.5 rounded-pill bg-light-love-tint text-light-on-love-tint text-caption">From Board</span>
+                    </div>
+                  </td>
+                  <td class="px-4 py-2.5 text-right align-top"><span data-design-text-token="label" class="text-label text-light-on-surface tabular-nums">$268.00</span></td>
+                </tr>
+
+                <tr class="hover:bg-white/40 transition-colors">
+                  <td class="px-4 py-2.5 align-top">
+                    <p data-design-text-token="label" class="text-label text-light-on-surface tabular-nums">#AT-4079</p>
+                    <p data-design-text-token="caption" class="text-caption text-light-on-surface-variant tabular-nums">Nov 21</p>
+                  </td>
+                  <td class="px-4 py-2.5 align-top"><span data-design-text-token="body-sm" class="text-body-sm text-light-on-surface">Marcus Chen</span></td>
+                  <td class="px-4 py-2.5">
+                    <div class="flex flex-col gap-1.5">
+                      <div class="flex items-center gap-2">
+                        <span data-design-text-token="body-sm" class="text-body-sm text-light-on-surface">Norden Oak Wall Shelf</span>
+                        <span data-design-text-token="caption" class="px-2 py-0.5 rounded-pill bg-light-love-tint text-light-on-love-tint text-caption">From Board</span>
+                      </div>
+                      <div class="flex items-center gap-2">
+                        <span data-design-text-token="body-sm" class="text-body-sm text-light-on-surface">Oak Care Wax Kit</span>
+                        <span data-design-text-token="caption" class="px-2 py-0.5 rounded-pill bg-light-surface-variant text-light-on-surface-variant text-caption">Added Separately</span>
+                      </div>
+                    </div>
+                  </td>
+                  <td class="px-4 py-2.5 text-right align-top"><span data-design-text-token="label" class="text-label text-light-on-surface tabular-nums">$270.00</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Wishlist Metrics (2x2 Grid) -->
+        <section aria-label="Wishlist metrics" class="grid grid-cols-2 gap-4 items-stretch">
+          <!-- Saves: Manual vs Smart -->
+          <div class="glass-panel rounded-md p-4 flex flex-col justify-between gap-3">
+            <div class="flex items-center justify-between">
+              <h3 data-design-text-token="label" class="text-label text-light-on-surface">Saves (Manual vs Smart)</h3>
+              <span data-design-text-token="caption" class="text-caption text-light-on-surface-variant tabular-nums">184 total</span>
+            </div>
+            <div class="flex flex-col gap-2">
+              <div class="w-full h-3 rounded-pill bg-light-surface-variant overflow-hidden flex">
+                <div class="h-full bg-light-primary" style="width: 82%;"></div>
+                <div class="h-full bg-light-tertiary" style="width: 18%;"></div>
+              </div>
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                  <span class="w-2.5 h-2.5 rounded-pill bg-light-primary"></span>
+                  <span data-design-text-token="caption" class="text-caption text-light-on-surface tabular-nums">Manual · 152 (82%)</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <span class="w-2.5 h-2.5 rounded-pill bg-light-tertiary"></span>
+                  <span data-design-text-token="caption" class="text-caption text-light-on-surface tabular-nums">Smart Save · 32 (18%)</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Running Out Soon -->
+          <div class="glass-panel rounded-md p-4 flex flex-col gap-2.5">
+            <div class="flex items-center justify-between">
+              <h3 data-design-text-token="label" class="text-label text-light-on-surface">Running Out Soon</h3>
+              <span data-design-text-token="caption" class="text-caption text-light-on-surface-variant">High save demand</span>
+            </div>
+            <div class="divide-y divide-light-outline-variant/50">
+              <div class="py-1.5 flex items-center justify-between gap-2">
+                <span data-design-text-token="body-sm" class="text-body-sm text-light-on-surface truncate">Soren Lounge Chair · Walnut</span>
+                <span data-design-text-token="caption" class="px-2 py-0.5 rounded-pill bg-light-maybe-tint text-light-on-maybe-tint text-caption tabular-nums shrink-0">3 left</span>
+              </div>
+              <div class="py-1.5 flex items-center justify-between gap-2">
+                <span data-design-text-token="body-sm" class="text-body-sm text-light-on-surface truncate">Luma Alabaster Pendant · 14 in</span>
+                <span data-design-text-token="caption" class="px-2 py-0.5 rounded-pill bg-light-maybe-tint text-light-on-maybe-tint text-caption tabular-nums shrink-0">5 left</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Popular Products -->
+          <div class="glass-panel rounded-md p-4 flex flex-col gap-2.5">
+            <div class="flex items-center justify-between">
+              <h3 data-design-text-token="label" class="text-label text-light-on-surface">Popular Products</h3>
+              <span data-design-text-token="caption" class="text-caption text-light-on-surface-variant">By total saves</span>
+            </div>
+            <div class="divide-y divide-light-outline-variant/50">
+              <div class="py-1.5 flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <img src="https://lh3.googleusercontent.com/aida/ALJJyrCjqUZw-OELGynPKfGL0xz5XhYfrrp9sHzOC8Thb2jzYbUWQxVyOPMg_sz2b_HtPVhKjI2JoxzK85Z2ntMZjxRV_EmkwGmbnxr1D06S0-wK2UfRc6EiyONWANME5npkQQ3G-xszTz5N4qaSKToCaA8ALjCDRuvEdQy2TYj-XZ8UaqCGXjecks1G8smgpas7EnoXS4EH841OsZjLXCjZ1QhFSna_LkiqTY-jIBgSK7KrEzLfc5NmV56BjKP7_w" alt="Vesper Linen Sofa" class="w-8 h-8 rounded-sm object-cover shrink-0" data-stitch-original-src="d3d4e7d8e5962e41===../../images/sofa_linen_boucle.jpg">
+                  <span data-design-text-token="label" class="text-label text-light-on-surface truncate">Vesper Linen Sofa</span>
+                </div>
+                <span data-design-text-token="caption" class="text-caption text-light-on-surface-variant tabular-nums shrink-0">42 saves</span>
+              </div>
+              <div class="py-1.5 flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <img src="https://lh3.googleusercontent.com/aida/ALJJyrAKtLsibZhU0hVn8Z-QWvJGjmWUOed_P19yho1ZqOScEmGpz7w_y9Ejuu7UTD95lotjvJWSUIMuU6olc-SLSs-vF8xDo235WG6l9AlrauFTgKov9-cbQ9rHHbbwvLH3Ufq9jKZ_DI4gy0c-0cjdZPZYtmISFlylpk3oqhVFLSYRKfftB-6CjoAaEKJF5xpyyX6XZxEXIUXopihk7Ta3u0TZQSSd1rNRIIJZXiR3p425zm2DWM0lWFwm6N55" alt="Kanso Oak Dining Table" class="w-8 h-8 rounded-sm object-cover shrink-0" data-stitch-original-src="db4801f063faa59f===../../images/dining_table_oak.jpg">
+                  <span data-design-text-token="label" class="text-label text-light-on-surface truncate">Kanso Oak Dining Table</span>
+                </div>
+                <span data-design-text-token="caption" class="text-caption text-light-on-surface-variant tabular-nums shrink-0">36 saves</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Top Shoppers -->
+          <div class="glass-panel rounded-md p-4 flex flex-col gap-2.5">
+            <div class="flex items-center justify-between">
+              <h3 data-design-text-token="label" class="text-label text-light-on-surface">Top Shoppers</h3>
+              <span data-design-text-token="caption" class="text-caption text-light-on-surface-variant">Saved &amp; shared</span>
+            </div>
+            <div class="divide-y divide-light-outline-variant/50">
+              <div class="py-1.5 flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <span class="w-7 h-7 rounded-pill bg-light-primary-container text-light-on-primary-container flex items-center justify-center shrink-0"><span data-design-text-token="caption" class="text-caption">SJ</span></span>
+                  <span data-design-text-token="label" class="text-label text-light-on-surface truncate">Sarah Jenkins</span>
+                </div>
+                <span data-design-text-token="caption" class="text-caption text-light-on-surface-variant tabular-nums shrink-0">14 saves · 3 boards</span>
+              </div>
+              <div class="py-1.5 flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <span class="w-7 h-7 rounded-pill bg-light-tertiary-container text-light-on-tertiary-container flex items-center justify-center shrink-0"><span data-design-text-token="caption" class="text-caption">EV</span></span>
+                  <span data-design-text-token="label" class="text-label text-light-on-surface truncate">Elena Vance</span>
+                </div>
+                <span data-design-text-token="caption" class="text-caption text-light-on-surface-variant tabular-nums shrink-0">11 saves · 2 boards</span>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+
+
+</body></html>

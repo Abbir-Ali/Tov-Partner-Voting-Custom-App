@@ -1,0 +1,11 @@
+{
+  "title": "Admin — Help & Setup",
+  "id": "projects/14537527921490803615/screens/node_13193299845804387741",
+  "device": "DESKTOP",
+  "width": "1280",
+  "height": "1024",
+  "area": "admin",
+  "files": [
+    "screen.html"
+  ]
+}
