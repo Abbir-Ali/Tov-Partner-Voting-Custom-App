@@ -1421,3 +1421,16 @@ Look only. Saving, Undo, Smart Save and the View chip work as before. No JS chan
 5. Dark: DevTools, Rendering, Emulate prefers-color-scheme: dark. Surface dark glass, text #F2ECE9, heart #FFB5A0.
 6. Reduced transparency: Emulate prefers-reduced-transparency: reduce. Pill is solid (#FFFFFF, dark #2E2826), no blur, text readable.
 7. Mobile 390px: pill full width, View link on the same row. Icon-only style (block setting): 44px circle.
+
+## Collection page hearts (UI03)
+
+Look only. Saving, the list picker and toggling work as before. No JS change (`pvb-plp.js` not rebuilt).
+
+1. Open `/collections/all` on the dev store (app embed "Wishlist Hearts" on). Expect a round glass chip with an outline heart in each card's image corner: 40px at 1280px, 44px at 390px.
+2. Click a heart as a guest. Expect the heart to fill (accent colour) with a short pop, and the "Your Board" pill to show the count.
+3. Click it again. Expect the heart to toggle back to outline (or open the list picker when logged in, as before).
+4. Logged in: click an unsaved heart. Expect the list picker to open. Pick a list. Expect a filled heart.
+5. Hover (desktop): chip turns white (dark: #302A28) in about 140ms.
+6. Press Tab to a heart. Expect a 2px accent ring with a 2px gap. A mouse click shows no ring.
+7. Open the drawer from the pill. Expect "View Wishlist" as an accent underlined link, no uppercase, with a focus ring on Tab.
+8. DevTools Rendering: emulate dark scheme (chip rgba(38,32,30,.68), saved heart #FFB5A0), reduced transparency (solid chip, no blur) and reduced motion (no pop).

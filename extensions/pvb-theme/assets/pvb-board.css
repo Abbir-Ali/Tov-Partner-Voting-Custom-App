@@ -2464,33 +2464,57 @@
 
 /* ---------- Collection-page heart (Wishlist Hearts embed) ---------- */
 .pvb-plp-heart {
-  --pvb-heart: #b15a63;
   position: absolute;
   /* Above the card link overlay (1), below sticky headers (3) */
   z-index: 2;
   width: 44px;
   height: 44px;
   padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: rgba(254, 251, 246, 0.92);
-  color: var(--pvb-heart);
+  border: 1px solid var(--pvb-glass-strong-border);
+  border-radius: var(--pvb-radius-pill);
+  background: var(--pvb-glass-strong-bg);
+  -webkit-backdrop-filter: var(--pvb-glass-strong-blur);
+  backdrop-filter: var(--pvb-glass-strong-blur);
+  box-shadow: var(--pvb-shadow-subtle);
+  color: var(--pvb-text);
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
+  transition: background-color var(--pvb-dur-state) var(--pvb-ease-state), transform var(--pvb-dur-state) var(--pvb-ease-state);
+}
+@media (min-width: 640px) {
+  .pvb-plp-heart { width: 40px; height: 40px; }
 }
 .pvb-plp-heart svg {
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.8;
+  transition: transform var(--pvb-dur-state) var(--pvb-ease-state);
 }
-.pvb-plp-heart[aria-pressed="true"] svg { fill: currentColor; }
-.pvb-plp-heart[aria-busy="true"] { opacity: 0.6; }
-.pvb-plp-heart:focus-visible { outline: 2px solid var(--pvb-heart); outline-offset: 2px; }
-
+@media (hover: hover) {
+  .pvb-plp-heart:hover { background: var(--pvb-surface-high); }
+  .pvb-plp-heart:hover svg { transform: scale(1.06); }
+}
+.pvb-plp-heart:active { transform: scale(0.96); }
+.pvb-plp-heart[aria-pressed="true"] { color: var(--pvb-accent); }
+.pvb-plp-heart[aria-pressed="true"] svg {
+  fill: currentColor;
+  animation: pvb-plp-heart-pop var(--pvb-dur-heart) var(--pvb-ease-heart);
+}
+.pvb-plp-heart[aria-busy="true"] { opacity: 0.6; cursor: progress; }
+.pvb-plp-heart[aria-busy="true"]:hover { background: var(--pvb-glass-strong-bg); }
+.pvb-plp-heart:focus-visible { outline: none; box-shadow: var(--pvb-focus); }
+@keyframes pvb-plp-heart-pop {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.25); }
+  100% { transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pvb-plp-heart[aria-pressed="true"] svg { animation: none; }
+}
 /* ---------- Add to List picker (pvb-list-picker.js) ---------- */
 .pvb-pk{position:fixed;inset:0;z-index:2147483000;background:rgba(63,61,62,.45);display:flex;align-items:center;justify-content:center;padding:16px;font-family:Montserrat,Helvetica,Arial,sans-serif;color:#3F3D3E}
 .pvb-pk-d{background:#FEFBF6;border-radius:20px;padding:24px;width:100%;max-width:400px;max-height:90vh;overflow:auto;display:flex;flex-direction:column;gap:12px;font-size:14px}
