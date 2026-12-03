@@ -31,7 +31,10 @@ export const loader = async ({ request, params }) => {
   const variantIds = new Set();
 
   if (board.shopperCustomerId) customerIds.add(board.shopperCustomerId);
-  if (board.order?.customerId) customerIds.add(board.order.customerId);
+  const snapEarly = await getBoardSnapshot(shop);
+  for (const o of snapEarly.boards.find((b) => b.id === board.id)?.orders || []) {
+    if (o.customerId) customerIds.add(o.customerId);
+  }
   for (const item of board.items) {
     if (item.variantId) variantIds.add(item.variantId);
   }
@@ -48,22 +51,13 @@ export const loader = async ({ request, params }) => {
     : board.shopperFirstName || "Guest";
   board.isGuest = !board.shopperCustomerId;
 
-  // Attach the line split (board value vs whole order) from the cached snapshot
-  if (board.order) {
-    const snap = await getBoardSnapshot(shop);
-    const full = snap.attributedOrders.find((o) => o.orderId === board.order.orderId);
-    board.order.attribution = full?.attribution || "whole_order";
-    board.order.orderValueCents = full?.orderValueCents ?? board.order.valueCents;
-    board.order.lines = full?.lines || [];
-  }
-
-  // Attach order customer name
-  if (board.order?.customerId) {
-    board.order.customerName = customerResult.map.get(board.order.customerId) || "Customer";
-  } else if (board.order) {
-    board.order.customerName = "Guest checkout";
-  }
-
+  // Every order on this board (newest first), with the line split, from the cached snapshot
+  const snapBoard = snapEarly.boards.find((b) => b.id === board.id);
+  board.orders = (snapBoard?.orders || []).map((o) => ({
+    ...o,
+    customerName: o.customerId ? customerResult.map.get(o.customerId) || "Customer" : "Guest checkout",
+  }));
+  board.order = board.orders[0] || null;
   // Attach variant data to items
   for (const item of board.items) {
     const data = variantResult.map.get(item.variantId);
@@ -285,50 +279,43 @@ export default function BoardDetailPage() {
             </div>
           </div>
           <div className="pvb-summary-item">
-            <div className="pvb-summary-label">Order</div>
+            <div className="pvb-summary-label">{board.orders.length > 1 ? "Orders" : "Order"}</div>
             <div className="pvb-summary-value">
-              {board.order ? (
-                <>
-                  <a href={`shopify:admin/orders/${numericId(board.order.orderId)}`}>
-                    {board.order.orderName}
-                  </a>
-                  {board.order.orderValueCents > 0 && (
-                    <div>
-                      {board.order.attribution === "lines"
-                        ? `${formatCurrency(board.order.valueCents, board.order.currencyCode)} of ${formatCurrency(board.order.orderValueCents, board.order.currencyCode)} from the board`
-                        : `Whole order (old method): ${formatCurrency(board.order.orderValueCents, board.order.currencyCode)}`}
+              {board.orders.length > 0 ? (
+                board.orders.map((o) => (
+                  <div key={o.orderId} style={{ marginBottom: "10px" }}>
+                    <a href={`shopify:admin/orders/${numericId(o.orderId)}`}>{o.orderName}</a>
+                    {o.orderValueCents > 0 && (
+                      <div>
+                        {o.attribution === "lines"
+                          ? `${formatCurrency(o.boardValueCents, o.currencyCode)} of ${formatCurrency(o.orderValueCents, o.currencyCode)} from the board`
+                          : `Whole order (old method): ${formatCurrency(o.orderValueCents, o.currencyCode)}`}
+                      </div>
+                    )}
+                    {o.attribution === "lines" && o.lines.length > 0 && (
+                      <ul style={{ margin: "4px 0 0", paddingLeft: "18px", fontSize: "12px", fontWeight: 400 }}>
+                        {o.lines.map((l, i) => (
+                          <li key={i}>
+                            {l.title}{l.quantity > 1 ? ` x${l.quantity}` : ""}: {formatCurrency(l.cents, o.currencyCode)}, {l.fromBoard ? "From board" : "Added separately"}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    <div style={{ fontSize: "12px", fontWeight: 400, color: "#6d7175" }}>
+                      Ordered by{" "}
+                      {o.customerId ? (
+                        <a href={`shopify:admin/customers/${numericId(o.customerId)}`}>{o.customerName}</a>
+                      ) : (
+                        "Guest checkout"
+                      )}
                     </div>
-                  )}
-                  {board.order.attribution === "lines" && board.order.lines.length > 0 && (
-                    <ul style={{ margin: "4px 0 0", paddingLeft: "18px", fontSize: "12px", fontWeight: 400 }}>
-                      {board.order.lines.map((l, i) => (
-                        <li key={i}>
-                          {l.title}{l.quantity > 1 ? ` x${l.quantity}` : ""}: {formatCurrency(l.cents, board.order.currencyCode)}, {l.fromBoard ? "From board" : "Added separately"}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </>
+                  </div>
+                ))
               ) : (
-                "—"
+                "\u2014"
               )}
             </div>
-          </div>
-          {board.order && (
-            <div className="pvb-summary-item">
-              <div className="pvb-summary-label">Ordered by</div>
-              <div className="pvb-summary-value">
-                {board.order.customerId ? (
-                  <a href={`shopify:admin/customers/${numericId(board.order.customerId)}`}>
-                    {board.order.customerName}
-                  </a>
-                ) : (
-                  "Guest checkout"
-                )}
-              </div>
-            </div>
-          )}
-          <div className="pvb-summary-item">
+          </div>          <div className="pvb-summary-item">
             <div className="pvb-summary-label">Expires</div>
             <div className="pvb-summary-value">{formatDate(board.expiresAt)}</div>
           </div>

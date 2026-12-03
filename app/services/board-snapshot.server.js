@@ -267,21 +267,49 @@ async function build(shop) {
     .filter((v) => !linked.has(v.handle) && !(v.boardHandle && liveHandles.has(v.boardHandle)))
     .map((v) => ({ id: v.id, handle: v.handle, boardHandle: v.boardHandle || null }));
 
-  // One order per board (newest); orders for unknown refs are ignored
-  const refs = new Set(boards.map((b) => b.id));
-  const orderByBoard = new Map();
-  const attributedOrders = [];
-  for (const o of orders.list) {
-    if (!refs.has(o.boardRef)) continue;
-    attributedOrders.push(o);
-    if (!orderByBoard.has(o.boardRef)) orderByBoard.set(o.boardRef, o);
-  }
+  // All orders per board; orders for unknown refs are ignored
+  const { orderByBoard, attributedOrders } = attachOrdersToBoards(boards, orders.list);
 
   const ms = Date.now() - start;
   log.info("snapshot.built", { shop, boards: boards.length, voters: rawVoters.length, orders: attributedOrders.length, ms });
   return { boards, orderByBoard, attributedOrders, ordersOk: orders.ok, shopCurrency, voterTokens, orphanVoters, readTruncated: !!(rawBoards.truncated || rawVoters.truncated), builtAt: Date.now(), buildMs: ms };
 }
 
+/**
+ * Group attributed orders by board. Sets board.orders (newest first), board.order
+ * (the newest) and board.revenueCents (sum of board value). Orders for unknown refs are ignored.
+ * @param {Array} boards - Normalized boards (mutated)
+ * @param {Array} orderList - Orders with boardRef, valueCents, boardValueCents, ...
+ */
+export function attachOrdersToBoards(boards, orderList) {
+  const refs = new Set(boards.map((b) => b.id));
+  const orderByBoard = new Map();
+  const ordersByBoard = new Map();
+  const attributedOrders = orderList
+    .filter((o) => refs.has(o.boardRef))
+    .sort((a, b) => (b.createdAt?.getTime() || 0) - (a.createdAt?.getTime() || 0));
+  for (const o of attributedOrders) {
+    if (!orderByBoard.has(o.boardRef)) orderByBoard.set(o.boardRef, o);
+    if (!ordersByBoard.has(o.boardRef)) ordersByBoard.set(o.boardRef, []);
+    ordersByBoard.get(o.boardRef).push(o);
+  }
+  for (const b of boards) {
+    b.orders = (ordersByBoard.get(b.id) || []).map((o) => ({
+      orderId: o.orderId,
+      orderName: o.orderName,
+      createdAt: o.createdAt,
+      customerId: o.customerId,
+      boardValueCents: o.boardValueCents ?? o.valueCents,
+      orderValueCents: o.orderValueCents ?? o.valueCents,
+      currencyCode: o.currencyCode,
+      attribution: o.attribution || "whole_order",
+      lines: o.lines || [],
+    }));
+    b.order = b.orders[0] || null;
+    b.revenueCents = b.orders.reduce((n, o) => n + o.boardValueCents, 0);
+  }
+  return { orderByBoard, attributedOrders };
+}
 /**
  * Cached snapshot for a shop (10 minutes). Concurrent callers share one build.
  * @param {string} shop

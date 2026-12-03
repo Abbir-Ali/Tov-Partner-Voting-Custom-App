@@ -12,7 +12,7 @@ import "dotenv/config";
 import { getAdminClient } from "../app/services/admin-token.server.js";
 import { findMany } from "../app/lib/store.server.js";
 import { getBoardVoters } from "../app/models/voter.server.js";
-import { getBoardSnapshot, splitOrderValue } from "../app/services/board-snapshot.server.js";
+import { getBoardSnapshot, splitOrderValue, attachOrdersToBoards } from "../app/services/board-snapshot.server.js";
 import {
   getBoardSummaryCounts,
   getAuditBoards,
@@ -98,6 +98,18 @@ async function main() {
   compare("Split: other board ref", otherBoard.attribution, "whole_order");
   compare("Split: lines unknown", splitOrderValue(null, "b1", 5000).attribution, "whole_order");
 
+  // One board with two orders: a split one and an old whole-order one
+  const fakeBoards = [{ id: "b1" }, { id: "b2" }];
+  const splitO = splitOrderValue([fakeLine("A", 10000, "b1"), fakeLine("C", 5000, null)], "b1", 15000);
+  const wholeO = splitOrderValue([fakeLine("D", 8000, null)], "b1", 8000);
+  const mk = (id, day, s, full) => ({ boardRef: "b1", orderId: `gid://shopify/Order/${id}`, orderName: `#${id}`, createdAt: new Date(`2025-01-${day}T10:00:00Z`), valueCents: s.boardValueCents, boardValueCents: s.boardValueCents, orderValueCents: full, attribution: s.attribution, lines: s.lines, currencyCode: "USD" });
+  const grouped = attachOrdersToBoards(fakeBoards, [mk(1012, "10", wholeO, 8000), mk(1013, "12", splitO, 15000), { ...mk(9, "11", wholeO, 1), boardRef: "gone" }]);
+  compare("Board orders: count", fakeBoards[0].orders.length, 2);
+  compare("Board orders: newest first, board.order", [fakeBoards[0].orders[0].orderName, fakeBoards[0].order.orderName], ["#1013", "#1013"]);
+  compare("Board orders: attribution", fakeBoards[0].orders.map((o) => o.attribution), ["lines", "whole_order"]);
+  compare("Board orders: revenue = split + whole", fakeBoards[0].revenueCents, 10000 + 8000);
+  compare("Board orders: board without orders", [fakeBoards[1].orders.length, fakeBoards[1].order], [0, null]);
+  compare("Board orders: unknown ref ignored", grouped.attributedOrders.length, 2);
   const admin = await getAdminClient(SHOP);
 
   let t = Date.now();

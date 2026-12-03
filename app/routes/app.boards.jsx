@@ -10,7 +10,7 @@ import {
   fetchCustomerNames,
   fetchVariantData,
 } from "../services/audit.server.js";
-import { clearBoardSnapshot } from "../services/board-snapshot.server.js";
+import { clearBoardSnapshot, getBoardSnapshot } from "../services/board-snapshot.server.js";
 import { SAVED_VIEWS, SORT_OPTIONS } from "../models/boards-list.shared.js";
 import { getSettings } from "../models/settings.server.js";
 import { AVATAR_SPRITE } from "../models/avatars.shared.js";
@@ -47,6 +47,16 @@ export const loader = async ({ request }) => {
     getSettings(shop),
   ]);
   const loaderMs = Date.now() - start;
+
+  // Every order per board comes from the cached snapshot (newest first)
+  const snap = await getBoardSnapshot(shop);
+  const snapById = new Map(snap.boards.map((sb) => [sb.id, sb]));
+  for (const b of boards) {
+    const sb = snapById.get(b.id);
+    b.orders = (sb?.orders || []).map((o) => ({ orderId: o.orderId, orderName: o.orderName, customerId: o.customerId, boardValueCents: o.boardValueCents, orderValueCents: o.orderValueCents, currencyCode: o.currencyCode, attribution: o.attribution }));
+    b.order = b.orders[0] || null;
+    b.revenueCents = sb?.revenueCents || 0;
+  }
 
   // Collect IDs for live lookups
   const customerIds = new Set();
@@ -855,9 +865,12 @@ export default function BoardsPage() {
                           onClick={(e) => e.stopPropagation()}
                         >
                           {b.order.orderName}
+                          {b.orders.length > 1 && (
+                            <span style={{ color: "#6d7175", fontSize: "12px" }}> +{b.orders.length - 1} more</span>
+                          )}
                           <br />
                           <span style={{ color: "#6d7175", fontSize: "12px" }}>
-                            {formatCurrency(b.order.valueCents, b.order.currencyCode)}
+                            {formatCurrency(b.revenueCents, b.order.currencyCode)}
                           </span>
                         </a>
                       ) : (
