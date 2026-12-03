@@ -1395,3 +1395,12 @@ The compliance subscriptions in `shopify.app.toml` only exist after `shopify app
 
 - Offline: `npm run check:vote-variants`. A fake admin rejects bad variables like Shopify. Expect "All variants checks passed".
 - After `npm run test:vote`, run `npm run log`. Expect no `proxy.vote_page_variants` lines. If one appears, its `query` field names the call site (`group_join`, `board_items`, `group_preview`, `board_items_legacy`) and `code` the cause.
+
+## Design tokens (UI01)
+
+- Storefront: extensions/pvb-theme/assets/pvb-tokens.css, loaded by pvb-board.css (@import). Admin copy: app/styles/pvb-admin-tokens.css (loaded in app/routes/app.jsx). Keep both in sync.
+- Vote and results bundles include a slim token set (colours, glass, radius, spacing, fonts; light, dark, reduced transparency, no-backdrop-filter fallback) at the top of vote.css and results.css. The wishlist bundle (wishlist.css) carries the same slim token set. Abbir raised the wishlist limit from 22,000 B to 24,000 B (JS + CSS, now 23,172 B) for it.
+- Check: DevTools, Elements, :root shows --pvb-* values (light accent #7C341F).
+- Dark: DevTools, Rendering, Emulate prefers-color-scheme: dark (accent becomes #FFB5A0).
+- Reduced transparency: Rendering, Emulate prefers-reduced-transparency: reduce (glass becomes solid, blur none).
+- Existing pages must look unchanged; only pvb-ui-* classes use the tokens.

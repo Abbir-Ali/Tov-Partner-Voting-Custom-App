@@ -1,0 +1,130 @@
+/* PVB design tokens (Stitch). Tokens only: no rule here styles an element.
+   Light is the default. Dark follows the OS, or class "dark" / data-theme="dark" on the page.
+   Same file is bundled into the vote, results and wishlist pages.
+   Copy for the admin: app/styles/pvb-admin-tokens.css (keep both in sync). */
+
+:root{
+  --pvb-accent:#7C341F;--pvb-on-accent:#FFFFFF;--pvb-accent-hover:#662816;--pvb-accent-pressed:#521E0F;
+  --pvb-accent-tint:#F5E3DC;--pvb-on-accent-tint:#5A1B08;
+  --pvb-bg:#F5F1ED;--pvb-surface:#F9F6F3;--pvb-surface-low:#F4F0EC;--pvb-surface-high:#FFFFFF;
+  --pvb-text:#221A18;--pvb-text-2:#54433E;--pvb-text-muted:#7A6A65;--pvb-divider:#DED5D0;
+  --pvb-love:#1F6B4E;--pvb-love-tint:#E3F2EC;--pvb-love-on-tint:#134733;
+  --pvb-maybe:#8A611C;--pvb-maybe-tint:#F7EEDB;--pvb-maybe-on-tint:#5E400E;
+  --pvb-not-for-us:#8C4A4A;--pvb-not-for-us-tint:#F5E4E4;--pvb-not-for-us-on-tint:#612E2E;
+  --pvb-success:#1F6B4E;--pvb-success-tint:#E3F2EC;--pvb-warning:#946316;--pvb-warning-tint:#F7EEDB;
+  --pvb-error:#A63333;--pvb-error-tint:#F8E1E1;--pvb-info:#2B5B7A;--pvb-info-tint:#E1EEF5;
+  --pvb-ambient-1:#EAD9CF;--pvb-ambient-2:#DCE4DF;--pvb-ambient-3:#E7DFD3;
+  --pvb-glass-subtle-bg:rgba(255,255,255,.55);--pvb-glass-subtle-blur:blur(16px);--pvb-glass-subtle-fallback:#F4F0EC;
+  --pvb-glass-regular-bg:rgba(255,255,255,.65);--pvb-glass-regular-blur:blur(20px);--pvb-glass-regular-fallback:#F9F6F3;
+  --pvb-glass-strong-bg:rgba(255,255,255,.78);--pvb-glass-strong-blur:blur(24px);--pvb-glass-strong-fallback:#FFFFFF;
+  --pvb-glass-subtle-border:rgba(255,255,255,.40);--pvb-glass-regular-border:rgba(255,255,255,.40);--pvb-glass-strong-border:rgba(255,255,255,.50);
+  --pvb-hairline:rgba(34,26,24,.06);
+  --pvb-ghost-hover:rgba(0,0,0,.05);--pvb-input-bg:rgba(255,255,255,.7);--pvb-backdrop:rgba(34,26,24,.35);
+  --pvb-shadow-subtle:0 8px 24px -6px rgba(34,26,24,.06);
+  --pvb-shadow-card:0 12px 36px -8px rgba(34,26,24,.08);
+  --pvb-shadow-modal:0 24px 56px -12px rgba(34,26,24,.14);
+  /* Type */
+  --pvb-font-heading:Gelasio,Georgia,serif;
+  --pvb-font-body:"PT Sans",Helvetica,Arial,sans-serif;
+  --pvb-fs-display:48px;--pvb-lh-display:54px;--pvb-fw-display:600;--pvb-ls-display:-.5px;
+  --pvb-fs-h1:36px;--pvb-lh-h1:44px;--pvb-fw-h1:600;--pvb-ls-h1:-.35px;
+  --pvb-fs-h2:28px;--pvb-lh-h2:34px;--pvb-fw-h2:500;--pvb-ls-h2:-.2px;
+  --pvb-fs-h3:22px;--pvb-lh-h3:28px;--pvb-fw-h3:700;--pvb-ls-h3:-.1px;
+  --pvb-fs-h4:18px;--pvb-lh-h4:24px;--pvb-fw-h4:700;--pvb-ls-h4:0;
+  --pvb-fs-body-lg:17px;--pvb-lh-body-lg:26px;--pvb-fw-body-lg:400;--pvb-ls-body-lg:0;
+  --pvb-fs-body-md:15px;--pvb-lh-body-md:22px;--pvb-fw-body-md:400;--pvb-ls-body-md:0;
+  --pvb-fs-body-sm:13px;--pvb-lh-body-sm:19px;--pvb-fw-body-sm:400;--pvb-ls-body-sm:0;
+  --pvb-fs-label:13px;--pvb-lh-label:18px;--pvb-fw-label:700;--pvb-ls-label:.1px;
+  --pvb-fs-caption:12px;--pvb-lh-caption:16px;--pvb-fw-caption:400;--pvb-ls-caption:.1px;
+  --pvb-fs-eyebrow:11px;--pvb-lh-eyebrow:14px;--pvb-fw-eyebrow:700;--pvb-ls-eyebrow:1.2px;
+  --pvb-fs-price:16px;--pvb-lh-price:20px;--pvb-fw-price:700;--pvb-ls-price:0;
+  --pvb-fs-kpi:32px;--pvb-lh-kpi:36px;--pvb-fw-kpi:600;--pvb-ls-kpi:-.3px;
+  /* Radius */
+  --pvb-radius-sm:8px;--pvb-radius:14px;--pvb-radius-lg:20px;--pvb-radius-pill:9999px;
+  /* Spacing (4px base) */
+  --pvb-space-1:4px;--pvb-space-2:8px;--pvb-space-3:12px;--pvb-space-4:16px;--pvb-space-5:20px;
+  --pvb-space-6:24px;--pvb-space-8:32px;--pvb-space-10:40px;--pvb-space-12:48px;--pvb-space-16:64px;
+  /* Layout */
+  --pvb-container:1280px;--pvb-margin:16px;--pvb-gutter:16px;
+  /* Motion */
+  --pvb-dur-state:140ms;--pvb-ease-state:cubic-bezier(.2,0,0,1);
+  --pvb-dur-enter:280ms;--pvb-ease-enter:cubic-bezier(.16,1,.3,1);
+  --pvb-dur-exit:180ms;--pvb-ease-exit:cubic-bezier(.4,0,1,1);
+  --pvb-dur-swipe:360ms;--pvb-ease-swipe:cubic-bezier(.22,1,.36,1);
+  --pvb-dur-flip:420ms;--pvb-ease-flip:cubic-bezier(.34,1.25,.64,1);
+  --pvb-dur-heart:260ms;--pvb-ease-heart:cubic-bezier(.34,1.56,.64,1);
+  --pvb-focus:0 0 0 2px var(--pvb-bg),0 0 0 4px var(--pvb-accent);
+}
+
+@media (min-width:640px){:root{--pvb-margin:24px;--pvb-gutter:20px}}
+@media (min-width:1024px){:root{--pvb-margin:32px;--pvb-gutter:24px}}
+
+@media (prefers-color-scheme:dark){
+  :root{
+  --pvb-accent:#FFB5A0;--pvb-on-accent:#4A1506;--pvb-accent-hover:#FFC8B8;--pvb-accent-pressed:#F59E87;
+  --pvb-accent-tint:#5A2414;--pvb-on-accent-tint:#FFDBD1;
+  --pvb-bg:#161312;--pvb-surface:#221D1C;--pvb-surface-low:#1D1918;--pvb-surface-high:#302A28;
+  --pvb-text:#F2ECE9;--pvb-text-2:#CBBFB9;--pvb-text-muted:#9C8E89;--pvb-divider:#3D3532;
+  --pvb-love-tint:#19382C;--pvb-love-on-tint:#9CE0C4;
+  --pvb-maybe-tint:#3B2E17;--pvb-maybe-on-tint:#F2CFA0;
+  --pvb-not-for-us-tint:#3D2424;--pvb-not-for-us-on-tint:#F0B6B6;
+  --pvb-success-tint:#19382C;--pvb-warning-tint:#3B2E17;
+  --pvb-error:#F29999;--pvb-error-tint:#422020;--pvb-info-tint:#1B3242;
+  --pvb-ambient-1:#33211B;--pvb-ambient-2:#1C2925;--pvb-ambient-3:#2B251E;
+  --pvb-glass-subtle-bg:rgba(28,24,23,.42);--pvb-glass-subtle-fallback:#201C1B;
+  --pvb-glass-regular-bg:rgba(32,27,26,.52);--pvb-glass-regular-fallback:#262120;
+  --pvb-glass-strong-bg:rgba(38,32,30,.68);--pvb-glass-strong-fallback:#2E2826;
+  --pvb-glass-subtle-border:rgba(255,255,255,.10);--pvb-glass-regular-border:rgba(255,255,255,.12);--pvb-glass-strong-border:rgba(255,255,255,.16);
+  --pvb-hairline:transparent;
+  --pvb-ghost-hover:rgba(255,255,255,.08);--pvb-input-bg:#1D1918;--pvb-backdrop:rgba(0,0,0,.55);
+  --pvb-shadow-subtle:0 8px 24px -6px rgba(0,0,0,.35);
+  --pvb-shadow-card:0 16px 40px -8px rgba(0,0,0,.45);
+  --pvb-shadow-modal:0 24px 56px -12px rgba(0,0,0,.60);
+  }
+}
+
+:root.dark,[data-theme="dark"]{
+  --pvb-accent:#FFB5A0;--pvb-on-accent:#4A1506;--pvb-accent-hover:#FFC8B8;--pvb-accent-pressed:#F59E87;
+  --pvb-accent-tint:#5A2414;--pvb-on-accent-tint:#FFDBD1;
+  --pvb-bg:#161312;--pvb-surface:#221D1C;--pvb-surface-low:#1D1918;--pvb-surface-high:#302A28;
+  --pvb-text:#F2ECE9;--pvb-text-2:#CBBFB9;--pvb-text-muted:#9C8E89;--pvb-divider:#3D3532;
+  --pvb-love-tint:#19382C;--pvb-love-on-tint:#9CE0C4;
+  --pvb-maybe-tint:#3B2E17;--pvb-maybe-on-tint:#F2CFA0;
+  --pvb-not-for-us-tint:#3D2424;--pvb-not-for-us-on-tint:#F0B6B6;
+  --pvb-success-tint:#19382C;--pvb-warning-tint:#3B2E17;
+  --pvb-error:#F29999;--pvb-error-tint:#422020;--pvb-info-tint:#1B3242;
+  --pvb-ambient-1:#33211B;--pvb-ambient-2:#1C2925;--pvb-ambient-3:#2B251E;
+  --pvb-glass-subtle-bg:rgba(28,24,23,.42);--pvb-glass-subtle-fallback:#201C1B;
+  --pvb-glass-regular-bg:rgba(32,27,26,.52);--pvb-glass-regular-fallback:#262120;
+  --pvb-glass-strong-bg:rgba(38,32,30,.68);--pvb-glass-strong-fallback:#2E2826;
+  --pvb-glass-subtle-border:rgba(255,255,255,.10);--pvb-glass-regular-border:rgba(255,255,255,.12);--pvb-glass-strong-border:rgba(255,255,255,.16);
+  --pvb-hairline:transparent;
+  --pvb-ghost-hover:rgba(255,255,255,.08);--pvb-input-bg:#1D1918;--pvb-backdrop:rgba(0,0,0,.55);
+  --pvb-shadow-subtle:0 8px 24px -6px rgba(0,0,0,.35);
+  --pvb-shadow-card:0 16px 40px -8px rgba(0,0,0,.45);
+  --pvb-shadow-modal:0 24px 56px -12px rgba(0,0,0,.60);
+}
+
+/* Solid colours when transparency is reduced or backdrop-filter is missing.
+   Must stay after the dark blocks. */
+@media (prefers-reduced-transparency:reduce){
+  :root,:root.dark,[data-theme="dark"]{
+    --pvb-glass-subtle-bg:var(--pvb-glass-subtle-fallback);--pvb-glass-subtle-blur:none;
+    --pvb-glass-regular-bg:var(--pvb-glass-regular-fallback);--pvb-glass-regular-blur:none;
+    --pvb-glass-strong-bg:var(--pvb-glass-strong-fallback);--pvb-glass-strong-blur:none;
+  }
+}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  :root,:root.dark,[data-theme="dark"]{
+    --pvb-glass-subtle-bg:var(--pvb-glass-subtle-fallback);--pvb-glass-subtle-blur:none;
+    --pvb-glass-regular-bg:var(--pvb-glass-regular-fallback);--pvb-glass-regular-blur:none;
+    --pvb-glass-strong-bg:var(--pvb-glass-strong-fallback);--pvb-glass-strong-blur:none;
+  }
+}
+
+@media (prefers-reduced-motion:reduce){
+  :root,:root.dark,[data-theme="dark"]{
+    --pvb-dur-state:.01ms;--pvb-dur-enter:.01ms;--pvb-dur-exit:.01ms;
+    --pvb-dur-swipe:.01ms;--pvb-dur-flip:.01ms;--pvb-dur-heart:.01ms;
+  }
+}
