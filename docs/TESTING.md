@@ -1346,3 +1346,23 @@ Events `Added to Wishlist` and `Wishlist Shared` go to Klaviyo when Settings, No
 3. In Klaviyo, open Analytics, Metrics. `Added to Wishlist` appears for the test profile with product title, URL, image, price and list name (allow a minute).
 4. Open https://abbir-official-dev-store.myshopify.com/apps/board/wishlist, set a list to public (Share List). `Wishlist Shared` appears with list name, item count and share URL.
 5. Turn notifications off and save another piece: no new event.
+
+
+## Wishlist Alerts (H15b)
+
+Klaviyo events `Price Drop`, `Back In Stock` and `Low Stock` go to shoppers who saved the piece. They need Settings, Wishlist Alerts on, Notifications on and a Klaviyo key. Thresholds and cooldown are set in Settings, General, Wishlist Alerts (defaults: 10 percent, 5 units, 7 days). Alerts are off by default.
+
+Rules: the first webhook for a saved variant only records a baseline (`lastPrice`, `lastQty` inside the `savers` JSON of `pvb_product_savers`) and sends nothing. A saver inside the cooldown gets nothing. Low Stock needs a quantity above 0 (sold out is not low). At most 50 sends per webhook; the rest are picked up on the next change.
+
+### Check script
+- `npm run check:alerts`: offline, injected deps. Covers threshold edges, baseline-only first call, cooldown, back in stock, low stock, no double send, the 50 cap and no email or customer id in logs. Expect `43 passed, 0 failed`.
+
+### Browser steps (after Abbir runs the Shopify app deploy)
+The new scope `read_inventory` and the two webhooks (`products/update`, `inventory_levels/update`) only exist after `shopify app deploy`. Approve the new scope in the admin when prompted.
+1. Settings, General: turn on Send wishlist alerts, save. Notifications on and your own Klaviyo key connected.
+2. On https://abbir-official-dev-store.myshopify.com log in as the test customer and save a piece with the heart.
+3. In the Shopify admin, edit that product once without a real change (for example save the same price). This records the baseline. No alert is expected.
+4. Lower the variant price by at least 10 percent and save. Run `npm run log`: expect `wishlist_alerts.done` with `alerts: 1, sent: 1`. In Klaviyo, `Price Drop` appears with product title, variant title, URL, image, old and new price.
+5. Set the variant inventory to 0, then to 10 (wait for the first change to register). Expect `Back In Stock` with old and new quantity.
+6. Set the inventory to 5 or less from above 5. Expect `Low Stock`. Within the cooldown no second alert is sent.
+7. Logs hold counts and codes only: `wishlist_alerts.done`, `wishlist_alerts.capped`, `wishlist_alerts.failed`. No email or customer id.

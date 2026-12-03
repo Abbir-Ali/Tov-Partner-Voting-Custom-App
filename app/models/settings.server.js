@@ -107,6 +107,11 @@ function getDefaultSettings() {
     // Smart Save: off until the merchant turns it on
     smartSaveEnabled: false,
     smartSaveThreshold: 3,
+    // Wishlist alerts: off until the merchant turns them on
+    wishlistAlertsEnabled: false,
+    priceDropMinPercent: 10,
+    lowStockThreshold: 5,
+    alertCooldownDays: 7,
     // Storefront sync fields
     storefrontSyncedVersion: null,
     storefrontSyncedAt: null,
@@ -330,6 +335,16 @@ export function validateGeneralSettings(input) {
   }
   if (input.smartSaveThreshold !== undefined) {
     data.smartSaveThreshold = validateInt("smartSaveThreshold", input.smartSaveThreshold, LIMITS.smartSaveThreshold);
+  }
+
+  // Wishlist alerts
+  if (input.wishlistAlertsEnabled !== undefined) {
+    data.wishlistAlertsEnabled = parseBool(input.wishlistAlertsEnabled);
+  }
+  for (const key of ["priceDropMinPercent", "lowStockThreshold", "alertCooldownDays"]) {
+    if (input[key] !== undefined) {
+      data[key] = validateInt(key, input[key], LIMITS[key]);
+    }
   }
 
   const tag = String(input.excludeTag ?? "").trim();

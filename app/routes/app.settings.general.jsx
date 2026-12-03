@@ -23,6 +23,10 @@ export const loader = async ({ request }) => {
     wishlistMaxItems: settings.wishlistMaxItems,
     smartSaveEnabled: settings.smartSaveEnabled,
     smartSaveThreshold: settings.smartSaveThreshold,
+    wishlistAlertsEnabled: settings.wishlistAlertsEnabled,
+    priceDropMinPercent: settings.priceDropMinPercent,
+    lowStockThreshold: settings.lowStockThreshold,
+    alertCooldownDays: settings.alertCooldownDays,
   };
 };
 
@@ -42,6 +46,10 @@ export const action = async ({ request }) => {
     wishlistMaxItems: formData.get("wishlistMaxItems"),
     smartSaveEnabled: formData.get("smartSaveEnabled"),
     smartSaveThreshold: formData.get("smartSaveThreshold"),
+    wishlistAlertsEnabled: formData.get("wishlistAlertsEnabled"),
+    priceDropMinPercent: formData.get("priceDropMinPercent"),
+    lowStockThreshold: formData.get("lowStockThreshold"),
+    alertCooldownDays: formData.get("alertCooldownDays"),
   };
 
   const { data, errors } = validateGeneralSettings(input);
@@ -208,6 +216,57 @@ export default function GeneralSettings() {
                 value={String(settings.smartSaveThreshold)}
                 error={errors.smartSaveThreshold}
                 help-text="Product page visits by the same shopper, at least 30 minutes apart. Between 2 and 10."
+              />
+            </div>
+          </div>
+        </s-section>
+
+        <s-section>
+          <div className="pvb-settings-layout">
+            <div className="pvb-settings-help">
+              <h3>Wishlist Alerts</h3>
+              <p>
+                Email shoppers when a piece on their wishlist drops in price,
+                comes back in stock or runs low. Alerts go out through Klaviyo
+                and need Notifications on. The same shopper gets at most one
+                alert per piece in the cooldown period.
+              </p>
+            </div>
+            <div className="pvb-settings-fields">
+              <s-switch
+                label="Send wishlist alerts"
+                name="wishlistAlertsEnabled"
+                checked={settings.wishlistAlertsEnabled || undefined}
+              />
+              <s-number-field
+                label="Smallest price drop (%)"
+                name="priceDropMinPercent"
+                min={LIMITS.priceDropMinPercent[0]}
+                max={LIMITS.priceDropMinPercent[1]}
+                step={1}
+                value={String(settings.priceDropMinPercent)}
+                error={errors.priceDropMinPercent}
+                help-text="A price drop smaller than this sends nothing. Between 1 and 90."
+              />
+              <s-number-field
+                label="Low stock at or below"
+                name="lowStockThreshold"
+                min={LIMITS.lowStockThreshold[0]}
+                max={LIMITS.lowStockThreshold[1]}
+                step={1}
+                value={String(settings.lowStockThreshold)}
+                error={errors.lowStockThreshold}
+                help-text="Units left when the Low Stock alert goes out. Between 1 and 100."
+              />
+              <s-number-field
+                label="Days between alerts"
+                name="alertCooldownDays"
+                min={LIMITS.alertCooldownDays[0]}
+                max={LIMITS.alertCooldownDays[1]}
+                step={1}
+                value={String(settings.alertCooldownDays)}
+                error={errors.alertCooldownDays}
+                help-text="Wait time before the same shopper can get another alert. Between 1 and 90."
               />
             </div>
           </div>

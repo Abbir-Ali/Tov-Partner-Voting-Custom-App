@@ -534,7 +534,7 @@ export async function retryFailedNotifications(shop) {
 // Controlled by the Notifications toggle and the Klaviyo key. Fire and forget.
 // ---------------------------------------------------------------------------
 
-export const WISHLIST_METRICS = ["Added to Wishlist", "Wishlist Shared"];
+export const WISHLIST_METRICS = ["Added to Wishlist", "Wishlist Shared", "Price Drop", "Back In Stock", "Low Stock"];
 
 /**
  * Sends one wishlist event to Klaviyo. Never throws. Logs codes only.
@@ -592,7 +592,7 @@ export function safeReason(err) {
   }
 }
 
-async function lookupCustomerEmail(admin, customerGid) {
+export async function lookupCustomerEmail(admin, customerGid) {
   const data = await gql(admin, "query CustomerEmail($id: ID!) { customer(id: $id) { email } }", { id: customerGid });
   return data?.customer?.email || "";
 }

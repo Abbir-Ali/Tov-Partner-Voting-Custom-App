@@ -7,7 +7,7 @@ name = "Partner Voting Board"
 
 [access_scopes]
 # Learn more at https://shopify.dev/docs/apps/tools/cli/configuration#access_scopes
-scopes = "read_products,write_app_proxy,write_pixels,read_customer_events,read_orders,read_customers,write_customers,read_metaobject_definitions,write_metaobject_definitions,read_metaobjects,write_metaobjects"
+scopes = "read_products,write_app_proxy,write_pixels,read_customer_events,read_orders,read_customers,write_customers,read_metaobject_definitions,write_metaobject_definitions,read_metaobjects,write_metaobjects,read_inventory"
 
 [app_proxy]
 url = "/proxy"
@@ -28,6 +28,14 @@ api_version = "2026-10"
   [[webhooks.subscriptions]]
   uri = "/webhooks/orders/create"
   topics = [ "orders/create" ]
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/products/update"
+  topics = [ "products/update" ]
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/inventory-levels/update"
+  topics = [ "inventory_levels/update" ]
 
 [auth]
 redirect_urls = [ "https://example.com/api/auth" ]
@@ -206,6 +214,26 @@ description = "Save pieces automatically after repeat product page visits (defau
 name = "Smart Save Threshold"
 type = "number_integer"
 description = "Product page visits before Smart Save saves the piece (2-10, default 3)"
+
+[metaobjects.app.pvb_settings.fields.wishlist_alerts_enabled]
+name = "Wishlist Alerts Enabled"
+type = "boolean"
+description = "Send price drop, back in stock and low stock events (default off)"
+
+[metaobjects.app.pvb_settings.fields.price_drop_min_percent]
+name = "Price Drop Min Percent"
+type = "number_integer"
+description = "Smallest price drop that sends an alert (1-90, default 10)"
+
+[metaobjects.app.pvb_settings.fields.low_stock_threshold]
+name = "Low Stock Threshold"
+type = "number_integer"
+description = "Quantity at or below which a Low Stock alert is sent (1-100, default 5)"
+
+[metaobjects.app.pvb_settings.fields.alert_cooldown_days]
+name = "Alert Cooldown Days"
+type = "number_integer"
+description = "Days before the same saver can get another alert (1-90, default 7)"
 
 # -----------------------------------------------------------------------------
 # pvb_board: One entry per board, handle = shareToken
@@ -507,7 +535,7 @@ required = true
 [metaobjects.app.pvb_product_savers.fields.savers]
 name = "Savers"
 type = "json"
-description = "Savers: [{customerId, variantId, savedAt}]"
+description = "Savers: [{customerId, variantId, savedAt, lastPrice, lastQty, lastAlertAt}]"
 
 [metaobjects.app.pvb_product_savers.fields.last_price]
 name = "Last Price"
