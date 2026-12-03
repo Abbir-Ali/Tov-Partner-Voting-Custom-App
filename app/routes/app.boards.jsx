@@ -283,26 +283,8 @@ function buildReasonOptions(reasonChips) {
 /* eslint-disable react/prop-types */
 // Status badge component
 function StatusBadge({ status, tone }) {
-  const toneColors = {
-    attention: { bg: "#FFF5E5", color: "#8A6116" },
-    success: { bg: "#E3F5E1", color: "#1F6B2C" },
-    info: { bg: "#E0F1FF", color: "#0B6CBF" },
-    neutral: { bg: "#F1F1F1", color: "#6D7175" },
-  };
-  const style = toneColors[tone] || toneColors.neutral;
-
   return (
-    <span
-      style={{
-        display: "inline-block",
-        padding: "2px 8px",
-        borderRadius: "4px",
-        fontSize: "12px",
-        fontWeight: 500,
-        background: style.bg,
-        color: style.color,
-      }}
-    >
+    <span className="pvb-brd-badge" data-tone={tone || "neutral"}>
       {status}
     </span>
   );
@@ -468,64 +450,103 @@ export default function BoardsPage() {
       </s-button>
 
       <style>{`
-        .pvb-summary-strip { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; margin-bottom: 8px; }
-        .pvb-data-age { display: flex; justify-content: flex-end; align-items: center; gap: 8px; font-size: 12px; color: #6d7175; margin-bottom: 16px; }
-        .pvb-board-name { font-size: 12px; color: #6d7175; margin-top: 2px; }
-        .pvb-summary-card { background: #fff; border: 1px solid #e1e3e5; border-radius: 8px; padding: 12px 16px; text-align: center; }
-        .pvb-summary-value { font-size: 24px; font-weight: 600; color: #202223; }
-        .pvb-summary-label { font-size: 12px; color: #6d7175; margin-top: 2px; }
-        .pvb-summary-range { font-size: 11px; color: #8c9196; margin-top: 4px; }
-        .pvb-tabs { display: flex; gap: 0; border-bottom: 1px solid #e1e3e5; margin-bottom: 16px; overflow-x: auto; }
-        .pvb-tab { padding: 12px 16px; font-size: 13px; color: #6d7175; cursor: pointer; border-bottom: 2px solid transparent; white-space: nowrap; background: none; border-top: none; border-left: none; border-right: none; }
-        .pvb-tab:hover { color: #202223; }
-        .pvb-tab[data-active="true"] { color: #202223; border-bottom-color: #485B59; font-weight: 600; background: #f6f6f7; }
-        .pvb-controls-row1 { display: flex; gap: 12px; margin-bottom: 12px; align-items: center; flex-wrap: wrap; }
-        .pvb-search { flex: 1; min-width: 0; }
-        .pvb-search-input { width: 100%; box-sizing: border-box; padding: 8px 12px 8px 36px; border: 1px solid #c9cccf; border-radius: 8px; font-size: 14px; height: 36px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='%236d7175'%3E%3Cpath d='M11.5 11.5L15 15M7 13A6 6 0 107 1a6 6 0 000 12z' stroke='%236d7175' stroke-width='1.5' fill='none'/%3E%3C/svg%3E") 12px center no-repeat; }
-        .pvb-controls-row2 { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; align-items: center; }
+        .pvb-brd-card { background: var(--pvb-glass-regular-bg); -webkit-backdrop-filter: var(--pvb-glass-regular-blur); backdrop-filter: var(--pvb-glass-regular-blur); border: 1px solid var(--pvb-glass-regular-border); box-shadow: var(--pvb-shadow-card), 0 0 0 1px var(--pvb-hairline); border-radius: var(--pvb-radius); }
+        .pvb-brd-page { font-family: var(--pvb-font-body); color: var(--pvb-text); }
+        .pvb-summary-strip { display: grid; grid-template-columns: repeat(6, 1fr); gap: var(--pvb-space-3); margin-bottom: var(--pvb-space-2); }
+        .pvb-brd-tile { padding: 12px 16px; display: flex; flex-direction: column; gap: 2px; text-align: left; min-width: 0; }
+        .pvb-brd-tile-label { font-size: var(--pvb-fs-caption); line-height: var(--pvb-lh-caption); color: var(--pvb-text-2); }
+        .pvb-brd-tile-value { font-family: var(--pvb-font-heading); font-size: var(--pvb-fs-h3); line-height: var(--pvb-lh-h3); font-weight: var(--pvb-fw-kpi); color: var(--pvb-text); font-variant-numeric: tabular-nums; }
+        .pvb-brd-tile-value[data-tone="voted"] { color: var(--pvb-love-on-tint); }
+        .pvb-brd-tile-value[data-tone="order"] { color: var(--pvb-accent); }
+        .pvb-brd-tile-value[data-tone="expired"] { color: var(--pvb-text-2); }
+        .pvb-brd-tile-range { font-size: var(--pvb-fs-caption); line-height: var(--pvb-lh-caption); color: var(--pvb-text-muted); }
+        .pvb-data-age { display: flex; justify-content: flex-end; align-items: center; gap: var(--pvb-space-2); font-size: var(--pvb-fs-caption); line-height: var(--pvb-lh-caption); color: var(--pvb-text-muted); margin-bottom: var(--pvb-space-4); }
+        .pvb-board-name { font-size: var(--pvb-fs-caption); line-height: var(--pvb-lh-caption); color: var(--pvb-text-muted); margin-top: 2px; }
+        .pvb-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: var(--pvb-space-4); }
+        .pvb-tab { min-height: 32px; padding: 6px 12px; font-family: var(--pvb-font-body); font-size: var(--pvb-fs-label); line-height: var(--pvb-lh-label); font-weight: var(--pvb-fw-label); color: var(--pvb-text-2); cursor: pointer; white-space: nowrap; border-radius: var(--pvb-radius-pill); background: var(--pvb-glass-regular-bg); -webkit-backdrop-filter: var(--pvb-glass-regular-blur); backdrop-filter: var(--pvb-glass-regular-blur); border: 1px solid var(--pvb-glass-regular-border); transition: color var(--pvb-dur-state) var(--pvb-ease-state), background-color var(--pvb-dur-state) var(--pvb-ease-state); }
+        .pvb-tab:hover { color: var(--pvb-text); background-image: linear-gradient(var(--pvb-ghost-hover), var(--pvb-ghost-hover)); }
+        .pvb-tab:focus-visible { outline: none; box-shadow: var(--pvb-focus); }
+        .pvb-tab[data-active="true"] { background: var(--pvb-accent); background-image: none; color: var(--pvb-on-accent); border-color: transparent; box-shadow: var(--pvb-shadow-subtle); }
+        .pvb-brd-controls { padding: 12px; display: flex; flex-direction: column; gap: 10px; margin-bottom: var(--pvb-space-3); }
+        .pvb-controls-row1 { display: flex; gap: var(--pvb-space-3); align-items: center; flex-wrap: wrap; }
+        .pvb-search { flex: 1; min-width: 200px; position: relative; margin: 0; }
+        .pvb-search::before { content: ""; position: absolute; left: 12px; top: 50%; width: 16px; height: 16px; margin-top: -8px; background-color: var(--pvb-text-muted); pointer-events: none; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Cpath d='M11.5 11.5L15 15M7 13A6 6 0 107 1a6 6 0 000 12z' stroke='black' stroke-width='1.5' fill='none'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Cpath d='M11.5 11.5L15 15M7 13A6 6 0 107 1a6 6 0 000 12z' stroke='black' stroke-width='1.5' fill='none'/%3E%3C/svg%3E") center / contain no-repeat; }
+        .pvb-search-input { width: 100%; box-sizing: border-box; height: 36px; padding: 8px 12px 8px 36px; font-family: var(--pvb-font-body); font-size: var(--pvb-fs-body-sm); line-height: var(--pvb-lh-body-sm); color: var(--pvb-text); background: var(--pvb-input-bg); border: 1px solid var(--pvb-divider); border-radius: var(--pvb-radius-sm); }
+        .pvb-search-input::placeholder { color: var(--pvb-text-muted); }
+        .pvb-search-input:focus { outline: none; border-color: var(--pvb-accent); box-shadow: var(--pvb-focus); }
+        .pvb-controls-row2 { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
         .pvb-sort-wrapper { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
-        .pvb-sort-label { font-size: 13px; color: #6d7175; }
-        .pvb-sort-select { padding: 8px 32px 8px 10px; border: 1px solid #c9cccf; border-radius: 8px; font-size: 14px; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='%236d7175'%3E%3Cpath d='M2 4l4 4 4-4'/%3E%3C/svg%3E") right 10px center no-repeat; height: 36px; min-width: 140px; box-sizing: border-box; appearance: none; cursor: pointer; }
-        .pvb-filter-select { padding: 6px 24px 6px 10px; border: 1px solid #c9cccf; border-radius: 6px; font-size: 13px; background: #fff; height: 32px; min-width: 90px; }
-        .pvb-filters { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-        .pvb-filter-pill { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border: 1px solid #d3d3d3; border-radius: 16px; font-size: 12px; color: #202223; background: #f6f6f7; }
-        .pvb-filter-clear { background: none; border: none; cursor: pointer; font-size: 14px; color: #6d7175; padding: 0 2px; }
-        .pvb-clear-all { font-size: 12px; color: #485B59; cursor: pointer; background: none; border: none; text-decoration: underline; }
-        .pvb-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-        .pvb-table th { text-align: left; padding: 12px 8px; border-bottom: 1px solid #e1e3e5; color: #6d7175; font-weight: 500; }
-        .pvb-table td { padding: 12px 8px; border-bottom: 1px solid #e1e3e5; color: #202223; }
-        .pvb-table tr:hover { background: #f9fafb; cursor: pointer; }
-        .pvb-table a { color: #485B59; text-decoration: none; }
-        .pvb-table a:hover { text-decoration: underline; }
-        .pvb-date-link { font-weight: 500; }
+        .pvb-sort-label { font-size: var(--pvb-fs-caption); line-height: var(--pvb-lh-caption); color: var(--pvb-text-2); }
+        .pvb-sort-select, .pvb-filter-select { appearance: none; -webkit-appearance: none; color-scheme: light dark; box-sizing: border-box; font-family: var(--pvb-font-body); color: var(--pvb-text); background-color: var(--pvb-input-bg); border: 1px solid var(--pvb-divider); border-radius: var(--pvb-radius-pill); cursor: pointer; background-image: linear-gradient(45deg, transparent 50%, var(--pvb-text-muted) 50%), linear-gradient(135deg, var(--pvb-text-muted) 50%, transparent 50%); background-position: calc(100% - 15px) 50%, calc(100% - 10px) 50%; background-size: 5px 5px, 5px 5px; background-repeat: no-repeat; transition: border-color var(--pvb-dur-state) var(--pvb-ease-state); }
+        .pvb-sort-select:hover, .pvb-filter-select:hover { border-color: var(--pvb-text-muted); }
+        .pvb-sort-select:focus-visible, .pvb-filter-select:focus-visible { outline: none; box-shadow: var(--pvb-focus); border-color: var(--pvb-accent); }
+        .pvb-sort-select { height: 36px; min-width: 140px; padding: 4px 28px 4px 12px; font-size: var(--pvb-fs-body-sm); line-height: var(--pvb-lh-body-sm); }
+        .pvb-filter-select { height: 32px; min-width: 90px; padding: 4px 28px 4px 12px; font-size: var(--pvb-fs-caption); line-height: var(--pvb-lh-caption); }
+        .pvb-filter-select[data-active="true"] { border-color: var(--pvb-accent); color: var(--pvb-accent); }
+        .pvb-filters { display: flex; gap: var(--pvb-space-2); flex-wrap: wrap; align-items: center; margin-bottom: var(--pvb-space-3); }
+        .pvb-filter-pill { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border: none; border-radius: var(--pvb-radius-pill); font-size: var(--pvb-fs-caption); line-height: var(--pvb-lh-caption); color: var(--pvb-on-accent-tint); background: var(--pvb-accent-tint); }
+        .pvb-filter-clear { min-width: 24px; min-height: 24px; background: none; border: none; border-radius: var(--pvb-radius-pill); cursor: pointer; font-size: 14px; color: var(--pvb-on-accent-tint); padding: 0 2px; transition: color var(--pvb-dur-state) var(--pvb-ease-state); }
+        .pvb-filter-clear:hover { color: var(--pvb-accent); }
+        .pvb-filter-clear:focus-visible, .pvb-clear-all:focus-visible { outline: none; box-shadow: var(--pvb-focus); }
+        .pvb-clear-all { font-family: var(--pvb-font-body); font-size: var(--pvb-fs-label); line-height: var(--pvb-lh-label); font-weight: var(--pvb-fw-label); color: var(--pvb-accent); cursor: pointer; background: none; border: none; border-radius: 4px; padding: 2px 4px; }
+        .pvb-clear-all:hover { color: var(--pvb-accent-hover); text-decoration: underline; }
+        .pvb-clear-all:active { color: var(--pvb-accent-pressed); }
+        .pvb-brd-scroll { overflow-x: auto; border-radius: var(--pvb-radius); }
+        .pvb-brd-tablecard { overflow: hidden; }
+        .pvb-table { width: 100%; border-collapse: collapse; font-family: var(--pvb-font-body); font-size: var(--pvb-fs-body-sm); line-height: var(--pvb-lh-body-sm); font-variant-numeric: tabular-nums; }
+        .pvb-table thead { background: var(--pvb-glass-subtle-bg); }
+        .pvb-table th { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--pvb-divider); color: var(--pvb-text-2); font-size: var(--pvb-fs-label); line-height: var(--pvb-lh-label); font-weight: var(--pvb-fw-label); }
+        .pvb-table td { padding: 12px; border-bottom: 1px solid var(--pvb-divider); color: var(--pvb-text); vertical-align: middle; height: 56px; box-sizing: border-box; }
+        .pvb-table th:first-child, .pvb-table td:first-child, .pvb-table th:last-child, .pvb-table td:last-child { padding-left: 16px; padding-right: 16px; }
+        .pvb-table tbody tr:last-child td { border-bottom: none; }
+        .pvb-table tbody tr { transition: background-color var(--pvb-dur-state) var(--pvb-ease-state); }
+        .pvb-table tbody tr:hover { background: var(--pvb-ghost-hover); cursor: pointer; }
+        .pvb-table th.pvb-col-end, .pvb-table td.pvb-col-end { text-align: right; }
+        .pvb-table a { color: var(--pvb-text); text-decoration: none; border-radius: 4px; }
+        .pvb-table a:hover { color: var(--pvb-accent); text-decoration: underline; }
+        .pvb-table a:focus-visible { outline: none; box-shadow: var(--pvb-focus); }
+        .pvb-table a.pvb-order-link { color: var(--pvb-accent); font-weight: 700; }
+        .pvb-date-link { font-weight: 700; }
+        .pvb-order-sub { color: var(--pvb-text-muted); font-size: var(--pvb-fs-caption); line-height: var(--pvb-lh-caption); font-weight: 400; }
+        .pvb-pieces-cell { display: flex; align-items: center; gap: var(--pvb-space-2); }
         .pvb-thumbnails { display: flex; gap: 4px; }
-        .pvb-thumb { width: 32px; height: 32px; border-radius: 4px; object-fit: cover; border: 1px solid #e1e3e5; }
-        .pvb-thumb-more { width: 32px; height: 32px; border-radius: 4px; background: #f6f6f7; display: flex; align-items: center; justify-content: center; font-size: 11px; color: #6d7175; }
+        .pvb-thumb { width: 28px; height: 28px; border-radius: var(--pvb-radius-sm); object-fit: cover; border: 1px solid var(--pvb-divider); }
+        .pvb-thumb-more { width: 28px; height: 28px; border-radius: var(--pvb-radius-sm); background: var(--pvb-surface-low); display: flex; align-items: center; justify-content: center; font-size: 11px; color: var(--pvb-text-muted); }
         .pvb-votes { display: flex; flex-direction: column; gap: 2px; }
-        .pvb-votes-loved { color: #485B59; font-weight: 500; }
-        .pvb-votes-other { color: #6d7175; font-size: 12px; }
-        .pvb-expiry-urgent { color: #A40713; font-weight: 500; }
-        .pvb-guest { color: #6d7175; font-style: italic; }
-        .pvb-voters { display: flex; align-items: center; gap: 8px; }
+        .pvb-votes-loved { color: var(--pvb-love); font-weight: 700; }
+        .pvb-votes-other { color: var(--pvb-text-muted); font-size: var(--pvb-fs-caption); line-height: var(--pvb-lh-caption); }
+        .pvb-votes-none { color: var(--pvb-text-muted); }
+        .pvb-expiry-urgent { color: var(--pvb-maybe); font-weight: 700; }
+        .pvb-expiry { color: var(--pvb-text-muted); font-size: var(--pvb-fs-caption); line-height: var(--pvb-lh-caption); }
+        .pvb-guest { color: var(--pvb-text-muted); font-style: italic; }
+        .pvb-voters { display: flex; align-items: center; gap: var(--pvb-space-2); }
         .pvb-voter-faces { display: flex; }
-        .pvb-voter-face { width: 20px; height: 20px; border-radius: 50%; border: 2px solid #fff; margin-left: -6px; overflow: hidden; }
+        .pvb-voter-face { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--pvb-surface-high); margin-left: -6px; overflow: hidden; box-sizing: border-box; }
         .pvb-voter-face:first-child { margin-left: 0; }
-        .pvb-voter-face[data-done="true"] { box-shadow: 0 0 0 2px #485B59; }
+        .pvb-voter-face[data-done="true"] { box-shadow: 0 0 0 2px var(--pvb-love); }
         .pvb-voter-face[data-done="false"] { opacity: 0.5; }
-        .pvb-voter-summary { font-size: 11px; color: #6d7175; white-space: nowrap; }
-        .pvb-badge-prices-hidden { display: inline-block; margin-left: 6px; padding: 2px 6px; border-radius: 4px; font-size: 11px; background: #F1F1F1; color: #6D7175; }
-        .pvb-pagination { display: flex; justify-content: space-between; align-items: center; padding: 16px 0; }
-        .pvb-pagination-info { font-size: 13px; color: #6d7175; }
-        .pvb-pagination-btns { display: flex; gap: 8px; }
-        .pvb-empty { text-align: center; padding: 48px 24px; color: #6d7175; }
-        .pvb-empty-title { font-size: 15px; font-weight: 500; color: #202223; margin-bottom: 8px; }
+        .pvb-voter-summary { font-size: var(--pvb-fs-caption); line-height: var(--pvb-lh-caption); color: var(--pvb-text-muted); white-space: nowrap; }
+        .pvb-brd-badge { display: inline-block; padding: 2px 10px; border-radius: var(--pvb-radius-pill); font-size: var(--pvb-fs-caption); line-height: var(--pvb-lh-caption); background: var(--pvb-surface-low); color: var(--pvb-text-2); }
+        .pvb-brd-badge[data-tone="success"] { background: var(--pvb-love-tint); color: var(--pvb-love-on-tint); }
+        .pvb-brd-badge[data-tone="attention"] { background: var(--pvb-maybe-tint); color: var(--pvb-maybe-on-tint); }
+        .pvb-brd-badge[data-tone="info"] { background: var(--pvb-info-tint); color: var(--pvb-text); }
+        .pvb-badge-prices-hidden { display: inline-block; margin-left: 6px; padding: 2px 8px; border-radius: var(--pvb-radius-pill); font-size: var(--pvb-fs-caption); line-height: var(--pvb-lh-caption); background: var(--pvb-surface-low); color: var(--pvb-text-2); }
+        .pvb-pagination { display: flex; justify-content: space-between; align-items: center; gap: var(--pvb-space-3); padding: 12px 16px; border-top: 1px solid var(--pvb-divider); }
+        .pvb-pagination-info { font-size: var(--pvb-fs-caption); line-height: var(--pvb-lh-caption); color: var(--pvb-text-muted); }
+        .pvb-pagination-btns { display: flex; gap: var(--pvb-space-2); }
+        .pvb-empty { text-align: center; padding: 32px 16px; color: var(--pvb-text-2); background: var(--pvb-glass-subtle-bg); -webkit-backdrop-filter: var(--pvb-glass-subtle-blur); backdrop-filter: var(--pvb-glass-subtle-blur); border: 1px dashed var(--pvb-text-muted); border-radius: var(--pvb-radius-lg); }
+        .pvb-empty-title { font-size: var(--pvb-fs-body-md); line-height: var(--pvb-lh-body-md); color: var(--pvb-text-2); margin-bottom: var(--pvb-space-2); }
         @media (max-width: 900px) {
           .pvb-summary-strip { grid-template-columns: repeat(3, 1fr); }
         }
         @media (max-width: 600px) {
           .pvb-summary-strip { grid-template-columns: repeat(2, 1fr); }
-          .pvb-table { font-size: 12px; }
-          .pvb-table th, .pvb-table td { padding: 8px 4px; }
+          .pvb-tab { padding: 10px 14px; }
+          .pvb-filter-clear { min-width: 44px; min-height: 44px; }
+          .pvb-table { min-width: 760px; }
+          .pvb-table th, .pvb-table td { padding: 10px 12px; }
+          .pvb-pagination { flex-direction: column; align-items: stretch; }
+          .pvb-pagination-btns { justify-content: space-between; }
         }
       `}</style>
 
@@ -534,33 +555,31 @@ export default function BoardsPage() {
 
       {/* Summary strip - 5 cards */}
       <div className="pvb-summary-strip">
-        <div className="pvb-summary-card">
-          <div className="pvb-summary-value">{counts.shared}</div>
-          <div className="pvb-summary-label">Shared</div>
-          <div className="pvb-summary-range">{params.dateRange ? DATE_RANGE_OPTIONS.find(o => o.value === params.dateRange)?.label : "All time"}</div>
+        <div className="pvb-brd-card pvb-brd-tile">
+          <div className="pvb-brd-tile-label">Shared</div>
+          <div className="pvb-brd-tile-value">{counts.shared}</div>
+          <div className="pvb-brd-tile-range">{params.dateRange ? DATE_RANGE_OPTIONS.find(o => o.value === params.dateRange)?.label : "All time"}</div>
         </div>
-        <div className="pvb-summary-card">
-          <div className="pvb-summary-value">{counts.waiting}</div>
-          <div className="pvb-summary-label">Waiting</div>
+        <div className="pvb-brd-card pvb-brd-tile">
+          <div className="pvb-brd-tile-label">Waiting</div>
+          <div className="pvb-brd-tile-value">{counts.waiting}</div>
         </div>
-        <div className="pvb-summary-card">
-          <div className="pvb-summary-value">{counts.partlyVoted}</div>
-          <div className="pvb-summary-label">Partly voted</div>
+        <div className="pvb-brd-card pvb-brd-tile">
+          <div className="pvb-brd-tile-label">Partly voted</div>
+          <div className="pvb-brd-tile-value">{counts.partlyVoted}</div>
         </div>
-        <div className="pvb-summary-card">
-          <div className="pvb-summary-value">{counts.voted}</div>
-          <div className="pvb-summary-label">Voted</div>
+        <div className="pvb-brd-card pvb-brd-tile">
+          <div className="pvb-brd-tile-label">Voted</div>
+          <div className="pvb-brd-tile-value" data-tone="voted">{counts.voted}</div>
         </div>
-        <div className="pvb-summary-card">
-          <div className="pvb-summary-value">{counts.expired}</div>
-          <div className="pvb-summary-label">Expired</div>
+        <div className="pvb-brd-card pvb-brd-tile">
+          <div className="pvb-brd-tile-label">Expired</div>
+          <div className="pvb-brd-tile-value" data-tone="expired">{counts.expired}</div>
         </div>
-        <div className="pvb-summary-card">
-          <div className="pvb-summary-value">{counts.ordered}</div>
-          <div className="pvb-summary-label">With an order</div>
-          <div className="pvb-summary-range">
-            {counts.ordersOk ? `${counts.conversionPct}% of shared` : "Orders unavailable"}
-          </div>
+        <div className="pvb-brd-card pvb-brd-tile">
+          <div className="pvb-brd-tile-label">With an order</div>
+          <div className="pvb-brd-tile-value" data-tone="order">{counts.ordered}</div>
+          <div className="pvb-brd-tile-range">{counts.ordersOk ? `${counts.conversionPct}% of shared` : "Orders unavailable"}</div>
         </div>
       </div>
 
@@ -589,6 +608,7 @@ export default function BoardsPage() {
         ))}
       </div>
 
+      <div className="pvb-brd-card pvb-brd-controls">
       {/* Row 1: Search + Sort */}
       <div className="pvb-controls-row1">
         <form onSubmit={handleSearch} className="pvb-search">
@@ -623,6 +643,7 @@ export default function BoardsPage() {
       <div className="pvb-controls-row2">
         <select
           className="pvb-filter-select"
+          data-active={params.dateRange ? "true" : undefined}
           value={params.dateRange || ""}
           onChange={(e) => handleFilterChange("dateRange", e.target.value)}
         >
@@ -634,6 +655,7 @@ export default function BoardsPage() {
 
         <select
           className="pvb-filter-select"
+          data-active={params.status ? "true" : undefined}
           value={params.status || ""}
           onChange={(e) => handleFilterChange("status", e.target.value)}
         >
@@ -645,6 +667,7 @@ export default function BoardsPage() {
 
         <select
           className="pvb-filter-select"
+          data-active={params.hasOrder ? "true" : undefined}
           value={params.hasOrder || ""}
           onChange={(e) => handleFilterChange("hasOrder", e.target.value)}
         >
@@ -656,6 +679,7 @@ export default function BoardsPage() {
 
         <select
           className="pvb-filter-select"
+          data-active={params.shopperType ? "true" : undefined}
           value={params.shopperType || ""}
           onChange={(e) => handleFilterChange("shopperType", e.target.value)}
         >
@@ -667,6 +691,7 @@ export default function BoardsPage() {
 
         <select
           className="pvb-filter-select"
+          data-active={params.source ? "true" : undefined}
           value={params.source || ""}
           onChange={(e) => handleFilterChange("source", e.target.value)}
         >
@@ -678,6 +703,7 @@ export default function BoardsPage() {
 
         <select
           className="pvb-filter-select"
+          data-active={params.pieces ? "true" : undefined}
           value={params.pieces || ""}
           onChange={(e) => handleFilterChange("pieces", e.target.value)}
         >
@@ -689,6 +715,7 @@ export default function BoardsPage() {
 
         <select
           className="pvb-filter-select"
+          data-active={params.voterCount ? "true" : undefined}
           value={params.voterCount || ""}
           onChange={(e) => handleFilterChange("voterCount", e.target.value)}
         >
@@ -700,6 +727,7 @@ export default function BoardsPage() {
 
         <select
           className="pvb-filter-select"
+          data-active={params.hidePrices ? "true" : undefined}
           value={params.hidePrices || ""}
           onChange={(e) => handleFilterChange("hidePrices", e.target.value)}
         >
@@ -712,6 +740,7 @@ export default function BoardsPage() {
         {/* Reason filter with optgroups */}
         <select
           className="pvb-filter-select"
+          data-active={params.reason ? "true" : undefined}
           value={params.reason || ""}
           onChange={(e) => handleFilterChange("reason", e.target.value)}
         >
@@ -730,6 +759,7 @@ export default function BoardsPage() {
             )
           )}
         </select>
+      </div>
       </div>
 
       {/* Active filter pills */}
@@ -773,6 +803,8 @@ export default function BoardsPage() {
         </s-card>
       ) : (
         <s-card>
+          <div className="pvb-brd-tablecard">
+          <div className="pvb-brd-scroll">
           <table className="pvb-table">
             <thead>
               <tr>
@@ -783,7 +815,7 @@ export default function BoardsPage() {
                 <th>Votes</th>
                 <th>Status</th>
                 <th>Order</th>
-                <th>Expires</th>
+                <th className="pvb-col-end">Expires</th>
               </tr>
             </thead>
             <tbody>
@@ -817,7 +849,7 @@ export default function BoardsPage() {
                       <VoterFaces voters={b.voters} summary={b.voterSummary} />
                     </td>
                     <td>
-                      <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                      <div className="pvb-pieces-cell">
                         {b.thumbnails.length > 0 && (
                           <div className="pvb-thumbnails">
                             {b.thumbnails.map((url, i) => (
@@ -849,7 +881,7 @@ export default function BoardsPage() {
                           )}
                         </div>
                       ) : (
-                        <span style={{ color: "#6d7175" }}>No votes yet</span>
+                        <span className="pvb-votes-none">No votes yet</span>
                       )}
                     </td>
                     <td>
@@ -861,15 +893,16 @@ export default function BoardsPage() {
                     <td>
                       {b.order ? (
                         <a
+                          className="pvb-order-link"
                           href={`shopify:admin/orders/${numericId(b.order.orderId)}`}
                           onClick={(e) => e.stopPropagation()}
                         >
                           {b.order.orderName}
                           {b.orders.length > 1 && (
-                            <span style={{ color: "#6d7175", fontSize: "12px" }}> +{b.orders.length - 1} more</span>
+                            <span className="pvb-order-sub"> +{b.orders.length - 1} more</span>
                           )}
                           <br />
-                          <span style={{ color: "#6d7175", fontSize: "12px" }}>
+                          <span className="pvb-order-sub">
                             {formatCurrency(b.revenueCents, b.order.currencyCode)}
                           </span>
                         </a>
@@ -877,9 +910,9 @@ export default function BoardsPage() {
                         "—"
                       )}
                     </td>
-                    <td>
+                    <td className="pvb-col-end">
                       {expiry ? (
-                        <span className={expiry.urgent ? "pvb-expiry-urgent" : ""}>
+                        <span className={expiry.urgent ? "pvb-expiry-urgent" : "pvb-expiry"}>
                           {expiry.text}
                         </span>
                       ) : (
@@ -891,12 +924,13 @@ export default function BoardsPage() {
               })}
             </tbody>
           </table>
+          </div>
 
           {/* Pagination */}
           <div className="pvb-pagination">
             <div className="pvb-pagination-info">
               Showing {startItem}–{endItem} of {total} boards
-              {loaderMs > 0 ? <span style={{ marginLeft: 8, color: "#8c9196" }}>({loaderMs}ms)</span> : null}
+              {loaderMs > 0 ? <span style={{ marginLeft: 8 }}>({loaderMs}ms)</span> : null}
             </div>
             <div className="pvb-pagination-btns">
               <s-button
@@ -914,6 +948,7 @@ export default function BoardsPage() {
                 Next
               </s-button>
             </div>
+          </div>
           </div>
         </s-card>
       )}
