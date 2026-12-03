@@ -876,6 +876,17 @@ Open the app in the Shopify admin. Verify navigation shows:
 | Empty state | ?days=7&repeat=true with no repeat buyers: dashed card, same message as before |
 | Mobile | 390px wide: filters wrap, table scrolls sideways inside the card |
 
+### Analytics page
+
+| Test | Expected |
+|------|----------|
+| Look (light) | /app/analytics?days=30: glass cards with 20px radius for revenue, 4 KPI tiles, funnel (7 tiles with 6px bars, last tile green tint), orders table, product and channel lists. Revenue figure is large at top right with the change line under it. Matches design/stitch/admin-analytics/stitch.png (Reports tabs, date pill and extra cards are not built) |
+| Numbers | Same numbers, links and copy as before the restyle; Order links open the Shopify order |
+| Look (dark) | DevTools Rendering, emulate prefers-color-scheme: dark: dark glass cards, light text, chart line in the dark accent, Loved / Maybe / Not for us bars still distinguishable |
+| Reduced transparency | Emulate prefers-reduced-transparency: reduce: cards and empty states are solid, no blur |
+| BigQuery empty state | Without BigQuery: Button seen, Saved to board, Added to cart tiles show a dash with a dashed border; Sharing cards say "Event data appears here once BigQuery is connected." |
+| Mobile | 390px wide: funnel 2 columns, KPI tiles 1-2 columns, orders table scrolls sideways inside its card, no page-wide horizontal scroll |
+
 ### Settings pages
 
 | Test | Expected |

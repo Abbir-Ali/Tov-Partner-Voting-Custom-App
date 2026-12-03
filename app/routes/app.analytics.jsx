@@ -117,19 +117,18 @@ function RevenueChart({ data, days }) {
   return (
     <svg
       viewBox={`0 0 ${width} ${height + 20}`}
-      style={{ width: "100%", height: "auto" }}
+      className="pvb-ana-chart"
       aria-label={`Revenue chart for ${days} days`}
     >
-      <path d={fillPath} fill="#485B59" fillOpacity="0.1" />
-      <path d={linePath} fill="none" stroke="#485B59" strokeWidth="2" />
+      <path d={fillPath} className="pvb-ana-chart-area" />
+      <path d={linePath} className="pvb-ana-chart-line" />
       {labelIndices.map((idx) => (
         <text
           key={idx}
           x={points[idx].x}
           y={height + 12}
           textAnchor="middle"
-          fontSize="10"
-          fill="#82736C"
+          className="pvb-ana-chart-label"
         >
           {formatDate(data[idx].date)}
         </text>
@@ -139,13 +138,15 @@ function RevenueChart({ data, days }) {
 }
 
 // Funnel bar component
-function FunnelBar({ label, count, percent }) {
+function FunnelBar({ label, count, percent, last }) {
   return (
-    <div className="pvb-funnel-row">
-      <span className="pvb-funnel-label">{label}</span>
-      <span className="pvb-funnel-count">{count === null ? "—" : count.toLocaleString()}</span>
-      <div className="pvb-funnel-bar-bg">
-        <div className="pvb-funnel-bar" style={{ width: `${percent}%` }} />
+    <div
+      className={`pvb-ana-step${count === null ? " pvb-ana-step-off" : ""}${last ? " pvb-ana-step-last" : ""}`}
+    >
+      <span className="pvb-ana-step-label">{label}</span>
+      <span className="pvb-ana-step-count">{count === null ? "—" : count.toLocaleString()}</span>
+      <div className="pvb-ana-step-track">
+        <div className="pvb-ana-step-bar" style={{ width: `${percent}%` }} />
       </div>
     </div>
   );
@@ -158,10 +159,10 @@ function FeedbackBar({ love, maybe, pass, total }) {
   const passWidth = (pass / total) * 100;
 
   return (
-    <div className="pvb-feedback-bar">
-      <div style={{ width: `${loveWidth}%`, background: "#485B59" }} />
-      <div style={{ width: `${maybeWidth}%`, background: "#D9CFC5" }} />
-      <div style={{ width: `${passWidth}%`, background: "#F9D2D2" }} />
+    <div className="pvb-ana-fbar">
+      <div className="pvb-ana-seg-love" style={{ width: `${loveWidth}%` }} />
+      <div className="pvb-ana-seg-maybe" style={{ width: `${maybeWidth}%` }} />
+      <div className="pvb-ana-seg-pass" style={{ width: `${passWidth}%` }} />
     </div>
   );
 }
@@ -226,53 +227,100 @@ export default function AnalyticsPage() {
         </s-button>
       )}
       <style>{`
-        .pvb-kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin: 16px 0; }
-        .pvb-kpi-card { background: #FEFBF6; border: 1px solid #F1ECE5; border-radius: 8px; padding: 16px; }
-        .pvb-kpi-value { font-size: 28px; font-weight: 600; color: #3F3D3E; }
-        .pvb-kpi-label { font-size: 13px; color: #82736C; margin-top: 4px; }
-        .pvb-kpi-sub { font-size: 12px; color: #82736C; margin-top: 2px; }
-        .pvb-change { font-size: 13px; margin-left: 8px; }
-        .pvb-change-up { color: #485B59; }
-        .pvb-change-down { color: #A40713; }
-        .pvb-funnel-row { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
-        .pvb-funnel-label { width: 120px; font-size: 13px; color: #3F3D3E; }
-        .pvb-funnel-count { width: 60px; text-align: right; font-size: 13px; color: #82736C; }
-        .pvb-funnel-bar-bg { flex: 1; height: 16px; background: #F1ECE5; border-radius: 4px; overflow: hidden; }
-        .pvb-funnel-bar { height: 100%; background: #485B59; }
-        .pvb-orders-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-        .pvb-orders-table th { text-align: left; padding: 8px; border-bottom: 1px solid #F1ECE5; color: #82736C; font-weight: 500; }
-        .pvb-orders-table td { padding: 8px; border-bottom: 1px solid #F1ECE5; color: #3F3D3E; }
-        .pvb-orders-table a { color: #485B59; text-decoration: none; }
-        .pvb-orders-table a:hover { text-decoration: underline; }
-        .pvb-insights-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 16px 0; }
-        .pvb-insights-full { margin: 16px 0; }
-        @media (max-width: 700px) { .pvb-insights-row { grid-template-columns: 1fr; } }
-        .pvb-insight-card { background: #FEFBF6; border: 1px solid #F1ECE5; border-radius: 8px; padding: 16px; }
-        .pvb-insight-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
-        .pvb-insight-title { font-size: 14px; font-weight: 600; color: #3F3D3E; }
-        .pvb-insight-legend { display: flex; gap: 12px; font-size: 11px; color: #82736C; }
-        .pvb-legend-item { display: flex; align-items: center; gap: 4px; }
-        .pvb-legend-dot { width: 8px; height: 8px; border-radius: 2px; }
-        .pvb-product-row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid #F1ECE5; font-size: 13px; }
-        .pvb-product-row:last-child { border-bottom: none; }
-        .pvb-product-title { color: #3F3D3E; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .pvb-product-count { color: #82736C; }
-        .pvb-feedback-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid #F1ECE5; font-size: 13px; }
-        .pvb-feedback-row:last-child { border-bottom: none; }
-        .pvb-feedback-title { width: 260px; min-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #3F3D3E; }
-        .pvb-feedback-bar { display: flex; flex: 1; height: 12px; border-radius: 3px; overflow: hidden; }
-        .pvb-feedback-pct { width: 70px; text-align: right; color: #82736C; white-space: nowrap; }
-        .pvb-channel-row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid #F1ECE5; font-size: 13px; }
-        .pvb-channel-row:last-child { border-bottom: none; }
-        .pvb-empty { color: #82736C; font-size: 13px; font-style: italic; }
-        .pvb-settings-link { display: block; margin-top: 12px; font-size: 12px; color: #82736C; text-decoration: none; }
-        .pvb-settings-link:hover { text-decoration: underline; }
-        .pvb-note { font-size: 12px; color: #82736C; margin-top: 8px; line-height: 1.4; }
-        .pvb-section-help { font-size: 12px; color: #82736C; margin-bottom: 12px; }
+        .pvb-ana-range { display: block; margin-bottom: var(--pvb-space-4); }
+        .pvb-ana-card { background: var(--pvb-glass-regular-bg); -webkit-backdrop-filter: var(--pvb-glass-regular-blur); backdrop-filter: var(--pvb-glass-regular-blur); border: 1px solid var(--pvb-glass-regular-border); box-shadow: var(--pvb-shadow-card), 0 0 0 1px var(--pvb-hairline); border-radius: var(--pvb-radius-lg); padding: var(--pvb-space-5); font-family: var(--pvb-font-body); }
+        .pvb-ana-card-flush { padding: 0; overflow: hidden; }
+        .pvb-ana-mt { margin-top: var(--pvb-space-4); }
+        .pvb-ana-help { margin: 0 0 var(--pvb-space-3); font-size: var(--pvb-fs-caption); line-height: 16px; color: var(--pvb-text-muted); }
+        .pvb-ana-hero-top { display: flex; flex-direction: column; gap: var(--pvb-space-2); }
+        .pvb-ana-hero-main { display: flex; flex-direction: column; gap: 4px; }
+        .pvb-ana-hero-notes { display: flex; flex-direction: column; }
+        .pvb-ana-value { display: block; font-family: var(--pvb-font-heading); font-size: var(--pvb-fs-kpi); font-weight: var(--pvb-fw-kpi); line-height: var(--pvb-lh-kpi); color: var(--pvb-text); font-variant-numeric: tabular-nums; }
+        .pvb-ana-label { font-size: var(--pvb-fs-label); line-height: 18px; font-weight: var(--pvb-fw-label); color: var(--pvb-text); margin-bottom: 4px; }
+        .pvb-ana-sub { font-size: var(--pvb-fs-caption); line-height: 16px; color: var(--pvb-text-muted); margin-top: 4px; }
+        .pvb-ana-change { font-size: var(--pvb-fs-caption); line-height: 16px; }
+        .pvb-ana-up { color: var(--pvb-love); }
+        .pvb-ana-down { color: var(--pvb-error); }
+        .pvb-ana-chart { display: block; width: 100%; height: auto; margin-top: var(--pvb-space-4); }
+        .pvb-ana-chart-line { fill: none; stroke: var(--pvb-accent); stroke-width: 2; stroke-linejoin: round; }
+        .pvb-ana-chart-area { fill: var(--pvb-accent); fill-opacity: 0.1; }
+        .pvb-ana-chart-label { fill: var(--pvb-text-muted); font-size: 10px; }
+        .pvb-ana-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--pvb-space-4); margin: var(--pvb-space-4) 0; }
+        .pvb-ana-funnel { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+        .pvb-ana-step { display: flex; flex-direction: column; gap: 4px; padding: 12px; background: var(--pvb-glass-subtle-bg); border: 1px solid var(--pvb-glass-subtle-border); border-radius: var(--pvb-radius-sm); }
+        .pvb-ana-step-label { font-size: var(--pvb-fs-label); line-height: 18px; font-weight: var(--pvb-fw-label); color: var(--pvb-text); }
+        .pvb-ana-step-count { font-family: var(--pvb-font-heading); font-size: var(--pvb-fs-h3); line-height: 1.2; color: var(--pvb-text); font-variant-numeric: tabular-nums; }
+        .pvb-ana-step-track { height: 6px; background: var(--pvb-divider); border-radius: var(--pvb-radius-pill); overflow: hidden; margin-top: 4px; }
+        .pvb-ana-step-bar { height: 100%; background: var(--pvb-accent); border-radius: var(--pvb-radius-pill); }
+        .pvb-ana-step-off { background: transparent; border: 1px dashed var(--pvb-text-muted); }
+        .pvb-ana-step-off .pvb-ana-step-count { color: var(--pvb-text-muted); }
+        .pvb-ana-step-last { background: var(--pvb-love-tint); }
+        .pvb-ana-step-last .pvb-ana-step-count { color: var(--pvb-love-on-tint); }
+        .pvb-ana-note { margin: var(--pvb-space-3) 0 0; font-size: var(--pvb-fs-caption); line-height: 16px; color: var(--pvb-text-muted); }
+        .pvb-ana-scroll { overflow-x: auto; }
+        .pvb-ana-table { width: 100%; border-collapse: collapse; font-family: var(--pvb-font-body); }
+        .pvb-ana-table th { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--pvb-divider); color: var(--pvb-text-2); font-size: 13px; line-height: 18px; font-weight: 700; }
+        .pvb-ana-table td { height: 48px; padding: 14px 12px; border-bottom: 1px solid var(--pvb-divider); color: var(--pvb-text); font-size: 13px; line-height: 19px; font-variant-numeric: tabular-nums; }
+        .pvb-ana-table th:first-child, .pvb-ana-table td:first-child { padding-left: 16px; }
+        .pvb-ana-table th:last-child, .pvb-ana-table td:last-child { padding-right: 16px; text-align: right; }
+        .pvb-ana-table td:last-child { font-weight: 700; }
+        .pvb-ana-table tbody tr { transition: background var(--pvb-dur-state) var(--pvb-ease-state); }
+        .pvb-ana-table tbody tr:hover { background: var(--pvb-ghost-hover); }
+        .pvb-ana-table tbody tr:last-child td { border-bottom: none; }
+        .pvb-ana-table a { color: var(--pvb-text); font-weight: 700; text-decoration: none; border-radius: 4px; transition: color var(--pvb-dur-state) var(--pvb-ease-state); }
+        .pvb-ana-table a:hover { color: var(--pvb-accent); text-decoration: underline; }
+        .pvb-ana-table a:focus-visible, .pvb-ana-link:focus-visible { outline: var(--pvb-focus); outline-offset: 2px; }
+        .pvb-ana-muted { color: var(--pvb-text-muted); font-weight: 400; }
+        .pvb-ana-row2 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--pvb-space-4); }
+        .pvb-ana-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 4px; }
+        .pvb-ana-title { font-size: var(--pvb-fs-label); line-height: 18px; font-weight: var(--pvb-fw-label); color: var(--pvb-text); margin-bottom: 4px; }
+        .pvb-ana-head .pvb-ana-title { margin-bottom: 0; }
+        .pvb-ana-legend { display: flex; gap: 12px; font-size: var(--pvb-fs-caption); line-height: 16px; color: var(--pvb-text-2); }
+        .pvb-ana-legend-item { display: flex; align-items: center; gap: 4px; }
+        .pvb-ana-dot { width: 8px; height: 8px; border-radius: 2px; }
+        .pvb-ana-seg-love { background: var(--pvb-love); }
+        .pvb-ana-seg-maybe { background: var(--pvb-maybe); }
+        .pvb-ana-seg-pass { background: var(--pvb-not-for-us); }
+        .pvb-ana-line { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--pvb-divider); font-size: 13px; line-height: 19px; color: var(--pvb-text); }
+        .pvb-ana-line:last-child { border-bottom: none; }
+        .pvb-ana-line-title { min-width: 0; max-width: 180px; font-weight: 700; color: var(--pvb-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .pvb-ana-count { color: var(--pvb-text-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+        .pvb-ana-fb { display: flex; align-items: center; gap: 8px; padding: 12px 0; border-bottom: 1px solid var(--pvb-divider); font-size: 13px; line-height: 19px; }
+        .pvb-ana-fb:last-child { border-bottom: none; }
+        .pvb-ana-fb-title { width: 260px; min-width: 120px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--pvb-text); }
+        .pvb-ana-fbar { display: flex; flex: 1; height: 12px; border-radius: var(--pvb-radius-pill); overflow: hidden; }
+        .pvb-ana-fb-pct { width: 70px; text-align: right; font-size: var(--pvb-fs-caption); color: var(--pvb-text-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+        .pvb-ana-empty { margin: 0; padding: 24px 16px; text-align: center; font-size: var(--pvb-fs-body-md); line-height: 22px; color: var(--pvb-text-2); background: var(--pvb-glass-subtle-bg); -webkit-backdrop-filter: var(--pvb-glass-subtle-blur); backdrop-filter: var(--pvb-glass-subtle-blur); border: 1px dashed var(--pvb-text-muted); border-radius: var(--pvb-radius-lg); }
+        .pvb-ana-card .pvb-ana-empty { padding: 16px; border-radius: var(--pvb-radius-sm); }
+        .pvb-ana-link { display: inline-block; margin-top: 16px; padding: 4px 0; font-size: var(--pvb-fs-label); line-height: 18px; font-weight: var(--pvb-fw-label); color: var(--pvb-accent); text-decoration: none; border-radius: 8px; transition: color var(--pvb-dur-state) var(--pvb-ease-state); }
+        .pvb-ana-link:hover { color: var(--pvb-accent-hover); text-decoration: underline; }
+        .pvb-ana-link:active { color: var(--pvb-accent-pressed); }
+        @media (min-width: 640px) {
+          .pvb-ana-hero-top { flex-direction: row; justify-content: space-between; align-items: flex-start; }
+          .pvb-ana-hero-main { align-items: flex-end; }
+          .pvb-ana-hero-notes { order: -1; }
+          .pvb-ana-funnel { grid-template-columns: repeat(7, 1fr); }
+        }
+        @media (max-width: 700px) {
+          .pvb-ana-row2 { grid-template-columns: 1fr; }
+        }
+        @media (max-width: 639px) {
+          .pvb-ana-card { padding: var(--pvb-space-4); }
+          .pvb-ana-card-flush { padding: 0; }
+          .pvb-ana-funnel { grid-template-columns: repeat(2, 1fr); }
+          .pvb-ana-grid { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+          .pvb-ana-table { min-width: 520px; }
+          .pvb-ana-table th, .pvb-ana-table td { padding-top: 12px; padding-bottom: 12px; }
+          .pvb-ana-line-title { flex: 1; max-width: none; }
+          .pvb-ana-fb { flex-wrap: wrap; }
+          .pvb-ana-fb-title { width: auto; flex: 1 1 100%; }
+          .pvb-ana-fbar { flex: 1; }
+          .pvb-ana-link { padding: 12px 0; }
+        }
       `}</style>
 
       {/* Range selector */}
-      <s-button-group variant="segmented" style={{ marginBottom: "16px" }}>
+      <s-button-group variant="segmented" class="pvb-ana-range">
         {[7, 14, 30, 60].map((d) => (
           <s-button
             key={d}
@@ -286,70 +334,76 @@ export default function AnalyticsPage() {
 
       {/* Revenue and funnel */}
       <s-section heading="Revenue and Funnel">
-        <p className="pvb-section-help">
+        <p className="pvb-ana-help">
           Revenue from the lines added from a board on the results page. Older orders count the whole order.
         </p>
-        <div className="pvb-kpi-card">
-          <span className="pvb-kpi-value">
+        <div className="pvb-ana-card pvb-ana-hero">
+          <div className="pvb-ana-hero-top">
+          <div className="pvb-ana-hero-main">
+          <span className="pvb-ana-value">
             {dashboard.revenueOk
               ? formatCurrency(dashboard.revenue.valueCents, dashboard.revenue.currencyCode)
               : "—"}
           </span>
+          {revenueChange !== null && (
+            <div className={`pvb-ana-change ${revenueChange >= 0 ? "pvb-ana-up" : "pvb-ana-down"}`}>
+              {revenueChange >= 0 ? "+" : ""}
+              {revenueChange}% vs prior period
+            </div>
+          )}
+          </div>
+          <div className="pvb-ana-hero-notes">
           {dashboard.revenueOk && dashboard.revenue.orderTotalCents > dashboard.revenue.valueCents && (
-            <div className="pvb-kpi-sub">
+            <div className="pvb-ana-sub">
               {formatCurrency(dashboard.revenue.valueCents, dashboard.revenue.currencyCode)} of {formatCurrency(dashboard.revenue.orderTotalCents, dashboard.revenue.currencyCode)} in these orders came from boards
             </div>
           )}
           {dashboard.revenueOk && dashboard.revenue.oldMethodCount > 0 && (
-            <div className="pvb-kpi-sub">
+            <div className="pvb-ana-sub">
               {dashboard.revenue.oldMethodCount} {dashboard.revenue.oldMethodCount === 1 ? "order uses" : "orders use"} the old method (whole order counted)
             </div>
           )}
           {!dashboard.revenueOk && (
-            <div className="pvb-kpi-sub">Orders can&apos;t be read right now. Reload in a minute.</div>
-          )}
-          {revenueChange !== null && (
-            <span className={`pvb-change ${revenueChange >= 0 ? "pvb-change-up" : "pvb-change-down"}`}>
-              {revenueChange >= 0 ? "+" : ""}
-              {revenueChange}% vs prior period
-            </span>
+            <div className="pvb-ana-sub">Orders can&apos;t be read right now. Reload in a minute.</div>
           )}
           {dashboard.revenue.hasMultipleCurrencies && (
-            <div className="pvb-kpi-sub">
+            <div className="pvb-ana-sub">
               Showing {dashboard.revenue.currencyCode}; other currencies exist
             </div>
           )}
+          </div>
+          </div>
+          <RevenueChart data={dashboard.dailyRevenue} days={currentDays} />
         </div>
-        <RevenueChart data={dashboard.dailyRevenue} days={currentDays} />
 
         {/* KPI cards */}
-        <div className="pvb-kpi-grid">
-          <div className="pvb-kpi-card">
-            <div className="pvb-kpi-value">{dashboard.revenue.orderCount}</div>
-            <div className="pvb-kpi-label">Orders from boards</div>
-            <div className="pvb-kpi-sub">of {dashboard.boardsShared} boards shared</div>
+        <div className="pvb-ana-grid">
+          <div className="pvb-ana-card">
+            <div className="pvb-ana-label">Orders from boards</div>
+            <div className="pvb-ana-value">{dashboard.revenue.orderCount}</div>
+            <div className="pvb-ana-sub">of {dashboard.boardsShared} boards shared</div>
           </div>
-          <div className="pvb-kpi-card">
-            <div className="pvb-kpi-value">
+          <div className="pvb-ana-card">
+            <div className="pvb-ana-label">Average order value</div>
+            <div className="pvb-ana-value">
               {dashboard.aov > 0 ? formatCurrency(dashboard.aov, dashboard.revenue.currencyCode) : "—"}
             </div>
-            <div className="pvb-kpi-label">Average order value</div>
           </div>
-          <div className="pvb-kpi-card">
-            <div className="pvb-kpi-value">
+          <div className="pvb-ana-card">
+            <div className="pvb-ana-label">Vote rate</div>
+            <div className="pvb-ana-value">
               {dashboard.voteRate.total > 0
                 ? `${Math.round((dashboard.voteRate.voted / dashboard.voteRate.total) * 100)}%`
                 : "—"}
             </div>
-            <div className="pvb-kpi-label">Vote rate</div>
-            <div className="pvb-kpi-sub" title="Share of invited people who finished voting.">
+            <div className="pvb-ana-sub" title="Share of invited people who finished voting.">
               {dashboard.voteRate.voted} of {dashboard.voteRate.total} people voted
             </div>
           </div>
-          <div className="pvb-kpi-card">
-            <div className="pvb-kpi-value">{dashboard.notifyStats.sent}</div>
-            <div className="pvb-kpi-label">&quot;Voting done&quot; emails</div>
-            <div className="pvb-kpi-sub">
+          <div className="pvb-ana-card">
+            <div className="pvb-ana-label">&quot;Voting done&quot; emails</div>
+            <div className="pvb-ana-value">{dashboard.notifyStats.sent}</div>
+            <div className="pvb-ana-sub">
               Pending: {dashboard.notifyStats.pending} · Failed: {dashboard.notifyStats.failed}
             </div>
           </div>
@@ -358,38 +412,39 @@ export default function AnalyticsPage() {
         {/* Funnel */}
         {funnelMax > 0 ? (
           <>
-            {funnelSteps.map((step) => (
+            <div className="pvb-ana-card"><div className="pvb-ana-funnel">{funnelSteps.map((step, i) => (
               <FunnelBar
                 key={step.label}
                 label={step.label}
                 count={step.count}
-                percent={(step.count / funnelMax) * 100}
+                percent={((step.count ?? 0) / funnelMax) * 100}
+                last={i === funnelSteps.length - 1}
               />
-            ))}
+            ))}</div>
             {!dashboard.eventsConnected && (
-              <p className="pvb-note">
+              <p className="pvb-ana-note">
                 Button seen, Saved to board and Added to cart: event data appears here once BigQuery is connected.
               </p>
             )}
             {showTrackingNote && (
-              <p className="pvb-note">
+              <p className="pvb-ana-note">
                 Button seen and Saved to board are counted from tracking events, which
                 started on {formatDate(dashboard.firstEventDate)}.
               </p>
             )}
-          </>
+          </div></>
         ) : (
-          <p className="pvb-empty">No activity yet in this period.</p>
+          <p className="pvb-ana-empty">No activity yet in this period.</p>
         )}
       </s-section>
 
       {/* Orders */}
       <s-section heading="Orders from Boards">
-        <p className="pvb-section-help">
+        <p className="pvb-ana-help">
           Recent orders where the cart was filled from the board results page.
         </p>
         {dashboard.latestOrders.length > 0 ? (
-          <table className="pvb-orders-table">
+          <div className="pvb-ana-card pvb-ana-card-flush"><div className="pvb-ana-scroll"><table className="pvb-ana-table">
             <thead>
               <tr>
                 <th>Order</th>
@@ -425,65 +480,65 @@ export default function AnalyticsPage() {
                     ) : (
                       <>
                         {formatCurrency(order.valueCents, order.currencyCode)}
-                        <span style={{ color: "#82736C" }}> · whole order (old method)</span>
+                        <span className="pvb-ana-muted"> · whole order (old method)</span>
                       </>
                     )}
                   </td>
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div></div>
         ) : (
-          <p className="pvb-empty">No orders from boards yet in this period.</p>
+          <p className="pvb-ana-empty">No orders from boards yet in this period.</p>
         )}
       </s-section>
 
       {/* Products */}
       <s-section heading="Products">
-        <p className="pvb-section-help">
+        <p className="pvb-ana-help">
           Which products get shared most, and how people react to them.
         </p>
-        <div className="pvb-insights-row">
+        <div className="pvb-ana-row2">
           {/* Top shared */}
-          <div className="pvb-insight-card">
-            <div className="pvb-insight-title">Top shared products</div>
+          <div className="pvb-ana-card">
+            <div className="pvb-ana-title">Top shared products</div>
             {dashboard.topProducts.length > 0 ? (
               dashboard.topProducts.map((p, idx) => (
-                <div key={idx} className="pvb-product-row">
-                  <span className="pvb-product-title" title={p.title}>
+                <div key={idx} className="pvb-ana-line">
+                  <span className="pvb-ana-line-title" title={p.title}>
                     {p.title}
                   </span>
-                  <span className="pvb-product-count">{p.count} boards</span>
+                  <span className="pvb-ana-count">{p.count} boards</span>
                 </div>
               ))
             ) : (
-              <p className="pvb-empty">No shared boards yet.</p>
+              <p className="pvb-ana-empty">No shared boards yet.</p>
             )}
           </div>
 
           {/* Partner feedback */}
-          <div className="pvb-insight-card">
-            <div className="pvb-insight-header">
-              <div className="pvb-insight-title">What people think</div>
-              <div className="pvb-insight-legend">
-                <span className="pvb-legend-item">
-                  <span className="pvb-legend-dot" style={{ background: "#485B59" }} />
+          <div className="pvb-ana-card">
+            <div className="pvb-ana-head">
+              <div className="pvb-ana-title">What people think</div>
+              <div className="pvb-ana-legend">
+                <span className="pvb-ana-legend-item">
+                  <span className="pvb-ana-dot pvb-ana-seg-love" />
                   Loved
                 </span>
-                <span className="pvb-legend-item">
-                  <span className="pvb-legend-dot" style={{ background: "#D9CFC5" }} />
+                <span className="pvb-ana-legend-item">
+                  <span className="pvb-ana-dot pvb-ana-seg-maybe" />
                   Maybe
                 </span>
-                <span className="pvb-legend-item">
-                  <span className="pvb-legend-dot" style={{ background: "#F9D2D2" }} />
+                <span className="pvb-ana-legend-item">
+                  <span className="pvb-ana-dot pvb-ana-seg-pass" />
                   Not for us
                 </span>
               </div>
             </div>
             {dashboard.productFeedback.length > 0 ? (
               dashboard.productFeedback.map((p, idx) => (
-                <div key={idx} className="pvb-feedback-row">
-                  <span className="pvb-feedback-title" title={p.title}>
+                <div key={idx} className="pvb-ana-fb">
+                  <span className="pvb-ana-fb-title" title={p.title}>
                     {p.title}
                   </span>
                   <FeedbackBar
@@ -492,11 +547,11 @@ export default function AnalyticsPage() {
                     pass={p.pass}
                     total={p.total}
                   />
-                  <span className="pvb-feedback-pct">{p.lovePercent}% loved</span>
+                  <span className="pvb-ana-fb-pct">{p.lovePercent}% loved</span>
                 </div>
               ))
             ) : (
-              <p className="pvb-empty">Need 5+ votes per product.</p>
+              <p className="pvb-ana-empty">Need 5+ votes per product.</p>
             )}
           </div>
         </div>
@@ -504,36 +559,36 @@ export default function AnalyticsPage() {
 
       {/* Group voting */}
       <s-section heading="Group voting">
-        <p className="pvb-section-help">
+        <p className="pvb-ana-help">
           How shoppers use group boards (multiple voters per board).
         </p>
-        <div className="pvb-kpi-grid">
-          <div className="pvb-kpi-card">
-            <div className="pvb-kpi-value">{dashboard.groupVotingStats.avgVotersPerBoard}</div>
-            <div className="pvb-kpi-label">Avg people per board</div>
+        <div className="pvb-ana-grid">
+          <div className="pvb-ana-card">
+            <div className="pvb-ana-label">Avg people per board</div>
+            <div className="pvb-ana-value">{dashboard.groupVotingStats.avgVotersPerBoard}</div>
           </div>
-          <div className="pvb-kpi-card">
-            <div className="pvb-kpi-value">{dashboard.groupVotingStats.pctHidePrices}%</div>
-            <div className="pvb-kpi-label">Hide prices</div>
+          <div className="pvb-ana-card">
+            <div className="pvb-ana-label">Hide prices</div>
+            <div className="pvb-ana-value">{dashboard.groupVotingStats.pctHidePrices}%</div>
           </div>
-          <div className="pvb-kpi-card">
-            <div className="pvb-kpi-value">{dashboard.groupVotingStats.pctGroupLink}%</div>
-            <div className="pvb-kpi-label">Group link enabled</div>
+          <div className="pvb-ana-card">
+            <div className="pvb-ana-label">Group link enabled</div>
+            <div className="pvb-ana-value">{dashboard.groupVotingStats.pctGroupLink}%</div>
           </div>
         </div>
-        <div className="pvb-insight-card" style={{ marginTop: "16px" }}>
-          <div className="pvb-insight-title">Boards by voter count</div>
-          <div className="pvb-channel-row">
+        <div className="pvb-ana-card pvb-ana-mt">
+          <div className="pvb-ana-title">Boards by voter count</div>
+          <div className="pvb-ana-line">
             <span>1 voter (solo)</span>
-            <span className="pvb-product-count">{dashboard.groupVotingStats.byVoterCount.solo}</span>
+            <span className="pvb-ana-count">{dashboard.groupVotingStats.byVoterCount.solo}</span>
           </div>
-          <div className="pvb-channel-row">
+          <div className="pvb-ana-line">
             <span>2–3 voters</span>
-            <span className="pvb-product-count">{dashboard.groupVotingStats.byVoterCount.small}</span>
+            <span className="pvb-ana-count">{dashboard.groupVotingStats.byVoterCount.small}</span>
           </div>
-          <div className="pvb-channel-row">
+          <div className="pvb-ana-line">
             <span>4–5 voters</span>
-            <span className="pvb-product-count">{dashboard.groupVotingStats.byVoterCount.large}</span>
+            <span className="pvb-ana-count">{dashboard.groupVotingStats.byVoterCount.large}</span>
           </div>
         </div>
       </s-section>
@@ -541,40 +596,40 @@ export default function AnalyticsPage() {
       {/* Partner reasons */}
       {dashboard.partnerReasons.total > 0 && (
         <s-section heading="Partner Reasons">
-          <p className="pvb-section-help">
+          <p className="pvb-ana-help">
             Why partners chose Maybe or Not For Us. Use these insights to adjust
             your reason chips.
           </p>
-          <div className="pvb-insights-row">
-            <div className="pvb-insight-card">
-              <div className="pvb-insight-title">Why partners pass</div>
+          <div className="pvb-ana-row2">
+            <div className="pvb-ana-card">
+              <div className="pvb-ana-title">Why partners pass</div>
               {dashboard.partnerReasons.pass.length > 0 ? (
                 dashboard.partnerReasons.pass.map((r, idx) => (
-                  <div key={idx} className="pvb-channel-row">
+                  <div key={idx} className="pvb-ana-line">
                     <span>{getReasonLabel("PASS", r.reason, reasonChips)}</span>
-                    <span className="pvb-product-count">{r.count}</span>
+                    <span className="pvb-ana-count">{r.count}</span>
                   </div>
                 ))
               ) : (
-                <p className="pvb-empty">No pass reasons yet.</p>
+                <p className="pvb-ana-empty">No pass reasons yet.</p>
               )}
-              <Link to="/app/settings/reason-chips" className="pvb-settings-link">
+              <Link to="/app/settings/reason-chips" className="pvb-ana-link">
                 Turn an answer into a chip
               </Link>
             </div>
-            <div className="pvb-insight-card">
-              <div className="pvb-insight-title">Why partners say maybe</div>
+            <div className="pvb-ana-card">
+              <div className="pvb-ana-title">Why partners say maybe</div>
               {dashboard.partnerReasons.maybe.length > 0 ? (
                 dashboard.partnerReasons.maybe.map((r, idx) => (
-                  <div key={idx} className="pvb-channel-row">
+                  <div key={idx} className="pvb-ana-line">
                     <span>{getReasonLabel("MAYBE", r.reason, reasonChips)}</span>
-                    <span className="pvb-product-count">{r.count}</span>
+                    <span className="pvb-ana-count">{r.count}</span>
                   </div>
                 ))
               ) : (
-                <p className="pvb-empty">No maybe reasons yet.</p>
+                <p className="pvb-ana-empty">No maybe reasons yet.</p>
               )}
-              <Link to="/app/settings/reason-chips" className="pvb-settings-link">
+              <Link to="/app/settings/reason-chips" className="pvb-ana-link">
                 Turn an answer into a chip
               </Link>
             </div>
@@ -584,37 +639,37 @@ export default function AnalyticsPage() {
 
       {/* Sharing */}
       <s-section heading="Sharing">
-        <p className="pvb-section-help">
+        <p className="pvb-ana-help">
           How shoppers share their boards and which channels get the best
           response.
         </p>
-        <div className="pvb-insights-row">
-          <div className="pvb-insight-card">
-            <div className="pvb-insight-title">Shares by channel</div>
+        <div className="pvb-ana-row2">
+          <div className="pvb-ana-card">
+            <div className="pvb-ana-title">Shares by channel</div>
             {dashboard.sharesByChannel.length > 0 ? (
               dashboard.sharesByChannel.map((ch, idx) => (
-                <div key={idx} className="pvb-channel-row">
+                <div key={idx} className="pvb-ana-line">
                   <span>{ch.label}</span>
-                  <span className="pvb-product-count">{ch.count}</span>
+                  <span className="pvb-ana-count">{ch.count}</span>
                 </div>
               ))
             ) : (
-              <p className="pvb-empty">
+              <p className="pvb-ana-empty">
                 {dashboard.eventsConnected ? "No shares yet." : "Event data appears here once BigQuery is connected."}
               </p>
             )}
           </div>
-          <div className="pvb-insight-card">
-            <div className="pvb-insight-title">Vote rate by channel</div>
+          <div className="pvb-ana-card">
+            <div className="pvb-ana-title">Vote rate by channel</div>
             {dashboard.voteRateByChannel.length > 0 ? (
               dashboard.voteRateByChannel.map((ch, idx) => (
-                <div key={idx} className="pvb-channel-row">
+                <div key={idx} className="pvb-ana-line">
                   <span>{ch.label}</span>
-                  <span className="pvb-product-count">{ch.rate}%</span>
+                  <span className="pvb-ana-count">{ch.rate}%</span>
                 </div>
               ))
             ) : (
-              <p className="pvb-empty">
+              <p className="pvb-ana-empty">
                 {dashboard.eventsConnected ? "Need 5+ boards per channel." : "Event data appears here once BigQuery is connected."}
               </p>
             )}
