@@ -30,7 +30,7 @@ import {
   buildGroupSummary,
   backfillBoardAvatars,
 } from "../models/voter.server.js";
-import { fetchVariants } from "../services/products.server.js";
+import { fetchVariants, fetchBoardVariants } from "../services/products.server.js";
 import { VOTE_JS, VOTE_CSS } from "../vote-page/dist/vote-assets.server.js";
 import { RESULTS_JS, RESULTS_CSS } from "../results-page/dist/results-assets.server.js";
 import { WISHLIST_JS, WISHLIST_CSS } from "../wishlist-page/dist/wishlist-assets.server.js";
@@ -787,9 +787,9 @@ export const loader = async ({ request, params }) => {
         let variants = new Map();
         if (admin && variantGids.length > 0) {
           try {
-            variants = await fetchVariants(admin, variantGids);
+            variants = await fetchBoardVariants(admin, variantGids);
           } catch (err) {
-            log.error("proxy.vote_page_variants", { code: err.code || "unknown" });
+            log.error("proxy.vote_page_variants", { query: "group_join", code: err.code || "unknown" });
           }
         }
 
@@ -910,9 +910,9 @@ export const loader = async ({ request, params }) => {
     let variants = new Map();
     if (admin) {
       try {
-        variants = await fetchVariants(admin, variantGids);
+        variants = await fetchBoardVariants(admin, variantGids);
       } catch (err) {
-        log.error("proxy.vote_page_variants", { code: err.code || "unknown" });
+        log.error("proxy.vote_page_variants", { query: "board_items", code: err.code || "unknown" });
       }
     }
 
@@ -1025,9 +1025,9 @@ export const loader = async ({ request, params }) => {
     let variants = new Map();
     if (admin && variantGids.length > 0) {
       try {
-        variants = await fetchVariants(admin, variantGids);
+        variants = await fetchBoardVariants(admin, variantGids);
       } catch (err) {
-        log.error("proxy.vote_page_variants", { code: err.code || "unknown" });
+        log.error("proxy.vote_page_variants", { query: "group_preview", code: err.code || "unknown" });
       }
     }
 
@@ -1139,9 +1139,9 @@ export const loader = async ({ request, params }) => {
   let variants = new Map();
   if (admin) {
     try {
-      variants = await fetchVariants(admin, variantGids);
+      variants = await fetchBoardVariants(admin, variantGids);
     } catch (err) {
-      log.error("proxy.vote_page_variants", { code: err.code || "unknown" });
+      log.error("proxy.vote_page_variants", { query: "board_items_legacy", code: err.code || "unknown" });
     }
   }
 

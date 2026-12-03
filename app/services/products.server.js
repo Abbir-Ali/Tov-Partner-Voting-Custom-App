@@ -137,6 +137,31 @@ export async function fetchVariants(admin, variantGids) {
   return result;
 }
 
+
+
+const VARIANT_GID_RE = /^gid:\/\/shopify\/ProductVariant\/\d+$/;
+
+// Turn stored variant ids (GID or numeric) into valid ProductVariant GIDs.
+// Anything else (null, empty, other GID types) is dropped so the Admin API
+// never sees an invalid variable. Returns a Map keyed by the stored id.
+export async function fetchBoardVariants(admin, storedIds) {
+  const gidFor = new Map();
+  for (const raw of storedIds || []) {
+    const s = raw == null ? "" : String(raw).trim();
+    if (VARIANT_GID_RE.test(s)) gidFor.set(raw, s);
+    else if (/^\d+$/.test(s)) gidFor.set(raw, `gid://shopify/ProductVariant/${s}`);
+  }
+  const gids = [...new Set(gidFor.values())];
+  if (gids.length === 0) return new Map();
+  const found = await fetchVariants(admin, gids);
+  const out = new Map();
+  for (const [raw, gid] of gidFor) {
+    const v = found.get(gid);
+    if (v) out.set(raw, v);
+  }
+  return out;
+}
+
 /**
  * Returns null if the variant is eligible, or a short reason code if not.
  *

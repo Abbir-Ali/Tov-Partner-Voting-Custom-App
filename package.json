@@ -24,7 +24,8 @@
     "graphql-codegen": "graphql-codegen",
     "vite": "vite",
     "typecheck": "react-router typegen && tsc --noEmit",
-    "check:gdpr": "node scripts/gdpr-check.mjs"
+    "check:gdpr": "node scripts/gdpr-check.mjs",
+    "check:vote-variants": "node scripts/vote-variants-check.mjs"
   },
   "type": "module",
   "engines": {
