@@ -1331,3 +1331,18 @@ Manual test (dev store, voted board):
 6. Analytics, Orders from Boards: a split order shows "$502 of $646"; an old order shows "$878 · whole order (old method)" with the second part in muted text.
 7. Board with two orders (for example "rOOM IDEA"): the board detail Order block lists both, newest first (#1013 split with lines marked, #1012 "Whole order (old method)"), each with "Ordered by". The Boards list row shows #1013 "+1 more" and the board total. Home revenue is unchanged.
 8. `admin-data-check.mjs` also checks one board with two fake orders: `board.orders.length` is 2, newest first, and board revenue is the split value plus the whole order.
+
+## Wishlist Klaviyo Events (H15a)
+
+Events `Added to Wishlist` and `Wishlist Shared` go to Klaviyo when Settings, Notifications is on and a key is connected. No email, no key: nothing is sent and nothing changes for the shopper.
+
+### Check script
+- `npm run check:wishlist-events`: no network (fetch is stubbed). Covers metric and properties, skipped when notifications are off, no key or no email, fetch failure returns `ok: false` without throwing, unique id per event, no email or key in output, `safeReason` redaction, step logging on email lookup failure, event still sent when variants fail. Expect `20 passed, 0 failed`.
+  If an event does not reach Klaviyo, run `npm run log` and read the `wishlist_event.failed`, `.partial` and `.skipped` lines (`step` and `reason`).
+
+### Browser steps (Abbir's own Klaviyo account only)
+1. In the app admin, open Settings, Notifications. Connect your own Klaviyo private key and turn notifications on.
+2. On https://abbir-official-dev-store.myshopify.com log in as the test customer and save a piece with the heart. The heart fills and the page works as before.
+3. In Klaviyo, open Analytics, Metrics. `Added to Wishlist` appears for the test profile with product title, URL, image, price and list name (allow a minute).
+4. Open https://abbir-official-dev-store.myshopify.com/apps/board/wishlist, set a list to public (Share List). `Wishlist Shared` appears with list name, item count and share URL.
+5. Turn notifications off and save another piece: no new event.

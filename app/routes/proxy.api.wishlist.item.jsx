@@ -6,6 +6,7 @@ import { fetchVariants } from "../services/products.server.js";
 import { withTiming } from "../lib/timing.server.js";
 import { checkWrite } from "../lib/rate-limit.server.js";
 import { log } from "../utils/log.server.js";
+import { fireWishlistAdded } from "../services/notify.server.js";
 import { ID_PATTERN, HANDLE_PATTERN, LIST_ID_PATTERN, SAVE_TYPES, isPlainObject } from "../lib/validation.shared.js";
 
 const NO_STORE = { "Cache-Control": "no-store" };
@@ -168,6 +169,9 @@ async function handleAdd(request) {
           updateSaverIndex(admin, numericProductId, customerGid, String(variantId), "add").catch(() => {});
         }
       }).catch(() => {});
+
+      // Klaviyo event, fire and forget: never changes the response
+      fireWishlistAdded(shop, admin, customerGid, { variantId, listId: listId || "default", saveType }).catch(() => {});
     }
 
     return json({ ok: true, data: result.data });

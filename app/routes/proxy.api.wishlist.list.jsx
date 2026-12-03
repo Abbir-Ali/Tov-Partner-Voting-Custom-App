@@ -13,6 +13,7 @@ import { track } from "../lib/analytics.server.js";
 import { withTiming } from "../lib/timing.server.js";
 import { checkWrite } from "../lib/rate-limit.server.js";
 import { log } from "../utils/log.server.js";
+import { fireWishlistShared } from "../services/notify.server.js";
 import { ID_PATTERN, LIST_ID_PATTERN, isPlainObject } from "../lib/validation.shared.js";
 
 const NO_STORE = { "Cache-Control": "no-store" };
@@ -279,6 +280,8 @@ async function handleSharing({ shop, customerGid, id, visibility, rotate }) {
   if (changed) {
     // listRef only: never the share token
     track(shop, { type: SHARE_EVENTS[mode], listRef });
+    // Klaviyo event, fire and forget: never changes the response
+    if (mode === "public") fireWishlistShared(shop, admin, customerGid, { listId: id }).catch(() => {});
   }
   return json({ ok: true, data: { list } });
 }
