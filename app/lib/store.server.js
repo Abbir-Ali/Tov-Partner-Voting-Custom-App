@@ -724,6 +724,34 @@ export async function setCustomerWishlist(admin, customerId, wishlist) {
   return data.metafieldsSet.metafields[0];
 }
 
+/**
+ * Delete a customer's wishlist metafield (privacy redact).
+ * @param {Object} admin - Admin client
+ * @param {string} customerId - Customer GID
+ * @returns {Promise<boolean>} - True when a metafield was deleted
+ */
+export async function deleteCustomerWishlist(admin, customerId) {
+  const mutation = `
+    mutation DeleteCustomerWishlist($metafields: [MetafieldIdentifierInput!]!) {
+      metafieldsDelete(metafields: $metafields) {
+        deletedMetafields {
+          key
+        }
+        userErrors {
+          field
+          message
+        }
+      }
+    }
+  `;
+  const data = await gql(admin, mutation, {
+    metafields: [{ ownerId: customerId, namespace: "$app", key: "wishlist" }],
+  });
+  const deleted = (data.metafieldsDelete?.deletedMetafields || []).filter(Boolean).length;
+  log.info("store.deleteCustomerWishlist", { deleted });
+  return deleted > 0;
+}
+
 // ---------------------------------------------------------------------------
 // GID conversion utilities
 // ---------------------------------------------------------------------------

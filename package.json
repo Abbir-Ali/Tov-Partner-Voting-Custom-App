@@ -23,7 +23,8 @@
     "shopify": "shopify",
     "graphql-codegen": "graphql-codegen",
     "vite": "vite",
-    "typecheck": "react-router typegen && tsc --noEmit"
+    "typecheck": "react-router typegen && tsc --noEmit",
+    "check:gdpr": "node scripts/gdpr-check.mjs"
   },
   "type": "module",
   "engines": {
