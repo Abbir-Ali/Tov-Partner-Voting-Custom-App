@@ -1409,3 +1409,15 @@ The compliance subscriptions in `shopify.app.toml` only exist after `shopify app
 - Dark: DevTools, Rendering, Emulate prefers-color-scheme: dark (accent becomes #FFB5A0).
 - Reduced transparency: Rendering, Emulate prefers-reduced-transparency: reduce (glass becomes solid, blur none).
 - Existing pages must look unchanged; only pvb-ui-* classes use the tokens.
+
+## Product page heart (UI02)
+
+Look only. Saving, Undo, Smart Save and the View chip work as before. No JS change (pvb-button.js 2,587 B, pvb-pill.js not rebuilt).
+
+1. Open `/products/<handle>` on the dev store (app embed on, Save to Board block placed). Unsaved: frosted white pill (about 48px tall), outline heart, "Save to Board", no uppercase.
+2. Click the pill. Heart fills terracotta (#7C341F), label "Saved to Board", "View (n)" shows at the right as an underlined terracotta link. The toast and Undo work. Click again to unsave.
+3. Floating "Your Board" pill (bottom right, after one save): frosted surface, filled heart, label, dot and count. Hidden at 0 items.
+4. Keyboard: press Tab to the pill, the View link and the floating pill. A 2px terracotta ring with a 2px gap shows. A mouse click shows no ring.
+5. Dark: DevTools, Rendering, Emulate prefers-color-scheme: dark. Surface dark glass, text #F2ECE9, heart #FFB5A0.
+6. Reduced transparency: Emulate prefers-reduced-transparency: reduce. Pill is solid (#FFFFFF, dark #2E2826), no blur, text readable.
+7. Mobile 390px: pill full width, View link on the same row. Icon-only style (block setting): 44px circle.

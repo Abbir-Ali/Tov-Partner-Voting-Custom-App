@@ -1,5 +1,5 @@
 {% comment %}
-  Save to Board button — app block for product pages.
+  Save to Board button â€” app block for product pages.
   JS loaded via schema; no inline script.
   Wishlist data passed via JSON script tag (no customer ID exposed).
 {% endcomment %}
@@ -65,10 +65,10 @@
         <span class="pvb-save-helper">{{ block.settings.helper_save | escape }}</span>
         {% endif %}
       </span>
-      <button type="button" class="pvb-view-chip" hidden aria-label="View your board">
-        <span class="pvb-view-label">{{ block.settings.view_label | escape }}</span>
-        <span class="pvb-view-count">(0)</span>
-      </button>
+    </button>
+    <button type="button" class="pvb-view-chip" hidden aria-label="View your board">
+      <span class="pvb-view-label">{{ block.settings.view_label | escape }}</span>
+      <span class="pvb-view-count">(0)</span>
     </button>
     <p class="pvb-full-msg">{{ block.settings.label_full | escape }}</p>
   </div>

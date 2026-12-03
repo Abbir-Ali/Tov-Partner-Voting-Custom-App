@@ -22,84 +22,93 @@
 /* ─── Save to Board Button (PDP) ──────────────────────────────────────────── */
 
 .pvb-save-button {
-  display: flex;
+  position: relative;
+  display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  width: 100%;
-  max-width: var(--pvb-btn-max-width, 440px);
+  gap: 12px;
+  width: fit-content;
+  max-width: min(100%, var(--pvb-btn-max-width, 440px));
+}
+
+@media (max-width: 639px) {
+  .pvb-save-button {
+    display: flex;
+    width: 100%;
+  }
+
+  .pvb-save-button:not([data-style="icon-only"]) .pvb-save-pill {
+    flex: 1 1 auto;
+  }
 }
 
 .pvb-save-pill {
-  display: grid;
-  grid-template-columns: 40px 1fr;
+  display: flex;
   align-items: center;
-  gap: 12px;
-  flex: 1;
-  min-height: 60px;
-  padding: 10px 20px 10px 10px;
-  border: none;
-  border-radius: 9999px;
-  background: var(--pvb-taupe);
-  color: var(--pvb-not-black);
+  gap: 10px;
+  flex: 0 1 auto;
+  min-height: 48px;
+  min-width: 180px;
+  padding: 12px 20px;
+  border: 1px solid var(--pvb-glass-strong-border);
+  border-radius: var(--pvb-radius-pill);
+  background: var(--pvb-glass-strong-bg);
+  -webkit-backdrop-filter: var(--pvb-glass-strong-blur);
+  backdrop-filter: var(--pvb-glass-strong-blur);
+  box-shadow: 0 0 0 1px var(--pvb-hairline), var(--pvb-shadow-subtle);
+  color: var(--pvb-text);
   font-family: var(--pvb-font-body);
   cursor: pointer;
-  transition: background 0.15s;
+  transition: background var(--pvb-dur-state) var(--pvb-ease-state), transform var(--pvb-dur-state) var(--pvb-ease-state);
   text-align: left;
 }
 
-.pvb-save-pill:hover,
-.pvb-save-pill:focus {
-  background: var(--pvb-blush);
+.pvb-save-button:hover .pvb-save-pill,
+.pvb-save-pill:hover {
+  background: var(--pvb-surface-high);
 }
 
-.pvb-save-pill:hover .pvb-save-icon,
-.pvb-save-pill:focus .pvb-save-icon {
+.pvb-save-pill:hover .pvb-save-icon {
   transform: scale(1.06);
 }
 
-.pvb-save-pill:focus-visible {
-  outline: 2px solid var(--pvb-forest);
-  outline-offset: 2px;
+.pvb-save-pill:active {
+  transform: scale(0.98);
 }
 
-.pvb-save-pill[aria-pressed="true"] {
-  background: var(--pvb-blush);
+.pvb-save-pill:focus-visible {
+  outline: none;
+  box-shadow: var(--pvb-focus);
 }
 
 .pvb-save-icon {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background: #fff;
-  transition: transform 0.15s;
+  width: 24px;
+  height: 24px;
+  transition: transform var(--pvb-dur-state) var(--pvb-ease-state);
 }
 
 .pvb-save-heart {
   width: 20px;
   height: 20px;
   fill: none;
-  stroke: var(--pvb-not-black);
+  stroke: var(--pvb-text-2);
   stroke-width: 1.8;
-  transition: fill 0.15s, stroke 0.15s, transform 0.3s;
+  transition: fill var(--pvb-dur-state) var(--pvb-ease-state), stroke var(--pvb-dur-state) var(--pvb-ease-state);
 }
 
 .pvb-save-pill[aria-pressed="true"] .pvb-save-heart {
-  fill: var(--pvb-bold-lip);
-  stroke: var(--pvb-bold-lip);
+  fill: var(--pvb-accent);
+  stroke: var(--pvb-accent);
+  animation: pvb-heart-pop var(--pvb-dur-heart) var(--pvb-ease-heart);
 }
 
 @keyframes pvb-heart-pop {
   0% { transform: scale(1); }
   50% { transform: scale(1.25); }
   100% { transform: scale(1); }
-}
-
-.pvb-save-pill[aria-pressed="true"] .pvb-save-heart {
-  animation: pvb-heart-pop 0.3s ease-out;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -112,41 +121,55 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-width: 0;
 }
 
 .pvb-save-label {
-  font-size: 13px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.045em;
-  color: var(--pvb-not-black);
+  font-size: var(--pvb-fs-label);
+  line-height: var(--pvb-lh-label);
+  font-weight: var(--pvb-fw-label);
+  letter-spacing: var(--pvb-ls-label);
+  color: var(--pvb-text);
 }
 
 .pvb-save-helper {
-  font-size: 12px;
-  font-weight: 400;
-  color: var(--pvb-truffle);
+  font-size: var(--pvb-fs-caption);
+  line-height: var(--pvb-lh-caption);
+  font-weight: var(--pvb-fw-caption);
+  color: var(--pvb-text-2);
+}
+
+/* Room for the chip, which sits over the right end of the pill */
+.pvb-save-pill[aria-pressed="true"] {
+  padding-right: 96px;
 }
 
 /* View chip (shows when saved) */
 .pvb-view-chip {
   display: none;
+  position: absolute;
+  right: 20px;
+  top: 24px;
+  transform: translateY(-50%);
+  white-space: nowrap;
   align-items: center;
   justify-content: center;
   gap: 4px;
-  height: 36px;
-  padding: 0 12px;
+  padding: 0;
   border: none;
-  border-radius: 9999px;
-  background: #fff;
-  color: var(--pvb-not-black);
+  border-radius: var(--pvb-radius-sm);
+  background: none;
+  color: var(--pvb-accent);
   font-family: var(--pvb-font-body);
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.045em;
+  font-size: var(--pvb-fs-label);
+  line-height: var(--pvb-lh-label);
+  font-weight: var(--pvb-fw-label);
+  letter-spacing: var(--pvb-ls-label);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  font-variant-numeric: tabular-nums;
   cursor: pointer;
-  transition: background 0.15s;
+  transition: color var(--pvb-dur-state) var(--pvb-ease-state);
 }
 
 .pvb-view-chip:not([hidden]) {
@@ -154,25 +177,28 @@
 }
 
 .pvb-view-chip:hover {
-  background: var(--pvb-taupe);
+  color: var(--pvb-accent-hover);
 }
 
 .pvb-view-chip:focus-visible {
-  outline: 2px solid var(--pvb-forest);
-  outline-offset: 2px;
+  outline: none;
+  box-shadow: var(--pvb-focus);
 }
 
 /* Icon only style */
 .pvb-save-button[data-style="icon-only"] .pvb-save-pill {
   display: flex;
+  flex: none;
   width: 44px;
   min-height: 44px;
   padding: 0;
+  min-width: 0;
   justify-content: center;
   grid-template-columns: none;
 }
 
-.pvb-save-button[data-style="icon-only"] .pvb-save-text {
+.pvb-save-button[data-style="icon-only"] .pvb-save-text,
+.pvb-save-button[data-style="icon-only"] .pvb-view-chip {
   display: none;
 }
 
@@ -183,11 +209,13 @@
 
 .pvb-full-msg {
   display: none;
-  width: 100%;
+  width: 0;
+  min-width: 100%;
+  margin: 0;
   font-family: var(--pvb-font-body);
-  font-size: 12px;
-  color: var(--pvb-truffle);
-  margin-top: 0.5em;
+  font-size: var(--pvb-fs-caption);
+  line-height: var(--pvb-lh-caption);
+  color: var(--pvb-text-2);
 }
 
 .pvb-save-button[data-full="true"] .pvb-full-msg {
@@ -195,7 +223,6 @@
 }
 
 /* Focus ring */
-.pvb-pill:focus-visible,
 .pvb-drawer-close:focus-visible,
 .pvb-item-heart:focus-visible,
 .pvb-share-btn:focus-visible,
@@ -214,25 +241,45 @@
   z-index: 9998;
   display: inline-flex;
   align-items: center;
-  gap: 0.5em;
-  height: 44px;
-  padding: 0 1em;
-  border: none;
-  border-radius: 9999px;
-  background: var(--pvb-not-black);
-  color: var(--pvb-cream);
-  font-family: var(--pvb-font-body);
-  font-size: 13px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.045em;
+  gap: 10px;
+  height: 48px;
+  padding: 12px 20px;
+  border: 1px solid var(--pvb-glass-strong-border);
+  border-radius: var(--pvb-radius-pill);
+  background: var(--pvb-glass-strong-bg);
+  -webkit-backdrop-filter: var(--pvb-glass-strong-blur);
+  backdrop-filter: var(--pvb-glass-strong-blur);
+  color: var(--pvb-text);
+  font-family: var(--pvb-body-override, Montserrat, var(--font-body-family, Helvetica), Arial, sans-serif);
+  font-size: var(--pvb-fs-label);
+  line-height: var(--pvb-lh-label);
+  font-weight: var(--pvb-fw-label);
+  letter-spacing: var(--pvb-ls-label);
   cursor: pointer;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-  transition: transform 0.15s;
+  box-shadow: 0 0 0 1px var(--pvb-hairline), var(--pvb-shadow-modal);
+  transition: background var(--pvb-dur-state) var(--pvb-ease-state), transform var(--pvb-dur-state) var(--pvb-ease-state);
 }
 
 .pvb-pill:hover {
-  transform: translateY(-2px);
+  background: var(--pvb-surface-high);
+}
+
+.pvb-pill:active {
+  transform: scale(0.98);
+}
+
+.pvb-pill:focus-visible {
+  outline: none;
+  box-shadow: var(--pvb-focus), var(--pvb-shadow-modal);
+}
+
+.pvb-pill:disabled {
+  opacity: 0.7;
+  cursor: progress;
+}
+
+.pvb-pill:disabled:hover {
+  background: var(--pvb-glass-strong-bg);
 }
 
 .pvb-pill[hidden] {
@@ -240,23 +287,24 @@
 }
 
 .pvb-pill-heart {
-  width: 18px;
-  height: 18px;
-  fill: var(--pvb-blush);
+  width: 20px;
+  height: 20px;
+  fill: var(--pvb-accent);
 }
 
 .pvb-pill-badge {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 6px;
-  border-radius: 10px;
-  background: var(--pvb-blush);
-  color: var(--pvb-not-black);
-  font-size: 11px;
-  font-weight: 700;
+  color: var(--pvb-text);
+  font-size: var(--pvb-fs-label);
+  font-weight: var(--pvb-fw-label);
+  font-variant-numeric: tabular-nums;
+}
+
+.pvb-pill-badge::before {
+  content: "\00B7";
+  margin-right: 10px;
+  color: var(--pvb-text-2);
 }
 
 /* ─── Drawer Overlay ──────────────────────────────────────────────────────── */
