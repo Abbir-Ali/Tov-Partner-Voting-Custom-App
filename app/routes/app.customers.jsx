@@ -69,17 +69,34 @@ export default function CustomersPage() {
   return (
     <s-page heading="Customers">
       <style>{`
-        .pvb-customer-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-        .pvb-customer-table th { text-align: left; padding: 12px 8px; border-bottom: 1px solid #e1e3e5; color: #6d7175; font-weight: 500; }
-        .pvb-customer-table td { padding: 12px 8px; border-bottom: 1px solid #e1e3e5; color: #3F3D3E; }
-        .pvb-customer-table a { color: #485B59; text-decoration: none; }
-        .pvb-customer-table a:hover { text-decoration: underline; }
-        .pvb-repeat-badge { display: inline-block; background: #485B59; color: #FEFBF6; font-size: 10px; padding: 2px 6px; border-radius: 10px; text-transform: uppercase; letter-spacing: 0.05em; margin-left: 8px; }
-        .pvb-guest-note { font-size: 13px; color: #6d7175; margin-top: 16px; }
-        .pvb-empty { color: #6d7175; font-size: 13px; font-style: italic; padding: 24px 0; text-align: center; }
-        .pvb-settings-link { display: inline-block; margin-top: 16px; font-size: 13px; color: #485B59; text-decoration: none; }
-        .pvb-settings-link:hover { text-decoration: underline; }
-        .pvb-filter-groups { display: flex; gap: 16px; margin-bottom: 16px; flex-wrap: wrap; align-items: center; }
+        .pvb-filter-groups { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pvb-space-3); margin-bottom: var(--pvb-space-4); }
+        .pvb-cust-scroll { overflow-x: auto; }
+        .pvb-customer-table { width: 100%; min-width: 520px; border-collapse: collapse; font-family: var(--pvb-font-body); }
+        .pvb-customer-table th { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--pvb-divider); color: var(--pvb-text-2); font-size: 13px; line-height: 18px; font-weight: 700; letter-spacing: 0.1px; }
+        .pvb-customer-table td { height: 48px; padding: 14px 12px; border-bottom: 1px solid var(--pvb-divider); color: var(--pvb-text); font-size: 13px; line-height: 19px; font-variant-numeric: tabular-nums; }
+        .pvb-customer-table th:first-child, .pvb-customer-table td:first-child { padding-left: 16px; }
+        .pvb-customer-table th:last-child, .pvb-customer-table td:last-child { padding-right: 16px; }
+        .pvb-customer-table th.pvb-cust-num, .pvb-customer-table td.pvb-cust-num { text-align: right; }
+        .pvb-customer-table td.pvb-cust-rev { font-weight: 700; }
+        .pvb-customer-table tbody tr { transition: background var(--pvb-dur-state) var(--pvb-ease-state); }
+        .pvb-customer-table tbody tr:hover { background: var(--pvb-ghost-hover); }
+        .pvb-customer-table tbody tr:last-child td { border-bottom: none; }
+        .pvb-customer-table a { color: var(--pvb-text); font-weight: 700; text-decoration: none; border-radius: 4px; transition: color var(--pvb-dur-state) var(--pvb-ease-state); }
+        .pvb-customer-table a:hover { color: var(--pvb-accent); text-decoration: underline; }
+        .pvb-customer-table a:focus-visible, .pvb-settings-link:focus-visible { outline: var(--pvb-focus); outline-offset: 2px; }
+        .pvb-repeat-badge { display: inline-block; background: var(--pvb-accent-tint); color: var(--pvb-on-accent-tint); font-size: 12px; line-height: 16px; font-weight: 700; padding: 2px 10px; border-radius: var(--pvb-radius-pill); margin-left: 8px; white-space: nowrap; }
+        .pvb-cust-guest { font-style: italic; color: var(--pvb-text-muted); }
+        .pvb-customer-table td.pvb-cust-dash { color: var(--pvb-text-muted); }
+        .pvb-guest-note { margin: 0; padding: 12px 16px; font-size: 12px; line-height: 16px; color: var(--pvb-text-muted); border-top: 1px solid var(--pvb-divider); }
+        .pvb-empty { margin: 0; padding: 32px 16px; text-align: center; font-size: 15px; line-height: 22px; color: var(--pvb-text-2); background: var(--pvb-glass-subtle-bg); -webkit-backdrop-filter: var(--pvb-glass-subtle-blur); backdrop-filter: var(--pvb-glass-subtle-blur); border: 1px dashed var(--pvb-text-muted); border-radius: var(--pvb-radius-lg); }
+        .pvb-settings-link { display: inline-block; margin-top: 16px; padding: 4px 0; font-size: 13px; line-height: 18px; font-weight: 700; color: var(--pvb-accent); text-decoration: none; border-radius: 8px; transition: color var(--pvb-dur-state) var(--pvb-ease-state); }
+        .pvb-settings-link:hover { color: var(--pvb-accent-hover); text-decoration: underline; }
+        .pvb-settings-link:active { color: var(--pvb-accent-pressed); }
+        @media (max-width: 639px) {
+          .pvb-filter-groups { gap: var(--pvb-space-2); }
+          .pvb-customer-table th, .pvb-customer-table td { padding-top: 12px; padding-bottom: 12px; }
+          .pvb-settings-link { padding: 12px 0; }
+        }
       `}</style>
 
       <s-section>
@@ -115,13 +132,15 @@ export default function CustomersPage() {
 
         {customers.length > 0 ? (
           <>
+            <div className="pvb-cust-card">
+            <div className="pvb-cust-scroll">
             <table className="pvb-customer-table">
               <thead>
                 <tr>
                   <th>Customer</th>
-                  <th style={{ textAlign: "right" }}>Boards Shared</th>
-                  <th style={{ textAlign: "right" }}>Board Orders</th>
-                  <th style={{ textAlign: "right" }}>Revenue</th>
+                  <th className="pvb-cust-num">Boards Shared</th>
+                  <th className="pvb-cust-num">Board Orders</th>
+                  <th className="pvb-cust-num">Revenue</th>
                 </tr>
               </thead>
               <tbody>
@@ -139,28 +158,30 @@ export default function CustomersPage() {
                         </a>
                         {c.isRepeat && <span className="pvb-repeat-badge">Repeat</span>}
                       </td>
-                      <td style={{ textAlign: "right" }}>{c.boards}</td>
-                      <td style={{ textAlign: "right" }}>{c.orders}</td>
-                      <td style={{ textAlign: "right" }}>{formatCurrency(c.revenue)}</td>
+                      <td className="pvb-cust-num">{c.boards}</td>
+                      <td className="pvb-cust-num">{c.orders}</td>
+                      <td className="pvb-cust-num pvb-cust-rev">{formatCurrency(c.revenue)}</td>
                     </tr>
                   );
                 })}
                 {guestBoards > 0 && !repeatOnly && (
                   <tr>
-                    <td><span style={{ fontStyle: "italic", color: "#6d7175" }}>Guest shoppers</span></td>
-                    <td style={{ textAlign: "right" }}>{guestBoards}</td>
-                    <td style={{ textAlign: "right" }}>—</td>
-                    <td style={{ textAlign: "right" }}>—</td>
+                    <td><span className="pvb-cust-guest">Guest shoppers</span></td>
+                    <td className="pvb-cust-num">{guestBoards}</td>
+                    <td className="pvb-cust-num pvb-cust-dash">—</td>
+                    <td className="pvb-cust-num pvb-cust-dash">—</td>
                   </tr>
                 )}
               </tbody>
             </table>
+            </div>
 
             {guestCount > 0 && !repeatOnly && (
               <p className="pvb-guest-note">
                 + {guestCount} guest checkout{guestCount !== 1 ? "s" : ""} on board orders (not shown)
               </p>
             )}
+            </div>
           </>
         ) : (
           <p className="pvb-empty">
