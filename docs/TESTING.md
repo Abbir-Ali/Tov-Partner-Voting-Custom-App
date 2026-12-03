@@ -862,6 +862,19 @@ Open the app in the Shopify admin. Verify navigation shows:
 | Expand row | Click row to see items and votes |
 | Pagination | "Load more" when more boards exist |
 
+### Boards and Board detail pages (Stitch look)
+
+| Test | Expected |
+|------|----------|
+| Look (light) | /app/boards: 6 glass summary tiles (label above value, Voted green, With an order accent), pill tabs (active = accent fill), one glass search and filter bar with pill selects, accent-tint filter pills, table with 14px radius, bold date links, status badges (Voted green, Partly voted amber, Waiting/Expired neutral), 24px overlapping voter faces, 28px thumbnails, urgent expiry in amber. Matches design/stitch/admin-boards/stitch.png |
+| Same data | Numbers, filters, sort, "+N more" orders with the board total, links and copy are unchanged. Row click and the date link open the detail with ?back= |
+| Detail look (light) | /app/boards/<id> (click a row): header card with status badge and Summary facts, Pieces card (48px image, title, per-voter verdict chips: Loved green, Maybe amber, Not For Us red tint), own Orders card with every order, "$X of $Y from the board" or "Whole order (old method)", each line with a From board / Added separately chip and amount, Timeline card with accent dots. Two columns on desktop, one column under 900px. Matches design/stitch/admin-board-detail/stitch.png |
+| Not built (needs Abbir) | Copy Link / Extend / Expire Now buttons, Notification Status card, timeline event icons, voter names beside verdicts |
+| Look (dark) | DevTools Rendering, emulate prefers-color-scheme: dark, on both pages: dark glass cards, light text, readable chips and badges, visible select arrows and search icon |
+| Reduced transparency | Emulate prefers-reduced-transparency: reduce: cards, tiles, tabs and empty state are solid, no blur |
+| Empty state | /app/boards?q=zzzzzz: dashed card, "No boards match these filters", Clear filters button |
+| Mobile | 390px wide: no page scroll sideways, table scrolls inside its card, detail stacks Header, Pieces, Orders, Timeline |
+
 ### Customers page
 
 | Test | Expected |
