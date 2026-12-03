@@ -49,6 +49,10 @@ const FIELD_SCHEMAS = {
     wishlist_max_lists: "number_integer",
     smart_save_enabled: "boolean",
     smart_save_threshold: "number_integer",
+    wishlist_alerts_enabled: "boolean",
+    price_drop_min_percent: "number_integer",
+    low_stock_threshold: "number_integer",
+    alert_cooldown_days: "number_integer",
   },
   pvb_board: {
     shop: "single_line_text_field",

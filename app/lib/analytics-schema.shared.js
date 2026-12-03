@@ -41,7 +41,7 @@ export const EVENT_SCHEMA = {
   vote_completed: { client: false, meta: { votersDone: int, votersInvited: int } },
   results_opened: { client: false, meta: { status: oneOf(["SHARED", "VOTED"]) } },
   notify_sent: { client: false, meta: {} },
-  wishlist_event_sent: { client: false, meta: { metric: oneOf(["Added to Wishlist", "Wishlist Shared"]) } },
+  wishlist_event_sent: { client: false, meta: { metric: oneOf(["Added to Wishlist", "Wishlist Shared", "Price Drop", "Back In Stock", "Low Stock"]) } },
   list_share_public: { client: false, meta: {} },
   list_unshare: { client: false, meta: {} },
   list_link_rotated: { client: false, meta: {} },

@@ -35,4 +35,7 @@ export const LIMITS = {
   wishlistMaxItems:    [1, 500],
   wishlistMaxLists:    [1, 50],
   smartSaveThreshold:  [2, 10],
+  priceDropMinPercent: [1, 90],
+  lowStockThreshold:   [1, 100],
+  alertCooldownDays:   [1, 90],
 };
