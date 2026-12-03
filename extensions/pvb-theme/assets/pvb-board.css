@@ -1,3 +1,4 @@
+@import url("pvb-tokens.css");
 /* PVB Board: TOV brand styles for save button, pill, and drawer */
 
 /* Brand colors and typography */
@@ -2472,3 +2473,69 @@
   letter-spacing: 0.045em;
   color: var(--pvb-not-black);
 }
+
+/* ---- Shared UI classes (pvb-ui-*). New only; tokens come from pvb-tokens.css ---- */
+.pvb-ui-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:10px 20px;border:1px solid transparent;border-radius:var(--pvb-radius);background:transparent;color:var(--pvb-text);font:var(--pvb-fw-label) var(--pvb-fs-label)/var(--pvb-lh-label) var(--pvb-font-body);letter-spacing:var(--pvb-ls-label);text-decoration:none;cursor:pointer;transition:background-color var(--pvb-dur-state) var(--pvb-ease-state),color var(--pvb-dur-state) var(--pvb-ease-state),transform var(--pvb-dur-state) var(--pvb-ease-state)}
+.pvb-ui-btn:focus-visible{outline:none;box-shadow:var(--pvb-focus)}
+.pvb-ui-btn:disabled,.pvb-ui-btn[aria-disabled="true"]{cursor:not-allowed}
+.pvb-ui-btn--primary{background:var(--pvb-accent);color:var(--pvb-on-accent)}
+.pvb-ui-btn--primary:hover{background:var(--pvb-accent-hover)}
+.pvb-ui-btn--primary:active{background:var(--pvb-accent-pressed);transform:scale(.98)}
+.pvb-ui-btn--primary:disabled,.pvb-ui-btn--primary[aria-disabled="true"]{background:color-mix(in srgb,var(--pvb-accent) 35%,transparent);color:color-mix(in srgb,var(--pvb-on-accent) 70%,transparent)}
+.pvb-ui-btn[aria-busy="true"]::before{content:"";width:14px;height:14px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:pvb-ui-spin .9s linear infinite}
+.pvb-ui-btn--glass{background:var(--pvb-glass-regular-bg);-webkit-backdrop-filter:var(--pvb-glass-regular-blur);backdrop-filter:var(--pvb-glass-regular-blur);border-color:var(--pvb-glass-regular-border)}
+.pvb-ui-btn--glass:hover{background:var(--pvb-surface-high)}
+.pvb-ui-btn--ghost:hover{background:var(--pvb-ghost-hover)}
+.pvb-ui-btn--danger{background:var(--pvb-error-tint);color:var(--pvb-error)}
+.pvb-ui-btn--danger:hover{background:var(--pvb-error);color:#fff}
+.pvb-ui-btn--pill{border-radius:var(--pvb-radius-pill)}
+.pvb-ui-btn--icon{width:40px;height:40px;padding:0;border-radius:var(--pvb-radius-pill);background:var(--pvb-glass-regular-bg);-webkit-backdrop-filter:var(--pvb-glass-regular-blur);backdrop-filter:var(--pvb-glass-regular-blur);border-color:var(--pvb-glass-regular-border)}
+.pvb-ui-btn--icon svg{width:20px;height:20px}
+.pvb-ui-btn--sm{padding:6px 12px;border-radius:var(--pvb-radius-sm);font-size:var(--pvb-fs-caption);line-height:var(--pvb-lh-caption);font-weight:700}
+.pvb-ui-btn--lg{padding:14px 24px;font-size:15px;font-weight:700}
+@keyframes pvb-ui-spin{to{transform:rotate(360deg)}}
+
+.pvb-ui-chip{display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border:1px solid transparent;border-radius:var(--pvb-radius-pill);color:var(--pvb-text);font:var(--pvb-fw-label) var(--pvb-fs-label)/var(--pvb-lh-label) var(--pvb-font-body);letter-spacing:var(--pvb-ls-label);transition:background-color var(--pvb-dur-state) var(--pvb-ease-state)}
+.pvb-ui-chip:focus-visible{outline:none;box-shadow:var(--pvb-focus)}
+.pvb-ui-chip--glass{background:var(--pvb-glass-subtle-bg);-webkit-backdrop-filter:var(--pvb-glass-subtle-blur);backdrop-filter:var(--pvb-glass-subtle-blur);border-color:var(--pvb-glass-subtle-border)}
+.pvb-ui-chip--selected{background:var(--pvb-accent-tint);border-color:var(--pvb-accent);color:var(--pvb-on-accent-tint)}
+.pvb-ui-chip--selected svg{width:15px;height:15px}
+.pvb-ui-chip--filled{background:var(--pvb-accent);color:var(--pvb-on-accent)}
+.pvb-ui-chip--dashed{border:1px dashed var(--pvb-text-muted)}
+.pvb-ui-badge{display:inline-flex;align-items:center;padding:4px 12px;border-radius:var(--pvb-radius-pill);font:700 var(--pvb-fs-caption)/var(--pvb-lh-caption) var(--pvb-font-body);letter-spacing:var(--pvb-ls-caption)}
+.pvb-ui-badge--love{background:var(--pvb-love-tint);color:var(--pvb-love-on-tint)}
+.pvb-ui-badge--maybe{background:var(--pvb-maybe-tint);color:var(--pvb-maybe-on-tint)}
+.pvb-ui-badge--pass{background:var(--pvb-not-for-us-tint);color:var(--pvb-not-for-us-on-tint)}
+.pvb-ui-badge--info{background:var(--pvb-info-tint);color:var(--pvb-info)}
+.pvb-ui-badge--warning{background:var(--pvb-warning-tint);color:var(--pvb-warning)}
+.pvb-ui-badge--success{background:var(--pvb-success-tint);color:var(--pvb-success)}
+.pvb-ui-badge--neutral{background:var(--pvb-surface-low);color:var(--pvb-text-2)}
+.pvb-ui-badge--count{background:var(--pvb-accent);color:var(--pvb-on-accent);font-variant-numeric:tabular-nums}
+
+.pvb-ui-card{overflow:hidden;border:1px solid var(--pvb-glass-regular-border);border-radius:var(--pvb-radius-lg);background:var(--pvb-glass-regular-bg);-webkit-backdrop-filter:var(--pvb-glass-regular-blur);backdrop-filter:var(--pvb-glass-regular-blur);box-shadow:var(--pvb-shadow-card),0 0 0 1px var(--pvb-hairline);color:var(--pvb-text)}
+.pvb-ui-card--strong{background:var(--pvb-glass-strong-bg);-webkit-backdrop-filter:var(--pvb-glass-strong-blur);backdrop-filter:var(--pvb-glass-strong-blur);border-color:var(--pvb-glass-strong-border)}
+.pvb-ui-card--row{display:flex;align-items:center;gap:12px;padding:12px;border-radius:var(--pvb-radius)}
+.pvb-ui-card--row img{width:56px;height:56px;object-fit:cover;border-radius:var(--pvb-radius-sm)}
+.pvb-ui-card--empty{padding:16px;text-align:center;background:var(--pvb-glass-subtle-bg);-webkit-backdrop-filter:var(--pvb-glass-subtle-blur);backdrop-filter:var(--pvb-glass-subtle-blur);border:1px dashed var(--pvb-text-muted);box-shadow:none}
+.pvb-ui-card__photo{aspect-ratio:4/3;width:100%;object-fit:cover;display:block}
+
+.pvb-ui-modal{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:16px;background:var(--pvb-backdrop);animation:pvb-ui-fade var(--pvb-dur-enter) var(--pvb-ease-enter)}
+.pvb-ui-modal__panel{width:100%;max-width:480px;padding:24px;border:1px solid var(--pvb-glass-strong-border);border-radius:var(--pvb-radius-lg);background:var(--pvb-glass-strong-bg);-webkit-backdrop-filter:var(--pvb-glass-strong-blur);backdrop-filter:var(--pvb-glass-strong-blur);box-shadow:var(--pvb-shadow-modal);color:var(--pvb-text);animation:pvb-ui-rise var(--pvb-dur-enter) var(--pvb-ease-enter)}
+.pvb-ui-modal--closing{animation:pvb-ui-fade var(--pvb-dur-exit) var(--pvb-ease-exit) reverse forwards}
+@keyframes pvb-ui-fade{from{opacity:0}to{opacity:1}}
+@keyframes pvb-ui-rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@media (max-width:639px){.pvb-ui-modal{align-items:flex-end;padding:0}.pvb-ui-modal__panel{max-width:none;border-radius:20px 20px 0 0;padding-bottom:calc(24px + env(safe-area-inset-bottom,0px))}}
+
+.pvb-ui-toast{display:flex;align-items:center;gap:12px;max-width:360px;padding:12px 16px;border:1px solid var(--pvb-glass-strong-border);border-left:4px solid var(--pvb-info);border-radius:var(--pvb-radius);background:var(--pvb-glass-strong-bg);-webkit-backdrop-filter:var(--pvb-glass-strong-blur);backdrop-filter:var(--pvb-glass-strong-blur);box-shadow:var(--pvb-shadow-modal);color:var(--pvb-text);font:var(--pvb-fs-body-sm)/var(--pvb-lh-body-sm) var(--pvb-font-body)}
+.pvb-ui-toast--success{border-left-color:var(--pvb-success)}
+.pvb-ui-toast--info{border-left-color:var(--pvb-info)}
+.pvb-ui-toast--error{border-left-color:var(--pvb-error)}
+.pvb-ui-toast a,.pvb-ui-toast button{color:var(--pvb-accent);font-weight:700}
+@media (max-width:639px){.pvb-ui-toast{max-width:none;width:calc(100% - 32px);margin-bottom:env(safe-area-inset-bottom,0px)}}
+
+.pvb-ui-input{width:100%;padding:10px 14px;border:1px solid var(--pvb-divider);border-radius:var(--pvb-radius);background:var(--pvb-input-bg);color:var(--pvb-text);font:var(--pvb-fs-body-md)/var(--pvb-lh-body-md) var(--pvb-font-body)}
+.pvb-ui-input:focus{outline:none;border-color:var(--pvb-accent);box-shadow:0 0 0 2px var(--pvb-accent)}
+.pvb-ui-input[aria-invalid="true"]{border-color:var(--pvb-error);background:color-mix(in srgb,var(--pvb-error-tint) 50%,transparent)}
+.pvb-ui-input:disabled{background:var(--pvb-ghost-hover);color:var(--pvb-text-muted)}
+
+@media (prefers-reduced-motion:reduce){.pvb-ui-btn[aria-busy="true"]::before{animation-duration:2s}}

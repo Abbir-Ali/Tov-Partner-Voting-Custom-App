@@ -33,7 +33,9 @@ function parseImports(content) {
 }
 
 // Resolve an import path to a file
-function resolveImport(importPath, fromFile) {
+function resolveImport(rawImportPath, fromFile) {
+  // Vite suffix (?url) is not part of the file name
+  const importPath = rawImportPath.replace(/\?url$/, "");
   // Skip node modules and built-in modules
   if (!importPath.startsWith(".") && !importPath.startsWith("/")) {
     return { ok: true, resolved: importPath, isExternal: true };
