@@ -4,8 +4,9 @@
  * Updated for group voting: notifications are per voter.
  */
 
+import crypto from "node:crypto";
 import { acquireLock } from "../lib/keyed-lock.server.js";
-import { getByHandle, update } from "../lib/store.server.js";
+import { getByHandle, update, gql } from "../lib/store.server.js";
 import { getBoardSnapshot, clearBoardSnapshot } from "./board-snapshot.server.js";
 import { getAdminClient } from "./admin-token.server.js";
 import { decrypt } from "../utils/crypto.server.js";
@@ -14,6 +15,7 @@ import { tokenRef } from "../utils/tokens.server.js";
 import { fetchVariants } from "./products.server.js";
 import { track } from "../lib/analytics.server.js";
 import { getSettings } from "../models/settings.server.js";
+import { getWishlist } from "../models/wishlist.server.js";
 import {
   getVoterForNotify,
   updateVoterNotify,
@@ -526,3 +528,167 @@ export async function retryFailedNotifications(shop) {
   log.info("notify.retry_failed", { shop, reset, sent: retryResult.sent });
   return { reset, sent: retryResult.sent };
 }
+
+// ---------------------------------------------------------------------------
+// Wishlist events: "Added to Wishlist" and "Wishlist Shared".
+// Controlled by the Notifications toggle and the Klaviyo key. Fire and forget.
+// ---------------------------------------------------------------------------
+
+export const WISHLIST_METRICS = ["Added to Wishlist", "Wishlist Shared"];
+
+/**
+ * Sends one wishlist event to Klaviyo. Never throws. Logs codes only.
+ * `deps` lets the check script replace settings and decrypt.
+ * @returns {Promise<{ ok: true } | { ok: false, reason: string }>}
+ */
+export async function sendWishlistEvent(shop, { metric, email, properties } = {}, deps = {}) {
+  try {
+    if (!WISHLIST_METRICS.includes(metric)) return { ok: false, reason: "bad_metric" };
+    const settings = await (deps.getSettings || getSettings)(shop);
+    if (!settings?.notificationsEnabled) return { ok: false, reason: "disabled" };
+    if (!settings.klaviyoKeyEncrypted) return { ok: false, reason: "no_key" };
+    const address = typeof email === "string" ? email.trim() : "";
+    if (!address) return { ok: false, reason: "no_email" };
+    const apiKey = (deps.decrypt || decrypt)(settings.klaviyoKeyEncrypted);
+    if (!apiKey) return { ok: false, reason: "decrypt_failed" };
+
+    const result = await sendKlaviyoEvent(apiKey, {
+      type: "event",
+      attributes: {
+        metric: { data: { type: "metric", attributes: { name: metric } } },
+        profile: { data: { type: "profile", attributes: { email: address } } },
+        unique_id: crypto.randomUUID(),
+        properties: { ...properties, source: "pvb" },
+      },
+    });
+    if (result.ok) {
+      log.info("wishlist_event.sent", { shop, metric, status: 202 });
+      track(shop, { type: "wishlist_event_sent", meta: { metric } });
+      return { ok: true };
+    }
+    log.warn("wishlist_event.failed", { shop, metric, status: result.code });
+    return { ok: false, reason: result.code };
+  } catch (err) {
+    log.warn("wishlist_event.failed", { shop, metric, step: "send", status: err?.code || "error", reason: safeReason(err) });
+    return { ok: false, reason: "error" };
+  }
+}
+
+/**
+ * Short, safe text for logs: code or name plus a trimmed message.
+ * Emails and key-like strings are removed. Never pass bodies or keys in.
+ */
+export function safeReason(err) {
+  try {
+    const head = String(err?.code || err?.name || "Error");
+    const msg = String(err?.message || "")
+      .replace(/[^\s@]+@[^\s@]+/g, "[email]")
+      .replace(/pk_[A-Za-z0-9_]+/g, "[redacted]")
+      .replace(/[A-Za-z0-9_\-+/=]{20,}/g, "[redacted]")
+      .slice(0, 160);
+    return msg ? `${head}: ${msg}` : head;
+  } catch {
+    return "Error";
+  }
+}
+
+async function lookupCustomerEmail(admin, customerGid) {
+  const data = await gql(admin, "query CustomerEmail($id: ID!) { customer(id: $id) { email } }", { id: customerGid });
+  return data?.customer?.email || "";
+}
+
+// Cheap gate so no Admin API call is made when events are off
+async function eventsOn(shop, getSettingsFn) {
+  const settings = await getSettingsFn(shop);
+  return Boolean(settings?.notificationsEnabled && settings.klaviyoKeyEncrypted);
+}
+
+function warnPartial(shop, metric, step, err) {
+  log.warn("wishlist_event.partial", { shop, metric, step, reason: safeReason(err) });
+}
+
+/**
+ * "Added to Wishlist" for a new save. Call without await. Never throws.
+ * `deps` (optional) replaces collaborators in the check script.
+ */
+export async function fireWishlistAdded(shop, admin, customerGid, { variantId, listId, saveType }, deps = {}) {
+  const metric = "Added to Wishlist";
+  let step = "gate";
+  try {
+    if (!(await eventsOn(shop, deps.getSettings || getSettings))) return;
+    step = "email_lookup";
+    const email = await (deps.lookupEmail || lookupCustomerEmail)(admin, customerGid);
+    if (!email) {
+      log.warn("wishlist_event.skipped", { shop, metric, step: "email_lookup", reason: "no_email" });
+      return;
+    }
+    const gid = `gid://shopify/ProductVariant/${variantId}`;
+    step = "variants";
+    let v;
+    try {
+      const variants = await (deps.fetchVariants || fetchVariants)(admin, [gid]);
+      v = variants?.get(gid);
+    } catch (err) {
+      warnPartial(shop, metric, "variants", err);
+    }
+    step = "wishlist";
+    let list;
+    try {
+      const wishlist = await (deps.getWishlist || getWishlist)(admin, customerGid);
+      list = (wishlist.lists || []).find((l) => l.id === listId);
+    } catch (err) {
+      warnPartial(shop, metric, "wishlist", err);
+    }
+    step = "send";
+    await sendWishlistEvent(shop, {
+      metric,
+      email,
+      properties: {
+        product_title: v?.productTitle || "",
+        product_url: v?.handle ? `https://${shop}/products/${v.handle}` : "",
+        image_url: v?.imageUrl || "",
+        price: v ? formatPrice(v.price, v.currencyCode) : "",
+        variant_id: String(variantId),
+        list_name: list?.name || "",
+        save_type: saveType === "smart" ? "smart" : "manual",
+      },
+    }, deps);
+  } catch (err) {
+    log.warn("wishlist_event.failed", { shop, metric, step, status: err?.code || "error", reason: safeReason(err) });
+  }
+}
+
+/**
+ * "Wishlist Shared" after a list became public. Call without await. Never throws.
+ */
+export async function fireWishlistShared(shop, admin, customerGid, { listId }, deps = {}) {
+  const metric = "Wishlist Shared";
+  let step = "gate";
+  try {
+    if (!(await eventsOn(shop, deps.getSettings || getSettings))) return;
+    step = "email_lookup";
+    const email = await (deps.lookupEmail || lookupCustomerEmail)(admin, customerGid);
+    if (!email) {
+      log.warn("wishlist_event.skipped", { shop, metric, step: "email_lookup", reason: "no_email" });
+      return;
+    }
+    step = "wishlist";
+    const wishlist = await (deps.getWishlist || getWishlist)(admin, customerGid);
+    const list = (wishlist.lists || []).find((l) => l.id === listId);
+    if (!list) return;
+    const isPublic = list.visibility === "public" && list.shareHandle;
+    step = "send";
+    await sendWishlistEvent(shop, {
+      metric,
+      email,
+      properties: {
+        list_name: list.name || "",
+        item_count: (list.items || []).length,
+        ...(isPublic ? { share_url: `https://${shop}/apps/board/list/${list.shareHandle}` } : {}),
+      },
+    }, deps);
+  } catch (err) {
+    log.warn("wishlist_event.failed", { shop, metric, step, status: err?.code || "error", reason: safeReason(err) });
+  }
+}
+
