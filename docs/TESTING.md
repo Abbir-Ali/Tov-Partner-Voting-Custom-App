@@ -870,6 +870,11 @@ Open the app in the Shopify admin. Verify navigation shows:
 | Repeat filter | "Repeat Buyers" shows only 2+ orders |
 | Table | Customer name (links to Shopify), orders, revenue |
 | Guest count | Shows "+ N guest checkouts (not shown)" |
+| Look (light) | /app/customers: One glass card only: the table sits directly in the section with row dividers, no second bordered box inside it. Bold name links, right-aligned numbers, bold Revenue, tinted "Repeat" pill, muted italic Guest shoppers row, accent "Tag past board buyers" link. Matches design/stitch/admin-customers/stitch.png |
+| Look (dark) | DevTools Rendering, emulate prefers-color-scheme: dark: dark glass card, light text, readable badge and link |
+| Reduced transparency | Emulate prefers-reduced-transparency: reduce: card and empty state are solid, no blur |
+| Empty state | ?days=7&repeat=true with no repeat buyers: dashed card, same message as before |
+| Mobile | 390px wide: filters wrap, table scrolls sideways inside the card |
 
 ### Settings pages
 
