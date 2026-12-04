@@ -89,7 +89,7 @@ html,body{margin:0;padding:0;background:var(--s);min-height:100dvh;font-family:M
 .pvb-recap-item{display:flex;align-items:center;gap:12px;background:var(--w);padding:8px 12px 8px 8px;border-radius:var(--pvb-radius);box-shadow:var(--pvb-shadow-subtle)}
 .pvb-recap-item.pass-row{opacity:0.6}
 .pvb-recap-thumb{width:56px;height:56px;border-radius:10px;background:var(--ph);padding:6px;object-fit:contain;mix-blend-mode:multiply;flex-shrink:0}
-@media (prefers-color-scheme:dark){.pvb-welcome-thumb,.pvb-recap-thumb{mix-blend-mode:normal}.pvb-vote-icon.pass path{stroke:currentColor}.pvb-vote-icon.love{box-shadow:0 0 0 4px var(--pvb-love),var(--pvb-shadow-subtle)}}
+@media (prefers-color-scheme:dark){.pvb-welcome-thumb,.pvb-recap-thumb{mix-blend-mode:normal}.pvb-vote-icon.pass path{stroke:currentColor}.pvb-vote-icon.love{box-shadow:0 0 0 4px var(--pvb-love),var(--pvb-shadow-subtle)}.pvb-vote-icon.love path{fill:var(--pvb-accent-tint)}}
 .pvb-recap-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .pvb-recap-title{font-size:13px;font-weight:600;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pvb-recap-line{font-size:11px;color:var(--t);margin:0}
