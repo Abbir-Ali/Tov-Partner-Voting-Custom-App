@@ -3,6 +3,8 @@ description: Partner Voting Board project rules and the handoff flow
 alwaysApply: true
 ---
 
+Not in use: the builder is Claude Code (see CLAUDE.md).
+
 Read and follow these files as project rules (same rules Kiro and Claude Code use):
 - @AGENTS.md
 - @.kiro/steering/project.md
