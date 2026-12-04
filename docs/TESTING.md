@@ -491,6 +491,17 @@ Look-only polish of the current vote page (Stitch layout was rejected). Spec: `d
 6. Emulate `prefers-reduced-motion: reduce`: no button animation.
 7. Welcome and Done screens: same card look. Bundle size: `npm run build:vote` prints `Total ... (limit 40,000)`.
 
+## Results pages (touch-up, UI10)
+
+Look-only polish of the results page (Stitch layout was rejected). Spec: `design/specs/UI10.md`.
+
+1. Reach it: finish voting a test board, then open `https://<store>.myshopify.com/apps/board/results/<shareToken>/<ownerToken>` (the drawer's View Results opens the same page).
+2. 390px and 1440px, light: soft card shadow, 14px radius, photos on white, tabs and buttons at least 44px tall, Tab key shows an accent focus ring.
+3. Emulate `prefers-color-scheme: dark`: page, cards, tags, footer readable; photos stay on white; Add To Cart check icon visible.
+4. Emulate `prefers-reduced-motion: reduce`: toast appears without fade.
+5. Add To Cart (Maybe row) and Add Loved to Cart behave as before (see "Results page" above). `npm run build:vote` prints results size vs 32,000 B.
+6. `npm run test:vote` does not cover this page.
+
 ## Vote Page Test (Task 8)
 
 ### Prerequisites
