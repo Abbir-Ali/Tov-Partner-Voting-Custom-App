@@ -479,6 +479,18 @@ If a note was added:
 
 
 
+## Vote page (touch-up, UI09)
+
+Look-only polish of the current vote page (Stitch layout was rejected). Spec: `design/specs/UI09.md`.
+
+1. Automated: `npm run test:vote` (needs `shopify app dev` running). Expect 7 passed and "Cleanup ok (0 boards)". Screenshots land in `.kiro/handoff/screens/`.
+2. Open a vote link on a phone or at 390px. Front card has soft shadow and 20px radius. The cards behind show only a plain edge: no price or title text under the front card.
+3. Swipe and the three round buttons work as before. Tab to a button: accent focus ring. Press: icon shrinks.
+4. "i", Undo and reason chips are tall enough to tap (44px).
+5. DevTools, Rendering, emulate `prefers-color-scheme: dark`: card, text, tags readable; photos stay on white.
+6. Emulate `prefers-reduced-motion: reduce`: no button animation.
+7. Welcome and Done screens: same card look. Bundle size: `npm run build:vote` prints `Total ... (limit 40,000)`.
+
 ## Vote Page Test (Task 8)
 
 ### Prerequisites
