@@ -126,7 +126,7 @@ NOT in Phase 1: SMS, "Start your own board", multiple voters, B2B.
 
 - After each task: show the diff summary, run `npm run lint`, and
 
-  commit with a clear message. If the handoff prompt has a `<!-- studio -->` block, don't commit, merge or push: run the checks, write the report and stop; Agent Studio does git. Otherwise: every handoff starts a new branch from an up-to-date main; when lint, build, checks and the reviewer pass, commit on the branch, `git checkout main`, `git merge --no-ff <branch>`, `git push origin main`. Never force-push, reset --hard, clean, rebase, rm -rf, use --no-verify, or run shopify app deploy/release.
+  commit with a clear message. Every handoff starts a new branch from an up-to-date main; when lint, build, checks and the reviewer pass, commit on the branch, `git checkout main`, `git merge --no-ff <branch>`, `git push origin main`. Never force-push, reset --hard, clean, rebase, rm -rf, use --no-verify, or run shopify app deploy/release.
 
 - Explain React/React Router patterns briefly when you use them; the
 

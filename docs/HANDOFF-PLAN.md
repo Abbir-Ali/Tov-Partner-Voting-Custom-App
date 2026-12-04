@@ -5,8 +5,8 @@ Related docs: `docs/SWYM-PARITY-PLAN.md` (what to build), `docs/METAOBJECTS-PLAN
 
 ## How we run this
 
-- One handoff at a time. Claude writes `.kiro/handoff/prompt.md`, Abbir sends "run the handoff" to PVB Lead, Kiro writes `.kiro/handoff/report.md`, and Claude reviews the code (not just the report).
-- Commits happen only after Abbir's browser test passes. One branch per phase. With Agent Studio, the builder never commits: the engine commits after review, `test:vote` and Abbir's browser steps.
+- One handoff at a time. Claude (claude.ai project) writes `.kiro/handoff/prompt.md`; Abbir sends "run the handoff" to Claude Code; Claude Code builds, runs the checks and its reviewer, then commits on the task branch, merges into main with `--no-ff` and pushes; Claude then reviews the code and does the browser checks.
+- If Claude's review or browser check finds a problem, the next handoff fixes it.
 - Each prompt is finalized only after the previous handoff is reviewed, because the code changes between steps. This file holds the scope, files and checks for every handoff, so nothing gets lost.
 - Rules from `.kiro/steering/project.md` still apply: build limits, `*.shared.js` for client code, Admin-first settings, `docs/TESTING.md` kept current.
 
