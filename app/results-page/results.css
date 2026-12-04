@@ -1,6 +1,6 @@
 /* PVB design tokens, slim set. Used by the legacy variables below. Full set: extensions/pvb-theme/assets/pvb-tokens.css */
 :root{--pvb-accent:#7C341F;--pvb-bg:#F5F1ED;--pvb-surface:#F9F6F3;--pvb-text:#221A18;--pvb-text-2:#54433E;--pvb-divider:#DED5D0;--pvb-love:#1F6B4E;--pvb-not-for-us-tint:#F5E4E4;--pvb-error:#A63333;--pvb-surface-high:#FFF;--pvb-radius:14px}
-:root{--c:var(--pvb-surface);--s:var(--pvb-bg);--b:var(--pvb-not-for-us-tint);--t:var(--pvb-text-2);--n:var(--pvb-text);--f:var(--pvb-love);--r:var(--pvb-error);--w:var(--pvb-surface-high);--bc:var(--pvb-divider);--ph:#FFF;--pvb-shadow-subtle:0 8px 24px -6px rgba(34,26,24,.06)}
+:root{color-scheme:light dark;--c:var(--pvb-surface);--s:var(--pvb-bg);--b:var(--pvb-not-for-us-tint);--t:var(--pvb-text-2);--n:var(--pvb-text);--f:var(--pvb-love);--r:var(--pvb-error);--w:var(--pvb-surface-high);--bc:var(--pvb-divider);--ph:#FFF;--pvb-shadow-subtle:0 8px 24px -6px rgba(34,26,24,.06)}
 @media (prefers-color-scheme:dark){:root{--pvb-accent:#FFB5A0;--pvb-bg:#161312;--pvb-surface:#221D1C;--pvb-text:#F2ECE9;--pvb-text-2:#CBBFB9;--pvb-divider:#3D3532;--pvb-love:#7FD1AE;--pvb-not-for-us-tint:#3D2424;--pvb-error:#F29999;--pvb-surface-high:#302A28;--pvb-shadow-subtle:0 8px 24px -6px rgba(0,0,0,.35)}}
 *,*::before,*::after{box-sizing:border-box}
 html,body{margin:0;padding:0;background:var(--s);min-height:100dvh;font-family:Montserrat,Helvetica,Arial,sans-serif;color:var(--n);-webkit-font-smoothing:antialiased}
@@ -44,8 +44,8 @@ html,body{margin:0;padding:0;background:var(--s);min-height:100dvh;font-family:M
 .pvb-tag-pass{border:1px solid var(--r);color:var(--r);background:transparent}
 .pvb-tag-sold{background:var(--s);color:var(--t)}
 .pvb-tag-wait{color:var(--t);background:transparent}
-.pvb-btn-ghost{min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--n);background:transparent;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.045em;color:var(--n);cursor:pointer;flex-shrink:0;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
-.pvb-btn-ghost:hover,.pvb-btn-ghost:focus-visible{background:var(--n);color:var(--c)}
+.pvb-btn-ghost,.pvb-btn-outline{font-family:inherit;min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--n);background:transparent;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.045em;color:var(--n);cursor:pointer;flex-shrink:0;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+.pvb-btn-ghost:hover,.pvb-btn-ghost:focus-visible,.pvb-btn-outline:hover,.pvb-btn-outline:focus-visible{background:var(--n);color:var(--c)}
 .pvb-btn-ghost.added{background:var(--f);color:var(--w);border-color:var(--f);pointer-events:none;gap:4px}
 .pvb-btn-ghost.added::before{content:'';width:10px;height:10px;background:url("data:image/svg+xml,%3Csvg viewBox='0 0 12 12' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M2.5 6.5l2.5 2.5 4.5-5'/%3E%3C/svg%3E") no-repeat center/contain}
 .pvb-item-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:8px;width:100%}
@@ -82,8 +82,10 @@ html,body{margin:0;padding:0;background:var(--s);min-height:100dvh;font-family:M
 .pvb-btn-ghost.pvb-btn-quiet{border-color:var(--t);color:var(--t);font-weight:600}
 .pvb-btn-ghost.pvb-btn-quiet:hover,.pvb-btn-ghost.pvb-btn-quiet:focus-visible{background:var(--t);color:var(--c)}
 .pvb-btn-primary:hover:not(:disabled){opacity:.9}
-.pvb-btn-ghost:active,.pvb-btn-primary:active:not(:disabled),.pvb-tab:active{opacity:.8}
-.pvb-tab:focus-visible,.pvb-toggle:focus-visible,.pvb-face:focus-visible,.pvb-btn-ghost:focus-visible,.pvb-btn-primary:focus-visible{outline:2px solid var(--pvb-accent);outline-offset:2px}
+.pvb-btn-ghost:active,.pvb-btn-outline:active,.pvb-btn-primary:active:not(:disabled),.pvb-tab:active{opacity:.8}
+.pvb-tab:focus-visible,.pvb-toggle:focus-visible,.pvb-face:focus-visible,.pvb-btn-ghost:focus-visible,.pvb-btn-outline:focus-visible,.pvb-btn-primary:focus-visible{outline:2px solid var(--pvb-accent);outline-offset:2px}
 .pvb-tab:focus-visible{outline-offset:-2px}
 @media (prefers-color-scheme:dark){.pvb-btn-ghost.added::before{filter:invert(1)}}
 @media (prefers-reduced-motion:reduce){.pvb-toast,.pvb-btn-primary{transition:none}}
+.pvb-copy-row{display:flex;flex-direction:column;align-items:center;gap:8px;margin:14px 0}
+.pvb-copy-note{font-size:12px;color:var(--t);margin:0}
