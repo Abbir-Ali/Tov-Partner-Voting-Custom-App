@@ -55,6 +55,20 @@
       "New Link", list, { id: list.id, rotate: true }, function () { sheet(list); });
   }
 
+  function remove(list) {
+    var text = "The " + W.pieces(list.items.length) + " in it will be removed. This can't be undone.";
+    W.extra().then(function (X) {
+      X.modal("Delete " + list.name + "?", "<p>" + esc(text) + "</p>", "Delete List", function (w, close, retry) {
+        W.api("wishlist/list", "DELETE", { id: list.id }).then(function (d) {
+          if (!d.ok) { w.querySelector(".pvb-wl-err").textContent = "Could not delete. Try again."; retry(); return; }
+          W.dropList(list.id);
+          close();
+          W.go(null);
+        });
+      }, { danger: true });
+    }, function () { W.note("Try again."); });
+  }
+
   // Clipboard API first; older copy command if it is blocked; else leave the link selected
   function copy(url, input, btn) {
     var done = function () { btn.textContent = "Copied"; };
@@ -86,7 +100,7 @@
       "</div>";
     W.extra().then(function (X) {
       var wrap = X.modal("Share List", body, "Done", function (w, close) { close(); });
-      var cancel = wrap.querySelector("[data-cancel]");
+      var cancel = wrap.querySelector(".pvb-wl-actions [data-cancel]");
       if (cancel) cancel.remove();
       var input = wrap.querySelector("input");
       input.select();
@@ -149,8 +163,8 @@
       var h = JSON.parse(localStorage.getItem("pvb:shares:v1"))[0];
       recent.unshift({ voterNames: h.voterNames, itemCount: h.count, resultsUrl: h.resultsUrl });
     } catch (e) { /* no history */ }
-    if (!W.currentListId()) W.render();
+    if (W.projects) W.projects();
   });
 
-  window.__pvbWlShare = { pub: makePublic, priv: makePrivate, rotate: rotate, sheet: sheet, opinion: opinion, merge: merge };
+  window.__pvbWlShare = { pub: makePublic, priv: makePrivate, rotate: rotate, sheet: sheet, opinion: opinion, merge: merge, remove: remove };
 })();

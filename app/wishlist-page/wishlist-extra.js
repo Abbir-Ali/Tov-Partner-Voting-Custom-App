@@ -11,25 +11,22 @@
   if (!W) return;
   var esc = W.esc;
 
-  var CSS = ".pvb-wx{position:fixed;inset:0;z-index:2147483000;background:rgba(63,61,62,.45);display:flex;align-items:center;justify-content:center;padding:16px;font-family:Montserrat,Helvetica,Arial,sans-serif;color:#3F3D3E}" +
-    ".pvb-wx-d{background:#FEFBF6;border-radius:20px;padding:24px;width:100%;max-width:440px;max-height:90vh;overflow:auto;display:flex;flex-direction:column;gap:14px}" +
-    ".pvb-wx h2{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.045em;margin:0}" +
+  var CSS = ".pvb-wx.pvb-wx{z-index:2147483000}.pvb-wx .pvb-wx-d{max-height:90vh;overflow:auto}" +
     ".pvb-wx-g{display:flex;flex-direction:column;gap:8px}.pvb-wx-g p{margin:0;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.045em}" +
     ".pvb-wx-ps{display:flex;flex-wrap:wrap;gap:8px}" +
-    ".pvb-wx-p{min-height:40px;padding:0 16px;border-radius:999px;border:1px solid #82736C;background:transparent;color:#3F3D3E;font:600 13px Montserrat,Helvetica,Arial,sans-serif;cursor:pointer}" +
-    ".pvb-wx-p[aria-pressed=true]{background:#3F3D3E;border-color:#3F3D3E;color:#FEFBF6}" +
+    ".pvb-wx-p{min-height:40px;padding:0 16px;border-radius:999px;border:1px solid var(--t);background:transparent;color:var(--n);font-weight:600;font-size:13px;cursor:pointer}" +
+    ".pvb-wx-p[aria-pressed=true]{background:var(--a);border-color:var(--a);color:var(--s)}" +
     ".pvb-wx-p.is-na{text-decoration:line-through;opacity:.55}" +
-    ".pvb-wx-pr{font-size:15px;margin:0}.pvb-wx-pr s{color:#82736C;margin-left:6px}" +
-    ".pvb-wx-a{display:flex;justify-content:flex-end;gap:8px}" +
-    ".pvb-wx :focus-visible,.pvb-wc :focus-visible{outline:2px solid #b15a63;outline-offset:2px}" +
-    ".pvb-wc{display:grid;grid-template-columns:minmax(0,1fr);gap:24px}.pvb-wc>*{min-width:0}.pvb-wc-gal{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;border-radius:16px;background:#fff;scrollbar-width:none}.pvb-wc-gal::-webkit-scrollbar{display:none}" +
+    ".pvb-wx-pr{font-size:15px;margin:0}.pvb-wx-pr s{color:var(--t);margin-left:6px}" +
+    ".pvb-wx :focus-visible,.pvb-wc :focus-visible{outline:2px solid var(--a);outline-offset:2px}" +
+    ".pvb-wc{display:grid;grid-template-columns:minmax(0,1fr);gap:24px}.pvb-wc>*{min-width:0}.pvb-wc-gal{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;border-radius:16px;background:var(--ph);scrollbar-width:none}.pvb-wc-gal::-webkit-scrollbar{display:none}" +
     ".pvb-wc-gal img{flex:0 0 100%;width:100%;aspect-ratio:1/1;object-fit:cover;scroll-snap-align:start}" +
-    ".pvb-wc-th{display:flex;gap:8px;margin-top:8px;overflow-x:auto}.pvb-wc-th button{flex:0 0 64px;height:64px;padding:0;border:1px solid transparent;border-radius:10px;overflow:hidden;background:#fff;cursor:pointer}" +
-    ".pvb-wc-th button[aria-current=true]{border-color:#3F3D3E}.pvb-wc-th img{width:100%;height:100%;object-fit:cover}" +
+    ".pvb-wc-th{display:flex;gap:8px;margin-top:8px;overflow-x:auto}.pvb-wc-th button{flex:0 0 64px;height:64px;padding:0;border:1px solid transparent;border-radius:10px;overflow:hidden;background:var(--ph);cursor:pointer}" +
+    ".pvb-wc-th button[aria-current=true]{border-color:var(--n)}.pvb-wc-th img{width:100%;height:100%;object-fit:cover}" +
     ".pvb-wc-i{display:flex;flex-direction:column;gap:14px}.pvb-wc-i h1{font-family:'GT Ultra Fine',Georgia,serif;font-weight:400;font-size:32px;line-height:1.1;margin:0}" +
     ".pvb-wc-l{display:flex;gap:16px;flex-wrap:wrap;align-items:center}" +
     "@media (min-width:750px){.pvb-wc{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}" +
-    "@media (max-width:749px){.pvb-wx{align-items:flex-end;padding:0}.pvb-wx-d{max-width:none;border-radius:20px 20px 0 0}}";
+    "@media (max-width:749px){.pvb-wx.pvb-wx{align-items:flex-end;padding:0}.pvb-wx .pvb-wx-d{max-width:none;border-radius:20px 20px 0 0}}";
 
   if (!document.getElementById("pvb-wx-css")) {
     var st = document.createElement("style");
@@ -142,12 +139,12 @@
     var picked = bySel(p, sel);
 
     var wrap = document.createElement("div");
-    wrap.className = "pvb-wx";
-    wrap.innerHTML = '<div class="pvb-wx-d" role="dialog" aria-modal="true" aria-labelledby="pvb-wx-h" tabindex="-1">' +
-      '<h2 id="pvb-wx-h">Select Variant</h2><p class="pvb-wx-pr">' + esc(p.title) + "</p>" +
+    wrap.className = "pvb-wl-modal pvb-wx";
+    wrap.innerHTML = '<div class="pvb-wl-dialog pvb-wx-d" role="dialog" aria-modal="true" aria-labelledby="pvb-wx-h" tabindex="-1">' +
+      '<h2 id="pvb-wx-h" class="pvb-wl-sub">Select Variant</h2><p class="pvb-wx-pr">' + esc(p.title) + "</p>" +
       '<div data-pills></div><p class="pvb-wx-pr" data-price>' + priceHtml(picked) + "</p>" +
       '<p class="pvb-wl-err" role="alert"></p>' +
-      '<div class="pvb-wx-a"><button type="button" class="pvb-wl-btn pvb-wl-ghost" data-x>Cancel</button>' +
+      '<div class="pvb-wl-actions"><button type="button" class="pvb-wl-btn pvb-wl-ghost" data-x>Cancel</button>' +
       '<button type="button" class="pvb-wl-btn" data-done>Done</button></div></div>';
     document.body.appendChild(wrap);
 
@@ -207,7 +204,7 @@
     W.fetchProduct(handle).then(function (p) {
       // Back pressed while loading: View B is already shown
       var q = new URLSearchParams(location.search);
-      if (q.get("item") !== handle || q.get("list") !== list.id) return;
+      if (q.get("item") !== handle || W.currentListId() !== list.id) return;
       if (!p || !item) {
         // Deep link to a missing item: show the list instead of leaving the site
         history.replaceState({ list: list.id }, "", location.pathname + "?list=" + encodeURIComponent(list.id));
@@ -275,12 +272,15 @@
 
   // ---------- Rename / Delete list modal (custom, focus trap, Escape) ----------
 
-  function modal(title, bodyHtml, confirmLabel, onConfirm) {
+  function modal(title, bodyHtml, confirmLabel, onConfirm, opts) {
+    opts = opts || {};
     var lastFocus = document.activeElement;
     var wrap = document.createElement("div");
     wrap.className = "pvb-wl-modal";
-    wrap.innerHTML = '<div class="pvb-wl-dialog" role="dialog" aria-modal="true" aria-labelledby="pvb-wl-mt">' +
-      '<h2 id="pvb-wl-mt" class="pvb-wl-sub">' + esc(title) + "</h2>" + bodyHtml +
+    wrap.innerHTML = '<div class="pvb-wl-dialog' + (opts.danger ? " is-danger" : "") + '" role="dialog" aria-modal="true" aria-labelledby="pvb-wl-mt">' +
+      '<button class="pvb-wl-xc" data-cancel aria-label="Close">&times;</button>' +
+      (opts.eyebrow ? '<p class="pvb-wl-eye">' + esc(opts.eyebrow) + "</p>" : "") +
+      '<h2 id="pvb-wl-mt" class="pvb-wl-mt">' + esc(title) + "</h2>" + bodyHtml +
       '<p class="pvb-wl-err" role="alert"></p><div class="pvb-wl-actions">' +
       '<button class="pvb-wl-btn pvb-wl-ghost" data-cancel>Cancel</button>' +
       '<button class="pvb-wl-btn" data-ok>' + esc(confirmLabel) + "</button></div></div>";
@@ -291,18 +291,13 @@
       document.removeEventListener("keydown", onKey, true);
       if (lastFocus && lastFocus.focus) lastFocus.focus();
     };
-    var onKey = function (e) {
-      if (e.key === "Escape") { e.preventDefault(); close(); return; }
-      if (e.key !== "Tab") return;
-      var f = wrap.querySelectorAll("button, input");
-      var first = f[0];
-      var last = f[f.length - 1];
-      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
-    };
+    var onKey = trapFocus(wrap, close);
     document.addEventListener("keydown", onKey, true);
     // Browser Back closes the modal
     window.addEventListener("popstate", close);
+    wrap.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" && e.target.type === "text") wrap.querySelector("[data-ok]").click();
+    });
     wrap.addEventListener("click", function (e) {
       if (e.target === wrap || e.target.closest("[data-cancel]")) close();
       else if (e.target.closest("[data-ok]")) {
@@ -320,29 +315,38 @@
     return wrap;
   }
 
-  function renameList(list) {
-    modal("Rename List", '<input class="pvb-wl-input" maxlength="40" aria-label="List name" value="' + esc(list.name) + '">', "Save", function (w, close, retry) {
+  // Create (no list) or rename a list; the switch sets private / public
+  function edit(list) {
+    var body = '<label class="pvb-wl-lbl">List name<input class="pvb-wl-input" maxlength="40" value="' + esc(list ? list.name : "") + '"></label>' +
+      '<label class="pvb-wl-tg"><span><b>Private list</b><small>Only visible to you and people you invite</small></span>' +
+      '<input type="checkbox" role="switch"' + (list && list.pub ? "" : " checked") + "></label>";
+    modal(list ? "Rename List" : "New List", body, "Save List", function (w, close, retry) {
       var name = w.querySelector("input").value.trim();
-      W.api("wishlist/list", "PATCH", { id: list.id, name: name }).then(function (d) {
-        if (d.ok) { list.name = name; close(); W.renderList(list); return; }
-        w.querySelector(".pvb-wl-err").textContent = d.error === "LIST_NAME_TAKEN" ? "You already have a list with that name." : "Use 1 to 40 characters.";
-        retry();
+      var pub = !w.querySelector("[role=switch]").checked;
+      var call = list ? (name === list.name ? Promise.resolve({ ok: true }) : W.api("wishlist/list", "PATCH", { id: list.id, name: name })) :
+        W.api("wishlist/list", "POST", { name: name });
+      call.then(function (d) {
+        if (!d.ok || (!list && !(d.data && d.data.list))) {
+          w.querySelector(".pvb-wl-err").textContent = d.error === "LIST_NAME_TAKEN" ? "You already have a list with that name." :
+            d.error === "LIST_LIMIT" ? "You have reached the list limit." : "Use 1 to 40 characters.";
+          return retry();
+        }
+        var l = list || { id: d.data.list.id, name: d.data.list.name, items: [] };
+        l.name = name;
+        if (!list) W.addList(l);
+        var vis = pub === !!l.pub ? Promise.resolve(true) : W.api("wishlist/list", "PATCH", { id: l.id, visibility: pub ? "public" : "private" }).then(function (v) {
+          if (v.ok && v.data && v.data.list) l.pub = v.data.list.shareHandle || null;
+          return v.ok;
+        });
+        vis.then(function (ok) {
+          close();
+          if (list) W.renderList(l); else W.go(l.id);
+          if (!ok) W.note("Could not change who can see this list.");
+        });
       });
-    });
-  }
-
-  function deleteList(list) {
-    var text = 'Delete "' + list.name + '"? Its ' + W.pieces(list.items.length) + " will be removed.";
-    modal("Delete List", "<p>" + esc(text) + "</p>", "Delete", function (w, close, retry) {
-      W.api("wishlist/list", "DELETE", { id: list.id }).then(function (d) {
-        if (!d.ok) { w.querySelector(".pvb-wl-err").textContent = "Could not delete. Try again."; retry(); return; }
-        W.dropList(list.id);
-        close();
-        W.go(null);
-      });
-    });
+    }, { eyebrow: "Create or Rename" });
   }
 
   // modal is reused by the share chunk
-  window.__pvbWlExtra = { select: select, view: view, rename: renameList, remove: deleteList, modal: modal };
+  window.__pvbWlExtra = { select: select, view: view, edit: edit, modal: modal };
 })();

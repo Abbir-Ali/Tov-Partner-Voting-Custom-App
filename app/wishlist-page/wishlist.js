@@ -31,6 +31,9 @@
   var chosen = {};
   try { chosen = JSON.parse(sessionStorage.getItem(CHOSEN_KEY) || "{}") || {}; } catch (e) { chosen = {}; }
   var scrollB = 0;
+  // Toolbar state: sort key (i = recently added, p/P = price up/down, n = name), in-stock filter
+  var sortBy = "i";
+  var stockOnly = false;
   var extraLoad = null;
 
   document.title = "My Wishlist | " + (root.getAttribute("data-shop") || data.shopName || "");
@@ -120,24 +123,25 @@
     return src + (src.indexOf("?") > -1 ? "&" : "?") + "width=500";
   }
 
-  function addToCart(ids) {
+  function addToCart(ids, qty) {
     return fetch(shopRoot + "cart/add.js", {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify({ items: ids.map(function (id) { return { id: Number(id), quantity: 1 }; }) })
+      body: JSON.stringify({ items: ids.map(function (id) { return { id: Number(id), quantity: qty || 1 }; }) })
     }).then(function (r) { return r.ok; }).catch(function () { return false; });
   }
 
   // ---------- routing ----------
 
   function currentListId() {
-    return new URLSearchParams(location.search).get("list");
+    var id = new URLSearchParams(location.search).get("list");
+    return findList(id) ? id : lists[0] && lists[0].id;
   }
 
   function go(listId, handle) {
     var url = location.pathname + (listId ? "?list=" + encodeURIComponent(listId) : "") +
       (handle ? "&item=" + encodeURIComponent(handle) : "");
-    if (handle) scrollB = window.scrollY;
+    scrollB = handle ? window.scrollY : 0;
     history.pushState({ list: listId || null }, "", url);
     render();
     window.scrollTo(0, 0);
@@ -175,8 +179,7 @@
   });
 
   function render() {
-    var id = currentListId();
-    var list = id ? findList(id) : null;
+    var list = findList(currentListId());
     var handle = new URLSearchParams(location.search).get("item");
     if (list && handle) {
       root.innerHTML = '<p class="pvb-wl-muted">Loading…</p>';
@@ -185,53 +188,9 @@
         renderList(list);
       });
     } else if (list) renderList(list);
-    else renderLists();
   }
 
-  // ---------- View A ----------
-
-  function header(title, right) {
-    return '<div class="pvb-wl-head"><h1 class="pvb-wl-title">' + esc(title) + "</h1>" + right + "</div>";
-  }
-
-  function renderLists() {
-    var who = loggedIn ? root.getAttribute("data-first-name") || "" : "Guest Shopper";
-    var html = header("My Wishlist", '<span class="pvb-wl-who">' + esc(who) + "</span>") +
-      '<p class="pvb-wl-muted pvb-wl-n">' + lists.length + (lists.length === 1 ? " list" : " lists") + "</p>";
-    html += '<div class="pvb-wl-cards">';
-    lists.forEach(function (l) {
-      var thumbs = l.items.slice(0, 2).map(function (it) {
-        return '<span class="pvb-wl-thumb" data-thumb="' + esc(it.handle) + '"></span>';
-      }).join("");
-      html += '<div class="pvb-wl-card"><div class="pvb-wl-thumbs">' + thumbs + "</div>" +
-        '<h2 class="pvb-wl-name">' + esc(l.name) + "</h2>" +
-        '<p class="pvb-wl-count">' + pieces(l.items.length) + "</p>" +
-        '<button class="pvb-wl-btn" data-open="' + esc(l.id) + '">View List</button></div>';
-    });
-    if (loggedIn) {
-      html += '<form class="pvb-wl-card pvb-wl-new" data-create>' +
-        '<label class="pvb-wl-name" for="pvb-wl-newname">Create New List</label>' +
-        '<input id="pvb-wl-newname" class="pvb-wl-input" maxlength="40" placeholder="List name" required>' +
-        '<p class="pvb-wl-err" role="alert"></p>' +
-        '<button class="pvb-wl-btn" type="submit">Create</button></form>';
-    }
-    html += "</div>";
-    if (loggedIn) {
-      html += '<section class="pvb-wl-projects"><h2 class="pvb-wl-sub">Projects</h2><div data-projects>' +
-        '<p class="pvb-wl-muted">Loading…</p></div></section>';
-    } else {
-      html += '<div class="pvb-wl-login"><span>Log in to keep your wishlist across devices.</span>' +
-        '<a class="pvb-wl-btn" href="' + shopRoot + 'account/login?return_url=' + encodeURIComponent(location.pathname) + '">Log In</a></div>';
-    }
-    root.innerHTML = html;
-    root.querySelectorAll("[data-thumb]").forEach(function (el) {
-      fetchProduct(el.getAttribute("data-thumb")).then(function (p) {
-        var src = imgUrl(p, null);
-        if (src) el.innerHTML = '<img src="' + esc(src) + '" alt="" loading="lazy">';
-      });
-    });
-    if (loggedIn) loadProjects();
-  }
+  // ---------- Projects (shared boards) ----------
 
   function loadProjects() {
     var box = root.querySelector("[data-projects]");
@@ -257,82 +216,92 @@
     });
   }
 
-  function createList(form) {
-    var input = form.querySelector("input");
-    var err = form.querySelector(".pvb-wl-err");
-    var name = input.value.trim();
-    if (!name) return;
-    var btn = form.querySelector("button");
-    btn.disabled = true;
-    btn.textContent = "Saving…";
-    api("wishlist/list", "POST", { name: name }).then(function (d) {
-      btn.disabled = false;
-      btn.textContent = "Create";
-      if (d.ok && d.data && d.data.list) {
-        lists.push({ id: d.data.list.id, name: d.data.list.name, items: [] });
-        renderLists();
-        return;
-      }
-      err.textContent = d.error === "LIST_NAME_TAKEN" ? "You already have a list with that name." :
-        d.error === "LIST_LIMIT" ? "You have reached the list limit." :
-        d.error === "INVALID_NAME" ? "Use 1 to 40 characters." : "Something went wrong. Try again.";
-    });
-  }
-
   // ---------- View B ----------
 
+  var HEART = '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 21 3.500 12.500a5 5 0 0 1 8.500-6 5 5 0 0 1 8.500 6z"/></svg>';
+  var SORTS = { i: "Recently Added", p: "Price, Low to High", P: "Price, High to Low", n: "Name, A to Z" };
+
   function renderList(list) {
-    var opts = lists.map(function (l) {
-      return '<option value="' + esc(l.id) + '"' + (l.id === list.id ? " selected" : "") + ">" + esc(l.name) + (l.pub ? " · Public" : "") + "</option>";
-    }).join("");
-    var shareBtns = list.pub ?
-      '<button data-share="sheet">Share</button><button data-share="rotate">New Link</button><button data-share="priv">Make Private</button>' :
-      '<button data-share="pub">Make Public</button>';
-    var kebab = loggedIn ?
-      '<div class="pvb-wl-menu"><button class="pvb-wl-icon" aria-label="List options" aria-haspopup="true" aria-expanded="false" data-kebab>&#8942;</button>' +
-      '<div class="pvb-wl-pop" hidden>' + shareBtns + '<button data-rename>Rename</button>' +
-      (list.id === "default" ? "" : "<button data-delete>Delete</button>") + "</div></div>" : "";
-    var opinion = '<button class="pvb-wl-btn pvb-wl-ghost" data-share="opinion">Get a Second Opinion</button>';
-    var html = '<div class="pvb-wl-bar"><button class="pvb-wl-back" data-back>&lsaquo; Back</button>' +
-      '<label class="pvb-wl-sr" for="pvb-wl-switch">Switch list</label>' +
-      '<select id="pvb-wl-switch" class="pvb-wl-select" data-switch>' + opts + "</select>" + kebab +
-      (list.items.length ? opinion + '<button class="pvb-wl-btn pvb-wl-all" data-all>Add All to Cart</button>' : "") + "</div>" +
-      '<p class="pvb-wl-muted" data-total>' + pieces(list.items.length) + "</p>" +
-      '<p class="pvb-wl-note" role="status" data-note></p>';
+    var tabs = lists.map(function (l) {
+      return '<button class="pvb-wl-tab" data-open="' + esc(l.id) + '"' + (l.id === list.id ? ' aria-current="true"' : "") + ">" +
+        esc(l.name) + "<b>" + l.items.length + "</b></button>";
+    }).join("") + (loggedIn ? '<button class="pvb-wl-tab pvb-wl-new" data-new>+ New List</button>' : "");
+    var acts = loggedIn ?
+      '<div class="pvb-wl-acts"><button data-rename>Rename</button>' +
+      (list.pub ? '<button data-share="sheet">Share List</button><button data-share="priv">Make Private</button><button data-share="rotate">New Link</button>' :
+        '<button data-share="pub">Make Public</button>') +
+      (list.id === "default" ? "" : "<button data-delete>Delete</button>") + "</div>" : "";
+    var opinion = '<button class="pvb-wl-btn" data-share="opinion">Get a Second Opinion</button>';
+    var html = '<p class="pvb-wl-eye">Saved Collections</p><div class="pvb-wl-head"><h1 class="pvb-wl-title">Your Wishlist</h1>' + acts + "</div>" +
+      '<div class="pvb-wl-tabs">' + tabs + "</div>" + '<p class="pvb-wl-note" role="status" data-note></p>';
     if (!list.items.length) {
       html += '<div class="pvb-wl-empty"><p>This list is empty. Browse pieces you love.</p>' +
         '<a class="pvb-wl-btn" href="' + shopRoot + 'collections/all">Browse Pieces</a></div>';
     } else {
-      html += '<div class="pvb-wl-grid">' + list.items.map(function (it) {
-        return '<div class="pvb-wl-item is-loading" data-vid="' + esc(it.variantId) + '" data-handle="' + esc(it.handle) + '">' +
-          '<button class="pvb-wl-x" aria-label="Remove" data-remove>&times;</button>' +
-          '<div class="pvb-wl-img"></div><p class="pvb-wl-ptitle">&nbsp;</p>' +
-          (it.saveType === "smart" ? '<p class="pvb-wl-smart">Saved for you</p>' : "") + '<p class="pvb-wl-var">&nbsp;</p>' +
-          '<p class="pvb-wl-price">&nbsp;</p>' +
-          (loggedIn ? '<button class="pvb-wl-lists" data-lists>Lists</button>' : "") +
-          '<button class="pvb-wl-btn pvb-wl-add" disabled>Add to Cart</button></div>';
-      }).join("") + "</div>" +
-        '<div class="pvb-wl-sticky">' + opinion + '<button class="pvb-wl-btn" data-all>Add All to Cart</button></div>';
+      html += '<div class="pvb-wl-tool"><span class="pvb-wl-muted" data-total>' + pieces(list.items.length) + "</span>" +
+        '<select class="pvb-wl-sort" data-sort aria-label="Sort">' + Object.keys(SORTS).map(function (k) {
+          return '<option value="' + k + '"' + (k === sortBy ? " selected" : "") + ">Sort: " + SORTS[k] + "</option>";
+        }).join("") + "</select>" +
+        '<label class="pvb-wl-sw"><input type="checkbox" role="switch" data-stock' + (stockOnly ? " checked" : "") + ">In Stock Only</label>" +
+        '<button class="pvb-wl-btn" data-all>Add All to Cart</button></div>' +
+        '<div class="pvb-wl-ban"><span class="pvb-wl-heart">' + HEART + "</span><div><h2>Get a Second Opinion</h2>" +
+        "<p>Share a private link with your partner so they can vote Love, Maybe, or Pass with no account.</p></div>" + opinion + "</div>" +
+        '<div class="pvb-wl-grid">' + list.items.map(function (it, i) {
+          return '<div class="pvb-wl-item is-loading" data-i="' + i + '" data-vid="' + esc(it.variantId) + '" data-handle="' + esc(it.handle) + '">' +
+            '<div class="pvb-wl-img"></div><div class="pvb-wl-row"><p class="pvb-wl-ptitle">&nbsp;</p><p class="pvb-wl-price">&nbsp;</p></div>' +
+            (it.saveType === "smart" ? '<p class="pvb-wl-smart">Saved for you</p>' : "") + '<p class="pvb-wl-var">&nbsp;</p>' +
+            '<div class="pvb-wl-buy"><div class="pvb-wl-qty"><button aria-label="Fewer" data-q="-1">&minus;</button><span aria-live="polite">1</span>' +
+            '<button aria-label="More" data-q="1">+</button></div><button class="pvb-wl-btn pvb-wl-add" disabled>Add to Cart</button></div>' +
+            '<div class="pvb-wl-foot">' + (loggedIn ? '<button class="pvb-wl-lists" data-lists>Move to List</button>' : "<span></span>") +
+            '<button class="pvb-wl-rm" data-remove>Remove</button></div></div>';
+        }).join("") + "</div>" +
+        '<div class="pvb-wl-sticky"><span data-total>' + pieces(list.items.length) + "</span>" + opinion + "</div>";
+    }
+    if (loggedIn) {
+      html += '<section class="pvb-wl-projects"><h2 class="pvb-wl-sub">Projects</h2><div data-projects>' +
+        '<p class="pvb-wl-muted">Loading…</p></div></section>';
+    } else {
+      html += '<div class="pvb-wl-login"><span>Log in to keep your wishlist across devices.</span>' +
+        '<a class="pvb-wl-btn" href="' + shopRoot + 'account/login?return_url=' + encodeURIComponent(location.pathname) + '">Log In</a></div>';
     }
     root.innerHTML = html;
-    var handles = list.items.map(function (it) { return it.handle; });
-    fetchAll(handles, function (h) {
+    if (loggedIn) loadProjects();
+    fetchAll(list.items.map(function (it) { return it.handle; }), function (h) {
       root.querySelectorAll(".pvb-wl-item").forEach(function (c) {
         if (c.getAttribute("data-handle") === h) fillCard(c);
       });
-    }).then(function () { total(list); });
+    }).then(function () { total(list); applyView(); });
+  }
+
+  // Sort and in-stock filter on the cards already on screen (client side)
+  function applyView(user) {
+    var g = root.querySelector(".pvb-wl-grid");
+    if (!g) return;
+    var shown = 0;
+    [].slice.call(g.children).sort(function (a, b) {
+      var x = a.dataset;
+      var y = b.dataset;
+      if (sortBy === "n") return (x.n || "").localeCompare(y.n || "");
+      if (sortBy === "i") return y.i - x.i;
+      return (sortBy === "p" ? 1 : -1) * ((+x.p || 0) - (+y.p || 0));
+    }).forEach(function (c) {
+      c.hidden = stockOnly && c.dataset.ok === "0";
+      shown += c.hidden ? 0 : 1;
+      g.appendChild(c);
+    });
+    if (user) note(stockOnly && !shown ? "No pieces in stock in this list." : "");
   }
 
   // "N pieces · $total" (in-stock saved variants, shop currency)
   function total(list) {
-    var el = root.querySelector("[data-total]");
-    if (!el) return;
     var sum = 0;
     list.items.forEach(function (it) {
       var v = variantOf(products[it.handle], it.variantId);
       if (v && v.available) sum += v.price;
     });
-    el.textContent = pieces(list.items.length) + " · " + money(sum);
+    root.querySelectorAll("[data-total]").forEach(function (el) {
+      el.textContent = pieces(list.items.length) + " · " + money(sum);
+    });
   }
 
   function fillCard(card) {
@@ -342,6 +311,7 @@
     var btn = card.querySelector(".pvb-wl-add");
     if (!p) {
       card.querySelector(".pvb-wl-ptitle").textContent = "No longer available";
+      card.setAttribute("data-ok", "0");
       btn.textContent = "Out of Stock";
       return;
     }
@@ -362,6 +332,8 @@
     btn.textContent = pick ? "Select Variant" : ok ? "Add to Cart" : "Out of Stock";
     btn.toggleAttribute("data-select", pick);
     card.setAttribute("data-ok", ok ? "1" : "0");
+    card.dataset.p = price;
+    card.dataset.n = p.title.toLowerCase();
   }
 
   function note(text) {
@@ -457,30 +429,28 @@
     var t = e.target.closest("button");
     if (!t) return;
     var list = findList(currentListId());
-    if (t.hasAttribute("data-open")) go(t.getAttribute("data-open"));
-    else if (t.hasAttribute("data-back")) go(null);
-    else if (t.hasAttribute("data-remove")) removeItem(t.closest(".pvb-wl-item"));
+    if (t.hasAttribute("data-open")) { if (t.getAttribute("data-open") !== currentListId()) go(t.getAttribute("data-open")); }
+    else if (t.hasAttribute("data-new")) extra().then(function (X) { X.edit(); }, function () { note("Try again."); });
+    else if (t.hasAttribute("data-q")) {
+      var n = t.parentNode.querySelector("span");
+      n.textContent = Math.min(99, Math.max(1, +n.textContent + +t.getAttribute("data-q")));
+    } else if (t.hasAttribute("data-remove")) removeItem(t.closest(".pvb-wl-item"));
     else if (t.hasAttribute("data-all")) addAll(t);
     else if (t.hasAttribute("data-lists")) openLists(t);
-    else if (t.hasAttribute("data-kebab")) {
-      var pop = t.nextElementSibling;
-      pop.hidden = !pop.hidden;
-      t.setAttribute("aria-expanded", String(!pop.hidden));
-    } else if (t.hasAttribute("data-select")) {
+    else if (t.hasAttribute("data-select")) {
       extra().then(function (X) { X.select(t.closest(".pvb-wl-item"), t); }, function () { note("Try again."); });
-    } else if ((t.hasAttribute("data-rename") || t.hasAttribute("data-delete")) && list) {
-      // Rename/Delete modal lives in the lazy chunk
-      var act = t.hasAttribute("data-rename") ? "rename" : "remove";
-      extra().then(function (X) { X[act](list); }, function () { note("Try again."); });
+    } else if (t.hasAttribute("data-rename") && list) {
+      extra().then(function (X) { X.edit(list); }, function () { note("Try again."); });
+    } else if (t.hasAttribute("data-delete") && list) {
+      share().then(function (S) { S.remove(list); }, function () { note("Try again."); });
     } else if (t.hasAttribute("data-share") && list) {
       var how = t.getAttribute("data-share");
-      var pop2 = t.closest(".pvb-wl-pop");
-      if (pop2) pop2.hidden = true;
       share().then(function (S) { S[how](list); }, function () { note("Try again."); });
     }
     else if (t.classList.contains("pvb-wl-add")) {
       t.disabled = true;
-      addToCart([t.closest(".pvb-wl-item").getAttribute("data-vid")]).then(function (ok) {
+      var card = t.closest(".pvb-wl-item");
+      addToCart([card.getAttribute("data-vid")], +card.querySelector(".pvb-wl-qty span").textContent).then(function (ok) {
         t.textContent = ok ? "Added" : "Try Again";
         t.disabled = ok;
       });
@@ -490,17 +460,14 @@
   // Warm the lazy chunk on intent (hover/focus/touch on its triggers)
   ["pointerover", "focusin", "touchstart"].forEach(function (ev) {
     root.addEventListener(ev, function (e) {
-      if (!extraLoad && e.target.closest && e.target.closest("[data-select], a[data-view], [data-kebab]")) extra().catch(function () {});
-      if (!shareLoad && e.target.closest && e.target.closest("[data-kebab], [data-share]")) share().catch(function () {});
+      if (!extraLoad && e.target.closest && e.target.closest("[data-select], a[data-view], [data-rename], [data-new]")) extra().catch(function () {});
+      if (!shareLoad && e.target.closest && e.target.closest("[data-share], [data-delete]")) share().catch(function () {});
     }, { passive: true });
   });
 
   root.addEventListener("change", function (e) {
-    if (e.target.hasAttribute("data-switch")) go(e.target.value);
-  });
-
-  root.addEventListener("submit", function (e) {
-    if (e.target.hasAttribute("data-create")) { e.preventDefault(); createList(e.target); }
+    if (e.target.hasAttribute("data-sort")) { sortBy = e.target.value; applyView(); }
+    if (e.target.hasAttribute("data-stock")) { stockOnly = e.target.checked; applyView(true); }
   });
 
   // Internals for wishlist-extra.js
@@ -509,12 +476,13 @@
     esc: esc, api: api, money: money, fetchProduct: fetchProduct, variantOf: variantOf, imgUrl: imgUrl,
     addToCart: addToCart, findList: findList, currentListId: currentListId, fillCard: fillCard,
     total: total, note: note, openLists: openLists, guestKey: GUEST_KEY,
-    pieces: pieces, renderList: renderList, render: render, go: go, extra: extra,
+    pieces: pieces, projects: loadProjects, renderList: renderList, render: render, go: go, extra: extra,
     // Remember a confirmed variant (key "listId:variantId") for this browser session
     choose: function (key) {
       chosen[key] = true;
       try { sessionStorage.setItem(CHOSEN_KEY, JSON.stringify(chosen)); } catch (e) { /* ignore */ }
     },
+    addList: function (l) { lists.push(l); },
     dropList: function (id) { lists = lists.filter(function (l) { return l.id !== id; }); }
   };
 
