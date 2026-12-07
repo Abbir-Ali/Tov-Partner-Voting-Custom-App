@@ -90,7 +90,7 @@ Automated tests (my-boards-check, etc.) use a dedicated test customer to avoid p
 - **Admin app:** https://admin.shopify.com/store/abbir-official-dev-store/apps/partner-voting-board/app
 - **Admin settings:** https://admin.shopify.com/store/abbir-official-dev-store/apps/partner-voting-board/app/settings
 - **Storefront proxy root:** https://abbir-official-dev-store.myshopify.com/apps/board
-- **Wishlist page:** https://abbir-official-dev-store.myshopify.com/apps/board/wishlist (View A: lists + Projects; `?list=<id>` is View B). Guest shows "Guest Shopper" and a Log In prompt; logged in shows the first name and Create New List. Rebuild with `npm run build:vote` after editing `app/wishlist-page/`.
+- **Wishlist page:** https://abbir-official-dev-store.myshopify.com/apps/board/wishlist (first list; `?list=<id>` picks another). Guest shows a Log In prompt; logged in shows list tabs, action pills and Projects. Rebuild with `npm run build:vote` after editing `app/wishlist-page/`.
 - **Collection hearts:** enable the "Wishlist Hearts" app embed (Theme editor → App embeds), then open https://abbir-official-dev-store.myshopify.com/collections/all. Each card gets a heart (top-right). Logged in: empty heart → "Add to List" picker (My Wishlist pre-checked) → toast "Added to 1 list · View List". Filled heart in other lists → picker; default-only → removes with toast "Removed from My Wishlist". Guest: toggle + toast, no picker.
 - **Picker API:** `GET /apps/board/api/wishlist/list?variantId=<id>` adds `has` per list.
 - **Collection → picker → toast → wishlist (logged in):**
@@ -98,9 +98,9 @@ Automated tests (my-boards-check, etc.) use a dedicated test customer to avoid p
   2. Tap an empty heart: the "Add to List" picker opens at once (lists come from `#pvb-wishlist-lists`, no wait), My Wishlist pre-checked.
   3. Type a name in "Create New List" and press Create: the row shows right away with "Saving…", then its count.
   4. Press Add to List: toast "Added to 2 lists · View List" (bottom-center, hides after 4 s); the heart fills.
-  5. View List → `/apps/board/wishlist`: the new list shows 1 piece. Its card's "Lists" link opens the same picker.
+  5. View List → `/apps/board/wishlist`: the new list shows 1 piece. Its card's "Move to List" link opens the same picker.
   6. Tap the filled heart again: the picker opens with both lists ticked; untick both → "Removed from 2 lists", heart empty.
-  7. Clean up: delete the test list on the wishlist page (kebab → Delete).
+  7. Clean up: delete the test list on the wishlist page (Delete pill).
 - **Lazy bundles:** `pvb-list-picker.js`, `pvb-toast.js` and `pvb-server-lazy.js` load on first heart tap (Network tab). `pvb-server-lazy.js` also loads at login when guest items or share history exist (merge/claim).
   (shows "Proxy is working" until the vote page exists)
 - **API:**
@@ -502,15 +502,16 @@ Look-only polish of the results page (Stitch layout was rejected). Spec: `design
 5. Add To Cart (Maybe row) and Add Loved to Cart behave as before (see "Results page" above). `npm run build:vote` prints results size vs 32,000 B.
 6. `npm run test:vote` does not cover this page.
 
-## Wishlist page (touch-up, UI07)
+## Wishlist page (Stitch clone, light only, UI07c)
 
-Look-only polish of the wishlist page (Stitch layout was rejected). Spec: `design/specs/UI07.md`.
+Spec: `design/specs/UI07c.md`. One view: eyebrow + title, list tabs with counts, action pills, toolbar (Sort, In Stock Only, Add All to Cart), Get a Second Opinion banner, 3-column cards (2 on mobile) and a sticky bar on mobile. No dark styles on this page.
 
-1. Open `/apps/board/wishlist` (View A) and `?list=<id>` (View B). Guest: seed `localStorage["pvb:board:v1"]` with `{"items":[{"variantId":"<numeric>","handle":"<product-handle>"}]}` to see pieces without logging in.
-2. 390px and 1440px, light: soft card shadow, 20px radius, photos on white, buttons and inputs at least 44px tall, Tab key shows an accent ring.
-3. Emulate `prefers-color-scheme: dark`: list names, prices and titles readable; modals (Create / Rename / Delete, Select Variant) dark with a dark scrim.
-4. Emulate `prefers-reduced-motion: reduce`: loading skeleton does not pulse.
-5. Logged in as the test customer: create, rename, move a piece (Lists link), delete a list, toggle in-stock. Behaviour as before. `npm run build:vote` prints wishlist size vs 24,000 B.
+1. Open `/apps/board/wishlist` (first list) and `?list=<id>`. Guest: seed `localStorage["pvb:board:v1"]` with `{"items":[{"variantId":"<numeric>","handle":"<product-handle>"}]}` to see pieces without logging in. Guest shows one tab, no action pills, no New List tab.
+2. 390px and 1440px, light only (dark emulation looks the same): tabs scroll sideways on mobile, banner hidden on mobile, sticky bar shows "N pieces · $total" and Get a Second Opinion, the theme "Your Board" pill does not cover the sticky buttons.
+3. Sort: Recently Added (newest first), Price low to high, Price high to low, Name A to Z. In Stock Only hides sold-out cards (note appears if none are left). Both are client side; no requests.
+4. Quantity stepper (1 to 99) then Add to Cart: the cart line has that quantity. Add All to Cart adds quantity 1 per in-stock piece.
+5. Logged in as the test customer: "+ New List" opens the modal (Private switch on by default); Rename (also changes the switch); Make Public / Share List / Make Private / New Link; Delete List; Move to List opens the Lists picker. Each change survives a reload.
+6. Reduced motion: loading skeleton does not pulse. `npm run build:vote` prints wishlist size vs 24,000 B.
 
 ## Vote Page Test (Task 8)
 
