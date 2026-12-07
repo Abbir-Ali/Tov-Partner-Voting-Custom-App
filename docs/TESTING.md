@@ -502,6 +502,16 @@ Look-only polish of the results page (Stitch layout was rejected). Spec: `design
 5. Add To Cart (Maybe row) and Add Loved to Cart behave as before (see "Results page" above). `npm run build:vote` prints results size vs 32,000 B.
 6. `npm run test:vote` does not cover this page.
 
+## Wishlist page (touch-up, UI07)
+
+Look-only polish of the wishlist page (Stitch layout was rejected). Spec: `design/specs/UI07.md`.
+
+1. Open `/apps/board/wishlist` (View A) and `?list=<id>` (View B). Guest: seed `localStorage["pvb:board:v1"]` with `{"items":[{"variantId":"<numeric>","handle":"<product-handle>"}]}` to see pieces without logging in.
+2. 390px and 1440px, light: soft card shadow, 20px radius, photos on white, buttons and inputs at least 44px tall, Tab key shows an accent ring.
+3. Emulate `prefers-color-scheme: dark`: list names, prices and titles readable; modals (Create / Rename / Delete, Select Variant) dark with a dark scrim.
+4. Emulate `prefers-reduced-motion: reduce`: loading skeleton does not pulse.
+5. Logged in as the test customer: create, rename, move a piece (Lists link), delete a list, toggle in-stock. Behaviour as before. `npm run build:vote` prints wishlist size vs 24,000 B.
+
 ## Vote Page Test (Task 8)
 
 ### Prerequisites
