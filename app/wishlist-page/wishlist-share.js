@@ -32,41 +32,41 @@
     });
   }
 
-  // Confirm first, then PATCH; `after` runs once saved
-  function confirmed(title, text, label, list, body, after) {
+  // Confirm first, then run() (a promise of true/false); `after` runs once it worked
+  function confirmed(title, text, label, run, after, opts) {
     W.extra().then(function (X) {
       X.modal(title, "<p>" + esc(text) + "</p>", label, function (w, close, retry) {
-        save(list, body).then(function (ok) {
-          if (!ok) { w.querySelector(".pvb-wl-err").textContent = "Something went wrong. Try again."; retry(); return; }
+        run().then(function (ok) {
+          if (!ok) { w.querySelector(".wl-err").textContent = "Something went wrong. Try again."; retry(); return; }
           close();
-          if (after) after();
+          after();
         });
-      });
+      }, opts);
     }, function () { W.note("Try again."); });
+  }
+
+  function patch(list, body) {
+    return function () { return save(list, body); };
   }
 
   function makePrivate(list) {
     confirmed("Make List Private", "Anyone with the link will no longer see this list.", "Make Private",
-      list, { id: list.id, visibility: "private" }, function () { W.note("This list is private now."); });
+      patch(list, { id: list.id, visibility: "private" }), function () { W.note("This list is private now."); });
   }
 
   function rotate(list) {
     confirmed("Get a New Link", "Your current link will stop working. Share the new one with anyone who should still see this list.",
-      "New Link", list, { id: list.id, rotate: true }, function () { sheet(list); });
+      "New Link", patch(list, { id: list.id, rotate: true }), function () { sheet(list); });
   }
 
   function remove(list) {
-    var text = "The " + W.pieces(list.items.length) + " in it will be removed. This can't be undone.";
-    W.extra().then(function (X) {
-      X.modal("Delete " + list.name + "?", "<p>" + esc(text) + "</p>", "Delete List", function (w, close, retry) {
-        W.api("wishlist/list", "DELETE", { id: list.id }).then(function (d) {
-          if (!d.ok) { w.querySelector(".pvb-wl-err").textContent = "Could not delete. Try again."; retry(); return; }
-          W.dropList(list.id);
-          close();
-          W.go(null);
+    confirmed("Delete " + list.name + "?", "The " + W.pieces(list.items.length) + " in it will be removed. This can't be undone.", "Delete List",
+      function () {
+        return W.api("wishlist/list", "DELETE", { id: list.id }).then(function (d) {
+          if (d.ok) W.dropList(list.id);
+          return d.ok;
         });
-      }, { danger: true });
-    }, function () { W.note("Try again."); });
+      }, function () { W.go(null); }, { danger: true });
   }
 
   // Clipboard API first; older copy command if it is blocked; else leave the link selected
@@ -75,11 +75,10 @@
     var fallback = function () {
       input.select();
       var ok = false;
-      try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
-      if (ok) done();
-      else btn.textContent = "Select and Copy";
+      try { ok = document.execCommand("copy"); } catch (e) { /* link stays selected */ }
+      btn.textContent = ok ? "Copied" : "Select and Copy";
     };
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, fallback);
+    if (navigator.clipboard) navigator.clipboard.writeText(url).then(done, fallback);
     else fallback();
   }
 
@@ -89,8 +88,8 @@
     var first = W.root.getAttribute("data-first-name") || "Someone";
     var text = first + " shared a list with you: " + list.name;
     var body = '<p>Anyone with this link can see this list.</p>' +
-      '<input class="pvb-wl-input" readonly aria-label="List link" value="' + esc(url) + '">' +
-      '<div style="display:flex;flex-wrap:wrap;gap:8px">' +
+      '<input class="wl-input" readonly aria-label="List link" value="' + esc(url) + '">' +
+      '<div class="wl-sh">' +
       '<button type="button" class="pvb-wl-btn" data-copy>Copy Link</button>' +
       '<a class="pvb-wl-btn pvb-wl-ghost" target="_blank" rel="noopener" href="https://wa.me/?text=' +
       esc(encodeURIComponent(text + " " + url)) + '">WhatsApp</a>' +
@@ -100,7 +99,7 @@
       "</div>";
     W.extra().then(function (X) {
       var wrap = X.modal("Share List", body, "Done", function (w, close) { close(); });
-      var cancel = wrap.querySelector(".pvb-wl-actions [data-cancel]");
+      var cancel = wrap.querySelector(".wl-actions [data-cancel]");
       if (cancel) cancel.remove();
       var input = wrap.querySelector("input");
       input.select();
@@ -163,8 +162,28 @@
       var h = JSON.parse(localStorage.getItem("pvb:shares:v1"))[0];
       recent.unshift({ voterNames: h.voterNames, itemCount: h.count, resultsUrl: h.resultsUrl });
     } catch (e) { /* no history */ }
-    if (W.projects) W.projects();
+    projects();
   });
 
-  window.__pvbWlShare = { pub: makePublic, priv: makePrivate, rotate: rotate, sheet: sheet, opinion: opinion, merge: merge, remove: remove };
+  // Projects list (shared boards) at the bottom of the page
+  var boards = null;
+  function projects() {
+    var box = W.root.querySelector("[data-projects]");
+    if (!box) return;
+    var draw = function () {
+      var all = merge(boards || []);
+      box.innerHTML = all.length ? all.slice(0, 5).map(function (b) {
+        var v = b.voterNames || [];
+        return '<div class="wl-project"><span><strong>' + esc(v.length ? "Shared with " + v.join(", ") : "Shared, waiting for votes") + "</strong> · " + W.pieces(b.itemCount || 0) + "</span>" +
+          '<a class="wl-link" href="' + esc(b.resultsUrl) + '">View Results</a></div>';
+      }).join("") : '<p class="pvb-wl-muted">No shared boards yet.</p>';
+    };
+    if (boards) return draw();
+    W.api("my-boards?limit=5").then(function (d) {
+      boards = d.ok && d.data && Array.isArray(d.data.boards) ? d.data.boards : [];
+      draw();
+    });
+  }
+
+  window.__pvbWlShare = { pub: makePublic, priv: makePrivate, rotate: rotate, sheet: sheet, opinion: opinion, merge: merge, remove: remove, projects: projects };
 })();

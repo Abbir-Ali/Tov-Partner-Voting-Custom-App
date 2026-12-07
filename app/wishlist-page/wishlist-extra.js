@@ -65,7 +65,7 @@
           var on = sel[idx] === val;
           var na = !available(p, sel, idx, val);
           return '<button type="button" class="pvb-wx-p' + (na ? " is-na" : "") + '" data-o="' + idx + '" data-v="' + esc(val) +
-            '" aria-pressed="' + on + '">' + esc(val) + (na ? '<span class="pvb-wl-sr"> (sold out)</span>' : "") + "</button>";
+            '" aria-pressed="' + on + '">' + esc(val) + (na ? '<span class="wl-sr"> (sold out)</span>' : "") + "</button>";
         }).join("") + "</div></div>";
     }).join("");
   }
@@ -139,12 +139,12 @@
     var picked = bySel(p, sel);
 
     var wrap = document.createElement("div");
-    wrap.className = "pvb-wl-modal pvb-wx";
-    wrap.innerHTML = '<div class="pvb-wl-dialog pvb-wx-d" role="dialog" aria-modal="true" aria-labelledby="pvb-wx-h" tabindex="-1">' +
-      '<h2 id="pvb-wx-h" class="pvb-wl-sub">Select Variant</h2><p class="pvb-wx-pr">' + esc(p.title) + "</p>" +
+    wrap.className = "wl-modal pvb-wx";
+    wrap.innerHTML = '<div class="wl-dialog pvb-wx-d" role="dialog" aria-modal="true" aria-labelledby="pvb-wx-h" tabindex="-1">' +
+      '<h2 id="pvb-wx-h" class="wl-sub">Select Variant</h2><p class="pvb-wx-pr">' + esc(p.title) + "</p>" +
       '<div data-pills></div><p class="pvb-wx-pr" data-price>' + priceHtml(picked) + "</p>" +
-      '<p class="pvb-wl-err" role="alert"></p>' +
-      '<div class="pvb-wl-actions"><button type="button" class="pvb-wl-btn pvb-wl-ghost" data-x>Cancel</button>' +
+      '<p class="wl-err" role="alert"></p>' +
+      '<div class="wl-actions"><button type="button" class="pvb-wl-btn pvb-wl-ghost" data-x>Cancel</button>' +
       '<button type="button" class="pvb-wl-btn" data-done>Done</button></div></div>';
     document.body.appendChild(wrap);
 
@@ -152,7 +152,7 @@
       wrap.remove();
       document.removeEventListener("keydown", onKey, true);
       window.removeEventListener("popstate", close);
-      var back = origin && origin.isConnected ? origin : card.querySelector(".pvb-wl-add");
+      var back = origin && origin.isConnected ? origin : card.querySelector(".wl-add");
       if (back) back.focus();
     };
     var onKey = trapFocus(wrap, close);
@@ -181,7 +181,7 @@
         if (!r.ok) {
           done.disabled = false;
           done.textContent = "Done";
-          wrap.querySelector(".pvb-wl-err").textContent = "Could not save. Try again.";
+          wrap.querySelector(".wl-err").textContent = "Could not save. Try again.";
           return;
         }
         var newVid = String(picked.id);
@@ -215,7 +215,7 @@
       var v = bySel(p, sel);
       var imgs = (p.images || []).slice(0, 8);
       var url = W.shopRoot + "products/" + p.handle;
-      root.innerHTML = '<div class="pvb-wl-bar"><button class="pvb-wl-back" data-back-c>&lsaquo; Back to ' + esc(list.name) + "</button></div>" +
+      root.innerHTML = '<div class="wl-bar"><button class="wl-back" data-back-c>&lsaquo; Back to ' + esc(list.name) + "</button></div>" +
         '<div class="pvb-wc"><div><div class="pvb-wc-gal" tabindex="0" aria-label="Images">' +
         imgs.map(function (src, i) {
           return '<img src="' + esc(W.imgUrl({ featured_image: src }, null)) + '" alt="' + esc(p.title) + " " + (i + 1) + '" loading="lazy">';
@@ -226,9 +226,9 @@
         }).join("") + "</div>" : "") + "</div>" +
         '<div class="pvb-wc-i"><h1>' + esc(p.title) + '</h1><p class="pvb-wx-pr" data-price>' + priceHtml(v) + "</p>" +
         (p.variants.length > 1 ? "<div data-pills></div>" : "") +
-        '<button class="pvb-wl-btn" data-cart>Add to Cart</button><p class="pvb-wl-note" role="status" data-note></p>' +
-        '<div class="pvb-wc-l"><a class="pvb-wl-link" data-pdp href="' + esc(url) + '">More Details</a>' +
-        (W.loggedIn ? '<button class="pvb-wl-lists" data-lists-c>Lists</button>' : "") + "</div></div></div>";
+        '<button class="pvb-wl-btn" data-cart>Add to Cart</button><p class="wl-note" role="status" data-note></p>' +
+        '<div class="pvb-wc-l"><a class="wl-link" data-pdp href="' + esc(url) + '">More Details</a>' +
+        (W.loggedIn ? '<button class="wl-lists" data-lists-c>Lists</button>' : "") + "</div></div></div>";
 
       var gal = root.querySelector(".pvb-wc-gal");
       var cart = root.querySelector("[data-cart]");
@@ -276,12 +276,12 @@
     opts = opts || {};
     var lastFocus = document.activeElement;
     var wrap = document.createElement("div");
-    wrap.className = "pvb-wl-modal";
-    wrap.innerHTML = '<div class="pvb-wl-dialog' + (opts.danger ? " is-danger" : "") + '" role="dialog" aria-modal="true" aria-labelledby="pvb-wl-mt">' +
-      '<button class="pvb-wl-xc" data-cancel aria-label="Close">&times;</button>' +
-      (opts.eyebrow ? '<p class="pvb-wl-eye">' + esc(opts.eyebrow) + "</p>" : "") +
-      '<h2 id="pvb-wl-mt" class="pvb-wl-mt">' + esc(title) + "</h2>" + bodyHtml +
-      '<p class="pvb-wl-err" role="alert"></p><div class="pvb-wl-actions">' +
+    wrap.className = "wl-modal";
+    wrap.innerHTML = '<div class="wl-dialog' + (opts.danger ? " is-danger" : "") + '" role="dialog" aria-modal="true" aria-labelledby="wl-mt">' +
+      '<button class="wl-xc" data-cancel aria-label="Close">&times;</button>' +
+      (opts.eyebrow ? '<p class="wl-eye">' + esc(opts.eyebrow) + "</p>" : "") +
+      '<h2 id="wl-mt" class="wl-sub">' + esc(title) + "</h2>" + bodyHtml +
+      '<p class="wl-err" role="alert"></p><div class="wl-actions">' +
       '<button class="pvb-wl-btn pvb-wl-ghost" data-cancel>Cancel</button>' +
       '<button class="pvb-wl-btn" data-ok>' + esc(confirmLabel) + "</button></div></div>";
     document.body.appendChild(wrap);
@@ -317,9 +317,9 @@
 
   // Create (no list) or rename a list; the switch sets private / public
   function edit(list) {
-    var body = '<label class="pvb-wl-lbl">List name<input class="pvb-wl-input" maxlength="40" value="' + esc(list ? list.name : "") + '"></label>' +
-      '<label class="pvb-wl-tg"><span><b>Private list</b><small>Only visible to you and people you invite</small></span>' +
-      '<input type="checkbox" role="switch"' + (list && list.pub ? "" : " checked") + "></label>";
+    var body = '<label class="wl-lbl">List name<input class="wl-input" maxlength="40" value="' + esc(list ? list.name : "") + '"></label>' +
+      '<label class="wl-tg"><span><b>Private list</b><small>Only visible to you and people you invite</small></span>' +
+      '<input class="wl-s" type="checkbox" role="switch"' + (list && list.pub ? "" : " checked") + "></label>";
     modal(list ? "Rename List" : "New List", body, "Save List", function (w, close, retry) {
       var name = w.querySelector("input").value.trim();
       var pub = !w.querySelector("[role=switch]").checked;
@@ -327,13 +327,15 @@
         W.api("wishlist/list", "POST", { name: name });
       call.then(function (d) {
         if (!d.ok || (!list && !(d.data && d.data.list))) {
-          w.querySelector(".pvb-wl-err").textContent = d.error === "LIST_NAME_TAKEN" ? "You already have a list with that name." :
+          w.querySelector(".wl-err").textContent = d.error === "LIST_NAME_TAKEN" ? "You already have a list with that name." :
             d.error === "LIST_LIMIT" ? "You have reached the list limit." : "Use 1 to 40 characters.";
           return retry();
         }
         var l = list || { id: d.data.list.id, name: d.data.list.name, items: [] };
         l.name = name;
         if (!list) W.addList(l);
+        // Public to private: same confirm as the Make Private pill
+        if (list && l.pub && !pub) { close(); W.renderList(l); W.share().then(function (S) { S.priv(l); }, function () { W.note("Try again."); }); return; }
         var vis = pub === !!l.pub ? Promise.resolve(true) : W.api("wishlist/list", "PATCH", { id: l.id, visibility: pub ? "public" : "private" }).then(function (v) {
           if (v.ok && v.data && v.data.list) l.pub = v.data.list.shareHandle || null;
           return v.ok;

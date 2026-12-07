@@ -25,7 +25,6 @@
   var lists = loggedIn ? data.lists || [] : [guestList()];
   var products = {};
   var pending = {};
-  var boards = null;
   // Variants confirmed via Select Variant this visit; scroll of View B before View C
   var CHOSEN_KEY = "pvb:wl-chosen";
   var chosen = {};
@@ -190,82 +189,67 @@
     } else if (list) renderList(list);
   }
 
-  // ---------- Projects (shared boards) ----------
-
-  function loadProjects() {
-    var box = root.querySelector("[data-projects]");
-    var draw = function () {
-      if (!box || !box.isConnected) return;
-      // Shares made on this page come first (share chunk; the my-boards index lags)
-      var S = window.__pvbWlShare;
-      var all = S ? S.merge(boards || []) : boards || [];
-      if (!all.length) {
-        box.innerHTML = '<p class="pvb-wl-muted">No shared boards yet.</p>';
-        return;
-      }
-      box.innerHTML = all.slice(0, 5).map(function (b) {
-        var names = b.voterNames && b.voterNames.length ? "Shared with " + b.voterNames.join(", ") : "Shared, waiting for votes";
-        return '<div class="pvb-wl-project"><span><strong>' + esc(names) + "</strong> · " + pieces(b.itemCount || 0) + "</span>" +
-          '<a class="pvb-wl-link" href="' + esc(b.resultsUrl) + '">View Results</a></div>';
-      }).join("");
-    };
-    if (boards) return draw();
-    api("my-boards?limit=5").then(function (d) {
-      boards = d.ok && d.data && Array.isArray(d.data.boards) ? d.data.boards : [];
-      draw();
-    });
-  }
-
   // ---------- View B ----------
 
-  var HEART = '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 21 3.500 12.500a5 5 0 0 1 8.500-6 5 5 0 0 1 8.500 6z"/></svg>';
+  // Line icons (24 grid); size comes from CSS
+  var ICONS = {
+    h: "M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z",
+    e: "M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z",
+    l: "M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4",
+    s: "M18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8.6 13.5l6.8 4M15.4 6.5l-6.8 4",
+    t: "M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"
+  };
+  function ic(k) {
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + ICONS[k] + '"/></svg>';
+  }
   var SORTS = { i: "Recently Added", p: "Price, Low to High", P: "Price, High to Low", n: "Name, A to Z" };
 
   function renderList(list) {
     var tabs = lists.map(function (l) {
-      return '<button class="pvb-wl-tab" data-open="' + esc(l.id) + '"' + (l.id === list.id ? ' aria-current="true"' : "") + ">" +
+      return '<button class="wl-tab" data-open="' + esc(l.id) + '"' + (l.id === list.id ? ' aria-current="true"' : "") + ">" +
         esc(l.name) + "<b>" + l.items.length + "</b></button>";
-    }).join("") + (loggedIn ? '<button class="pvb-wl-tab pvb-wl-new" data-new>+ New List</button>' : "");
+    }).join("") + (loggedIn ? '<button class="wl-tab wl-new" data-new>+ New List</button>' : "");
     var acts = loggedIn ?
-      '<div class="pvb-wl-acts"><button data-rename>Rename</button>' +
-      (list.pub ? '<button data-share="sheet">Share List</button><button data-share="priv">Make Private</button><button data-share="rotate">New Link</button>' :
-        '<button data-share="pub">Make Public</button>') +
-      (list.id === "default" ? "" : "<button data-delete>Delete</button>") + "</div>" : "";
-    var opinion = '<button class="pvb-wl-btn" data-share="opinion">Get a Second Opinion</button>';
-    var html = '<p class="pvb-wl-eye">Saved Collections</p><div class="pvb-wl-head"><h1 class="pvb-wl-title">Your Wishlist</h1>' + acts + "</div>" +
-      '<div class="pvb-wl-tabs">' + tabs + "</div>" + '<p class="pvb-wl-note" role="status" data-note></p>';
+      '<div class="wl-acts"><button data-rename>' + ic("e") + "Rename</button>" +
+      (list.pub ? '<button data-share="sheet">' + ic("s") + 'Share List</button><button data-share="priv">' + ic("l") + 'Make Private</button><button data-share="rotate">New Link</button>' :
+        '<button data-share="pub">' + ic("l") + "Make Public</button>") +
+      (list.id === "default" ? "" : '<button class="wl-del" data-delete>' + ic("t") + "Delete</button>") + "</div>" : "";
+    var opinion = '<button class="pvb-wl-btn" data-share="opinion">' + ic("s") + "Get a Second Opinion</button>";
+    var html = '<p class="wl-eye">Saved Collections</p><div class="pvb-wl-head"><h1 class="pvb-wl-title">Your Wishlist</h1>' + acts + "</div>" +
+      '<div class="wl-tabs">' + tabs + "</div>" + '<p class="wl-note" role="status" data-note></p>';
     if (!list.items.length) {
       html += '<div class="pvb-wl-empty"><p>This list is empty. Browse pieces you love.</p>' +
         '<a class="pvb-wl-btn" href="' + shopRoot + 'collections/all">Browse Pieces</a></div>';
     } else {
-      html += '<div class="pvb-wl-tool"><span class="pvb-wl-muted" data-total>' + pieces(list.items.length) + "</span>" +
-        '<select class="pvb-wl-sort" data-sort aria-label="Sort">' + Object.keys(SORTS).map(function (k) {
-          return '<option value="' + k + '"' + (k === sortBy ? " selected" : "") + ">Sort: " + SORTS[k] + "</option>";
-        }).join("") + "</select>" +
-        '<label class="pvb-wl-sw"><input type="checkbox" role="switch" data-stock' + (stockOnly ? " checked" : "") + ">In Stock Only</label>" +
+      html += '<div class="wl-tool"><label class="wl-so">Sort<select data-sort>' + Object.keys(SORTS).map(function (k) {
+          return '<option value="' + k + '"' + (k === sortBy ? " selected" : "") + ">" + SORTS[k] + "</option>";
+        }).join("") + "</select></label>" +
+        '<label class="wl-sw"><input class="wl-s" type="checkbox" role="switch" data-stock' + (stockOnly ? " checked" : "") + ">In Stock Only</label>" +
+        '<span class="pvb-wl-muted" data-total>' + pieces(list.items.length) + "</span>" +
         '<button class="pvb-wl-btn" data-all>Add All to Cart</button></div>' +
-        '<div class="pvb-wl-ban"><span class="pvb-wl-heart">' + HEART + "</span><div><h2>Get a Second Opinion</h2>" +
+        '<div class="wl-ban"><span class="wl-heart">' + ic("h") + "</span><div><h2>Get a Second Opinion</h2>" +
         "<p>Share a private link with your partner so they can vote Love, Maybe, or Pass with no account.</p></div>" + opinion + "</div>" +
         '<div class="pvb-wl-grid">' + list.items.map(function (it, i) {
           return '<div class="pvb-wl-item is-loading" data-i="' + i + '" data-vid="' + esc(it.variantId) + '" data-handle="' + esc(it.handle) + '">' +
-            '<div class="pvb-wl-img"></div><div class="pvb-wl-row"><p class="pvb-wl-ptitle">&nbsp;</p><p class="pvb-wl-price">&nbsp;</p></div>' +
-            (it.saveType === "smart" ? '<p class="pvb-wl-smart">Saved for you</p>' : "") + '<p class="pvb-wl-var">&nbsp;</p>' +
-            '<div class="pvb-wl-buy"><div class="pvb-wl-qty"><button aria-label="Fewer" data-q="-1">&minus;</button><span aria-live="polite">1</span>' +
-            '<button aria-label="More" data-q="1">+</button></div><button class="pvb-wl-btn pvb-wl-add" disabled>Add to Cart</button></div>' +
-            '<div class="pvb-wl-foot">' + (loggedIn ? '<button class="pvb-wl-lists" data-lists>Move to List</button>' : "<span></span>") +
-            '<button class="pvb-wl-rm" data-remove>Remove</button></div></div>';
+            '<div class="pvb-wl-img"></div><div class="wl-row"><p class="pvb-wl-ptitle">&nbsp;</p><p class="pvb-wl-price">&nbsp;</p></div>' +
+            (it.saveType === "smart" ? '<p class="wl-smart">Saved for you</p>' : "") + '<p class="pvb-wl-var">&nbsp;</p>' +
+            '<div class="wl-buy"><div class="wl-qty"><button aria-label="Fewer" data-q="-1">&minus;</button><span aria-live="polite">1</span>' +
+            '<button aria-label="More" data-q="1">+</button></div><button class="pvb-wl-btn wl-add" disabled>Add to Cart</button></div>' +
+            '<div class="wl-foot">' + (loggedIn ? '<button class="wl-lists" data-lists>Move to List</button>' : "<span></span>") +
+            '<button class="wl-rm" data-remove>Remove</button></div></div>';
         }).join("") + "</div>" +
-        '<div class="pvb-wl-sticky"><span data-total>' + pieces(list.items.length) + "</span>" + opinion + "</div>";
+        '<div class="wl-sticky"><span data-total>' + pieces(list.items.length) + '</span><button class="pvb-wl-btn" data-all>Add All to Cart</button>' +
+        '<button class="pvb-wl-btn pvb-wl-ghost" data-share="opinion" aria-label="Get a Second Opinion">' + ic("s") + "</button></div>";
     }
     if (loggedIn) {
-      html += '<section class="pvb-wl-projects"><h2 class="pvb-wl-sub">Projects</h2><div data-projects>' +
+      html += '<section class="wl-projects"><h2 class="wl-sub">Projects</h2><div data-projects>' +
         '<p class="pvb-wl-muted">Loading…</p></div></section>';
     } else {
       html += '<div class="pvb-wl-login"><span>Log in to keep your wishlist across devices.</span>' +
         '<a class="pvb-wl-btn" href="' + shopRoot + 'account/login?return_url=' + encodeURIComponent(location.pathname) + '">Log In</a></div>';
     }
     root.innerHTML = html;
-    if (loggedIn) loadProjects();
+    if (loggedIn) share().then(function (S) { S.projects(); }, function () { var b = root.querySelector("[data-projects]"); if (b) b.textContent = "Try again later."; });
     fetchAll(list.items.map(function (it) { return it.handle; }), function (h) {
       root.querySelectorAll(".pvb-wl-item").forEach(function (c) {
         if (c.getAttribute("data-handle") === h) fillCard(c);
@@ -308,7 +292,7 @@
     var p = products[card.getAttribute("data-handle")];
     var v = variantOf(p, card.getAttribute("data-vid"));
     card.classList.remove("is-loading");
-    var btn = card.querySelector(".pvb-wl-add");
+    var btn = card.querySelector(".wl-add");
     if (!p) {
       card.querySelector(".pvb-wl-ptitle").textContent = "No longer available";
       card.setAttribute("data-ok", "0");
@@ -320,8 +304,8 @@
     card.querySelector(".pvb-wl-img").innerHTML = src ? '<a data-view href="' + esc(url) + '"><img src="' + esc(src) + '" alt="' + esc(p.title) + '" loading="lazy"></a>' : "";
     card.querySelector(".pvb-wl-ptitle").innerHTML = '<a data-view href="' + esc(url) + '">' + esc(p.title) + "</a>";
     var multi = p.variants.length > 1;
-    card.querySelector(".pvb-wl-var").innerHTML = esc(v && v.title !== "Default Title" ? v.title : "") +
-      (multi ? ' <button class="pvb-wl-change" data-select>Change</button>' : "");
+    card.querySelector(".pvb-wl-var").innerHTML = esc(v && v.title !== "Default Title" ? v.title.split(" / ").join(" · ") : "") +
+      (multi ? ' <button class="wl-change" data-select>Change</button>' : "");
     var price = v ? v.price : p.price;
     var cmp = v ? v.compare_at_price : p.compare_at_price;
     card.querySelector(".pvb-wl-price").innerHTML = esc(money(price)) + (cmp > price ? " <s>" + esc(money(cmp)) + "</s>" : "");
@@ -336,12 +320,17 @@
     card.dataset.n = p.title.toLowerCase();
   }
 
+  // Run fn with a lazy chunk, or tell the shopper to retry
+  function use(load, fn) {
+    load().then(fn, function () { note("Try again."); });
+  }
+
   function note(text) {
     var el = root.querySelector("[data-note]");
     if (el) el.textContent = text;
   }
 
-  function addAll(btn) {
+  function addAll() {
     var cards = root.querySelectorAll(".pvb-wl-item");
     var ids = [];
     var oos = 0;
@@ -350,9 +339,11 @@
       else oos++;
     });
     if (!ids.length) return note("These pieces are out of stock.");
-    btn.disabled = true;
+    var all = root.querySelectorAll("[data-all]");
+    function lock(v) { all.forEach(function (b) { b.disabled = v; }); }
+    lock(true);
     addToCart(ids).then(function (ok) {
-      if (!ok) { btn.disabled = false; return note("Could not add to cart. Try again."); }
+      if (!ok) { lock(false); return note("Could not add to cart. Try again."); }
       if (oos) {
         note(pieces(oos) + (oos === 1 ? " is" : " are") + " out of stock.");
         setTimeout(function () { location.href = shopRoot + "cart"; }, 1500);
@@ -430,27 +421,27 @@
     if (!t) return;
     var list = findList(currentListId());
     if (t.hasAttribute("data-open")) { if (t.getAttribute("data-open") !== currentListId()) go(t.getAttribute("data-open")); }
-    else if (t.hasAttribute("data-new")) extra().then(function (X) { X.edit(); }, function () { note("Try again."); });
+    else if (t.hasAttribute("data-new")) use(extra, function (X) { X.edit(); });
     else if (t.hasAttribute("data-q")) {
       var n = t.parentNode.querySelector("span");
       n.textContent = Math.min(99, Math.max(1, +n.textContent + +t.getAttribute("data-q")));
     } else if (t.hasAttribute("data-remove")) removeItem(t.closest(".pvb-wl-item"));
-    else if (t.hasAttribute("data-all")) addAll(t);
+    else if (t.hasAttribute("data-all")) addAll();
     else if (t.hasAttribute("data-lists")) openLists(t);
     else if (t.hasAttribute("data-select")) {
-      extra().then(function (X) { X.select(t.closest(".pvb-wl-item"), t); }, function () { note("Try again."); });
+      use(extra, function (X) { X.select(t.closest(".pvb-wl-item"), t); });
     } else if (t.hasAttribute("data-rename") && list) {
-      extra().then(function (X) { X.edit(list); }, function () { note("Try again."); });
+      use(extra, function (X) { X.edit(list); });
     } else if (t.hasAttribute("data-delete") && list) {
-      share().then(function (S) { S.remove(list); }, function () { note("Try again."); });
+      use(share, function (S) { S.remove(list); });
     } else if (t.hasAttribute("data-share") && list) {
       var how = t.getAttribute("data-share");
-      share().then(function (S) { S[how](list); }, function () { note("Try again."); });
+      use(share, function (S) { S[how](list); });
     }
-    else if (t.classList.contains("pvb-wl-add")) {
+    else if (t.classList.contains("wl-add")) {
       t.disabled = true;
       var card = t.closest(".pvb-wl-item");
-      addToCart([card.getAttribute("data-vid")], +card.querySelector(".pvb-wl-qty span").textContent).then(function (ok) {
+      addToCart([card.getAttribute("data-vid")], +card.querySelector(".wl-qty span").textContent).then(function (ok) {
         t.textContent = ok ? "Added" : "Try Again";
         t.disabled = ok;
       });
@@ -472,11 +463,11 @@
 
   // Internals for wishlist-extra.js
   window.__pvbWl = {
-    root: root, data: data, loggedIn: loggedIn, shopRoot: shopRoot, products: products, chosen: chosen,
+    root: root, loggedIn: loggedIn, shopRoot: shopRoot, products: products,
     esc: esc, api: api, money: money, fetchProduct: fetchProduct, variantOf: variantOf, imgUrl: imgUrl,
     addToCart: addToCart, findList: findList, currentListId: currentListId, fillCard: fillCard,
-    total: total, note: note, openLists: openLists, guestKey: GUEST_KEY,
-    pieces: pieces, projects: loadProjects, renderList: renderList, render: render, go: go, extra: extra,
+    total: total, note: note, guestKey: GUEST_KEY,
+    pieces: pieces, share: share, renderList: renderList, go: go, extra: extra,
     // Remember a confirmed variant (key "listId:variantId") for this browser session
     choose: function (key) {
       chosen[key] = true;
