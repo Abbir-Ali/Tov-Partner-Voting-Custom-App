@@ -11,7 +11,7 @@ Run in Chrome on `abbir-official-dev-store.myshopify.com` with `shopify app dev`
    2. Heart again → remove. Expected: heart empties, toast, `wishlist_remove`. **[Verified 26–27 Nov]** (remove)
    3. Collection page card hearts. Expected: same save/remove as the PDP, state matches after reload.
    4. Floating "Your Board" pill. Expected: count matches the pieces saved; text "Your Board(N)".
-   5. Drawer: pieces with image, title, price; shared board rows (My Boards, from `/apps/board/api/my-boards`); View Results opens the results page; Add All to Cart adds every in-stock piece and opens the cart (`drawer_add_all`). **[Verified 26–27 Nov]**
+   5. Drawer: pieces with image, title, price; header links View Wishlist and My Boards (`/apps/board/my-boards`); the old shared-board rows are gone; Add All to Cart adds every in-stock piece and opens the cart (`drawer_add_all`). **[Verified 26–27 Nov]**
    6. Wishlist page (`/apps/board/wishlist`): create, rename and delete a list; set public/private; Share List copies the public link; select mode → Move to another list; in-stock toggle hides sold-out pieces; Add to Cart on a piece. Expected: each change survives a reload.
    7. Public list page (`/apps/board/list/<token>`, private tab): list name with first name only, cards with View Product and Add to Cart, "Start Your Own Wishlist". No email.
    8. Limits: 11th list → message that 10 lists is the maximum; at 200 pieces (or lower "Wishlist max items" in Settings) the next save → "Wishlist full" toast and the heart does not flip.
@@ -333,6 +333,12 @@ Never log emails, names, notes, or tokens.
 | 11 | Tab through the drawer | Focus stays trapped inside the drawer |
 | 12 | Test on mobile (responsive mode or real device) | Pill and drawer are responsive, drawer fills width on small screens |
 
+### Drawer look (UI05b, light only)
+
+1. Open the drawer with 2+ pieces (desktop and 390px). Expected: rounded right panel (bottom sheet with grab handle on mobile), light dim overlay, round close button, subline + View Wishlist + My Boards on one line, 2-column white cards with brown heart, footer with Get a Second Opinion (brown) and Add All to Cart (white) side by side. Dark mode does not change it.
+2. Empty drawer: heart circle, empty title and text from the block settings (theme editor: Empty title / Empty description; the stored text is not changed by a code default).
+3. Theme editor: the block has a new My Boards page link setting; empty hides the link.
+
 ### localStorage check (F12 Console)
 
 ```javascript
@@ -399,7 +405,7 @@ Expected: No duplicates added, goes straight to cart page.
 | 9 | If channels visible: click WhatsApp | Opens WhatsApp with pre-filled message "{Your name} wants your vote on {N} pieces from {shop}." |
 | 10 | Click "Copy" | Button text changes to "Copied", URL is in clipboard |
 | 11 | Click "Done" or outside overlay | Share sheet closes |
-| 12 | Check drawer footer | "Shared with {Partner}" row appears with checkmark |
+| 12 | Check drawer header | "View Wishlist" and "My Boards" links sit on the subline; My Boards opens `/apps/board/my-boards` |
 | 13 | Press Escape while sheet is open | Sheet closes, focus returns |
 | 14 | Tab through share sheet | Focus trapped inside dialog |
 

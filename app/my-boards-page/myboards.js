@@ -81,7 +81,7 @@
     return '<article class="mb-card"><div class="mb-top"><div class="mb-name"><h2>' + esc(b.name) + '</h2><span class="mb-chip mb-' + esc(b.status) + '">' +
       esc(LABELS[b.status] || "") + "</span></div>" + faces(b) + "</div>" +
       '<p class="mb-sub">Shared ' + esc(day(b.sharedAt)) + (who ? " · " + esc(who) : "") + "</p>" +
-      '<div class="mb-strip"><b>Loved ' + (b.lovedCount | 0) + " of " + (b.itemCount | 0) + "</b><span>" + ic(w[0]) + esc(w[1]) + "</span></div>" +
+      '<div class="mb-strip"><b' + (b.lovedCount > 0 ? ' class="mb-love"' : '') + '>Loved ' + (b.lovedCount | 0) + " of " + (b.itemCount | 0) + "</b><span>" + ic(w[0]) + esc(w[1]) + "</span></div>" +
       '<div class="mb-acts">' + (/^\/(?!\/)/.test(url) ? '<a class="mb-btn" href="' + esc(url) + '">View Results</a>' : "") +
       (b.shareUrl ? '<button class="mb-btn mb-ghost" data-copy="' + i + '">' + ic("copy") + "Copy Link</button>" : "") + "</div></article>";
   }

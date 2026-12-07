@@ -82,12 +82,17 @@
         <header class="pvb-drawer-header">
           <p class="pvb-drawer-eyebrow">{{ block.settings.drawer_eyebrow | escape }}</p>
           <h2 class="pvb-drawer-title">{{ block.settings.drawer_title | escape }}</h2>
-          <p class="pvb-drawer-subline">
-            <span class="pvb-subline-count">0 pieces</span> · <span class="pvb-subline-total">$0.00</span>
-          </p>
-          {% if block.settings.wishlist_link_label != blank %}
-          <a class="pvb-drawer-wl" href="{% if routes.root_url == '/' %}/apps/board/wishlist{% else %}{{ routes.root_url }}/apps/board/wishlist{% endif %}">{{ block.settings.wishlist_link_label | escape }}</a>
-          {% endif %}
+          <div class="pvb-drawer-meta">
+            <p class="pvb-drawer-subline">
+              <span class="pvb-subline-count">0 pieces</span> · <span class="pvb-subline-total">$0.00</span>
+            </p>
+            {% if block.settings.wishlist_link_label != blank %}
+            <a class="pvb-drawer-wl" href="{% if routes.root_url == '/' %}/apps/board/wishlist{% else %}{{ routes.root_url }}/apps/board/wishlist{% endif %}">{{ block.settings.wishlist_link_label | escape }}</a>
+            {% endif %}
+            {% if block.settings.my_boards_link_label != blank %}
+            <a class="pvb-drawer-wl" href="{% if routes.root_url == '/' %}/apps/board/my-boards{% else %}{{ routes.root_url }}/apps/board/my-boards{% endif %}">{{ block.settings.my_boards_link_label | escape }}</a>
+            {% endif %}
+          </div>
           <button type="button" class="pvb-drawer-close" aria-label="Close">
             <svg viewBox="0 0 20 20" aria-hidden="true">
               <path fill="currentColor" d="M15.8 4.2a.75.75 0 010 1.06L11.06 10l4.74 4.74a.75.75 0 11-1.06 1.06L10 11.06l-4.74 4.74a.75.75 0 01-1.06-1.06L8.94 10 4.2 5.26a.75.75 0 011.06-1.06L10 8.94l4.74-4.74a.75.75 0 011.06 0z"/>
@@ -210,7 +215,7 @@
       "type": "textarea",
       "id": "empty_text",
       "label": "Empty description",
-      "default": "Tap Save to Board on any piece you love. It will wait for you here."
+      "default": "Tap the heart on any piece to keep it here."
     },
     {
       "type": "text",
@@ -218,6 +223,13 @@
       "label": "Wishlist page link",
       "info": "Link to /apps/board/wishlist in the drawer header. Leave empty to hide.",
       "default": "View Wishlist"
+    },
+    {
+      "type": "text",
+      "id": "my_boards_link_label",
+      "label": "My Boards page link",
+      "info": "Link to /apps/board/my-boards in the drawer header. Leave empty to hide.",
+      "default": "My Boards"
     },
     {
       "type": "header",
