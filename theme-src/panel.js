@@ -150,7 +150,7 @@
         li.innerHTML =
           '<div class="pvb-item-image-wrap">' +
             '<img class="pvb-item-image" src="' + pvb.escapeHtml(pvb.safeImageUrl(imgUrl)) + '" alt="" loading="lazy">' +
-            '<button type="button" class="pvb-item-heart" data-variant-id="' + pvb.escapeHtml(item.variantId) + '" aria-label="Remove ' + pvb.escapeHtml(product.title) + ' from your board">' +
+            '<button type="button" class="pvb-item-heart" data-variant-id="' + pvb.escapeHtml(item.variantId) + '" data-title="' + pvb.escapeHtml(product.title) + '" aria-label="Remove ' + pvb.escapeHtml(product.title) + ' from your board">' +
               '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>' +
             '</button>' +
           '</div>' +
@@ -335,7 +335,13 @@
       var heartBtn = e.target.closest('.pvb-item-heart');
       if (heartBtn) {
         var variantId = heartBtn.dataset.variantId;
-        pvb.removeItem(variantId);
+        var saved = pvb.getItems().filter(function (it) { return String(it.variantId) === String(variantId); })[0];
+        if (!saved) return;
+        // Same path as every other heart: other-list pieces open the picker
+        pvb.tapHeart({
+          variantId: saved.variantId, productId: saved.productId, handle: saved.handle,
+          title: heartBtn.getAttribute('data-title') || ''
+        }, heartBtn);
       }
     });
   }
