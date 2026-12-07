@@ -10,3 +10,6 @@
 - Never run `git reset --hard`, `git clean`, `git rebase`, `rm -rf`, or `shopify app deploy`/`release`.
 - Never write to customer 10230090825813 (Abbir's real account) from scripts; use `TEST_CUSTOMER_ID`.
 - Don't change build size limits without asking. Reply to Abbir in Roman Urdu; code, docs and reports in English.
+- Every prompt starts with `Lane: FAST` or `Lane: FULL`. No lane = FULL.
+- FULL lane: everything above (reviewer subagent, all checks, screenshots as the prompt asks).
+- FAST lane (small fixes; Abbir's chat Claude reviews the diff afterwards): skip the reviewer subagent and the spec/docs updates unless the prompt asks. Run only `npm run lint` and the build(s) for the files you touched (`npm run build:vote` for anything under app/vote-page, app/results-page or app/wishlist-page; `npm run build` if app/routes or app/models changed). Run `npm run test:vote` only if app/vote-page changed. Verify UI with one check of the changed screen (DOM text or one screenshot), not a full matrix. Clean up any test boards. Keep the report short: hashes, size, what you checked, anything odd. Commit, merge --no-ff and push as usual if the checks pass.
