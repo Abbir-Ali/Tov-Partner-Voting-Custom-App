@@ -507,11 +507,11 @@ Look-only polish of the results page (Stitch layout was rejected). Spec: `design
 Spec: `design/specs/UI07c.md`. One view: eyebrow + title, list tabs with round count badges and a dashed + New List, action pills with icons (Delete in red), toolbar (Sort label + rounded dropdown, In Stock Only switch, "N pieces · $total" and Add All to Cart on the right), Get a Second Opinion banner (blush heart circle, share icon), 3-column cards (2 on mobile) with image, name left / price right, variant line, Move to List and Remove, and a sticky bar on mobile (total, Add All to Cart, share icon). Buttons are Title Case. No dark styles on this page.
 
 1. Open `/apps/board/wishlist` (first list) and `?list=<id>`. Guest: seed `localStorage["pvb:board:v1"]` with `{"items":[{"variantId":"<numeric>","handle":"<product-handle>"}]}` to see pieces without logging in. Guest shows one tab, no action pills, no New List tab.
-2. 390px and 1440px, light only (dark emulation looks the same): tabs scroll sideways on mobile, banner hidden on mobile, sticky bar shows "N pieces · $total", Add All to Cart and the share icon, the theme "Your Board" pill does not cover the sticky buttons.
+2. 390px and 1440px, light only (dark emulation looks the same): tabs scroll sideways on mobile, banner hidden on mobile, list actions are icon-only round buttons (aria-label and title), the sort dropdown fills its row, the sticky bar shows "N pieces · $total" and one "Get a Second Opinion" button (Add All to Cart stays in the toolbar), and the theme "Your Board" pill is hidden under 750px (visible on desktop).
 3. Sort: Recently Added (newest first), Price low to high, Price high to low, Name A to Z. In Stock Only hides sold-out cards (note appears if none are left). Both are client side; no requests.
 4. Quantity stepper (1 to 99) then Add to Cart: the cart line has that quantity. Add All to Cart adds quantity 1 per in-stock piece.
 5. Logged in as the test customer: "+ New List" opens the modal (Private switch on by default); Rename (also changes the switch); Make Public / Share List / Make Private / New Link; Delete List; Move to List opens the Lists picker. Rename a public list and switch Private on: a "Make List Private" confirmation appears; Cancel leaves the list public. After saving from the Add to List picker on any page, the wishlist tabs and counts refresh without a reload. Each change survives a reload.
-6. Reduced motion: loading skeleton does not pulse. `npm run build:vote` prints wishlist size vs 24,000 B.
+6. Loading skeleton is static (no pulse). `npm run build:vote` prints wishlist size vs 24,000 B.
 
 ## Vote Page Test (Task 8)
 
