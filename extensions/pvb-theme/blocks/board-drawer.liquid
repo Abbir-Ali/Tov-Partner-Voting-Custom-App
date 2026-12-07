@@ -89,7 +89,7 @@
             {% if block.settings.wishlist_link_label != blank %}
             <a class="pvb-drawer-wl" href="{% if routes.root_url == '/' %}/apps/board/wishlist{% else %}{{ routes.root_url }}/apps/board/wishlist{% endif %}">{{ block.settings.wishlist_link_label | escape }}</a>
             {% endif %}
-            {% if block.settings.my_boards_link_label != blank %}
+            {% if block.settings.my_boards_link_label != blank and customer %}
             <a class="pvb-drawer-wl" href="{% if routes.root_url == '/' %}/apps/board/my-boards{% else %}{{ routes.root_url }}/apps/board/my-boards{% endif %}">{{ block.settings.my_boards_link_label | escape }}</a>
             {% endif %}
           </div>
@@ -118,9 +118,7 @@
 
         <footer class="pvb-drawer-footer">
           <button type="button" class="pvb-share-btn" disabled>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <path d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8M16 6l-4-4-4 4M12 2v13"/>
-            </svg>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>
             {{ block.settings.share_label | escape }}
           </button>
           <button type="button" class="pvb-cart-btn" hidden>
