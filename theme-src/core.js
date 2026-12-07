@@ -308,12 +308,19 @@
     return getShopifyRoot() + 'apps/board/wishlist' + (listId ? '?list=' + encodeURIComponent(listId) : '');
   }
 
-  function toast(text, listId) {
+  // listId: undefined = no link, '' = all lists, id = that list
+  // extra: optional { variant, action: { label, fn } }
+  function toast(text, listId, extra) {
+    extra = extra || {};
     loadAsset('toast').then(function () {
-      // listId: undefined = no link, '' = all lists, id = that list
-      window.__pvbToast.show(text, listId == null ? '' : wishlistUrl(listId));
+      window.__pvbToast.show(text, listId == null ? '' : wishlistUrl(listId), extra.action, extra.variant);
     }, function () { /* toast is optional */ });
   }
+
+  // A failed save or remove: one simple message, no retry button
+  window.addEventListener('pvb:error', function (e) {
+    if (e.detail && e.detail.action) toast('Something went wrong. Try again.', undefined, { variant: 'error' });
+  });
 
   // Start loading the picker, server lazy chunk and toast (heart hover/focus/tap)
   function warm() {
@@ -323,7 +330,15 @@
     return Promise.all([loadAsset('picker'), srv.lazy()]);
   }
 
+  // The default list is full: say so instead of opening the picker or saving
+  function isFull() {
+    if (getCount() < maxItems) return false;
+    toast('Your list is full (' + maxItems + ' items). Remove a piece to add more.', undefined, { variant: 'warn' });
+    return true;
+  }
+
   function openPicker(item, opts, origin) {
+    if (opts && opts.preselectDefault && isFull()) return Promise.resolve();
     return warm().then(function () { window.__pvbPicker.open(item, opts || {}, origin); });
   }
 
@@ -334,6 +349,7 @@
     var vid = toNumericId(item.variantId);
     var saved = hasItem(vid);
     var srv = storageMode === 'server' && window.__pvb._server;
+    if (!saved && isFull()) return Promise.resolve({ ok: false, reason: 'full' });
     if (srv && (!saved || srv.inOtherList(vid))) {
       return warm().then(function () {
         window.__pvbPicker.open(item, { preselectDefault: !saved }, origin);
@@ -342,7 +358,15 @@
       });
     }
     var r = saved ? removeItem(vid, item.productId) : addItem(item);
-    if (r.ok) toast(saved ? 'Removed from My Wishlist' : 'Added to 1 list', saved ? undefined : 'default');
+    if (r.ok && saved) {
+      // Undo puts the same piece back in the default list
+      toast('Removed from My Wishlist', undefined, { variant: 'removed', action: { label: 'Undo', fn: function () {
+        var u = addItem({ variantId: item.variantId, productId: item.productId, handle: item.handle });
+        if (u && u.reason === 'full') isFull();
+        else if (!u || !u.ok) toast('Something went wrong. Try again.', undefined, { variant: 'error' });
+        else window.__pvbToast.hide();
+      } } });
+    } else if (r.ok) toast('Added to 1 list', 'default');
     return Promise.resolve(r);
   }
 

@@ -16,7 +16,8 @@
  *   Never change these limits without asking.
  *
  * - pvb-plp.js: 10,000 bytes (collection-page hearts, embed schema)
- * - pvb-list-picker.js, pvb-toast.js: 5,000 bytes each (lazy)
+ * - pvb-list-picker.js: 6,000 bytes (lazy, raised from 5,000 for the Stitch picker)
+ * - pvb-toast.js: 5,000 bytes (lazy)
  * - pvb-server-lazy.js: 10,000 bytes (lazy, loaded by pvb-server.js on first use)
  */
 import * as esbuild from 'esbuild';
@@ -41,7 +42,7 @@ const bundles = [
   // Collection-page hearts: referenced in the embed schema, so 10 KB
   { entry: 'entry-plp.js', output: 'pvb-plp.js', limit: 10000 },
   // Lazy on first use (approved H12c3): list picker and toast
-  { entry: 'entry-picker.js', output: 'pvb-list-picker.js', limit: 5000 },
+  { entry: 'entry-picker.js', output: 'pvb-list-picker.js', limit: 6000 },
   { entry: 'entry-toast.js', output: 'pvb-toast.js', limit: 5000 },
   // Smart Save: lazy, product pages only, when on in Settings (H13)
   { entry: 'entry-smart.js', output: 'pvb-smart.js', limit: 3000 },

@@ -1,6 +1,8 @@
 /**
- * PVB toast (lazy). Bottom-center status message with an optional
- * "View List" link. Auto-hides after 4 s, pauses on hover or focus.
+ * PVB toast (lazy). One status card at a time: icon badge, text, optional
+ * "View List" link or action button (Undo), and a close button.
+ * Auto-hides after 4 s (8 s with an action), pauses on hover or focus.
+ * Styles live in pvb-board.css (.pvb-ts*).
  */
 (function () {
   'use strict';
@@ -8,23 +10,20 @@
   if (window.__pvbToast) return;
 
   var HIDE_MS = 4000;
-  var CSS = '.pvb-ts{position:fixed;left:50%;bottom:24px;z-index:2147483001;transform:translate(-50%,16px);opacity:0;' +
-    'transition:opacity .2s,transform .2s;max-width:calc(100vw - 32px);display:flex;align-items:center;gap:12px;' +
-    'background:#3F3D3E;color:#FEFBF6;border-radius:999px;padding:12px 20px;font:600 13px/1.3 Montserrat,Helvetica,Arial,sans-serif;' +
-    'box-shadow:0 6px 20px rgba(63,61,62,.25)}' +
-    '.pvb-ts.is-on{opacity:1;transform:translate(-50%,0)}' +
-    '.pvb-ts a,.pvb-ts button{color:#FEFBF6;font:700 12px/1.3 Montserrat,Helvetica,Arial,sans-serif;text-transform:uppercase;letter-spacing:.045em;white-space:nowrap;' +
-    'background:none;border:0;padding:0;cursor:pointer;text-decoration:underline}' +
-    '@media (prefers-reduced-motion:reduce){.pvb-ts{transition:none;transform:translate(-50%,0)}}';
+  var ICONS = {
+    ok: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    removed: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>',
+    smart: '<path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/>',
+    warn: '<path d="M12 4l9 16H3zM12 10v4M12 17v.5"/>',
+    error: '<path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7.5v5M12 16v.5"/>'
+  };
 
   var el = null;
   var timer = null;
+  var hideMs = HIDE_MS;
 
   function ensure() {
     if (el) return el;
-    var st = document.createElement('style');
-    st.textContent = CSS;
-    document.head.appendChild(st);
     el = document.createElement('div');
     el.className = 'pvb-ts';
     el.setAttribute('role', 'status');
@@ -39,30 +38,39 @@
 
   function hide() { if (el) el.classList.remove('is-on'); }
   function stop() { clearTimeout(timer); }
-  // Longer when there is an action (Undo), so keyboard and screen reader users can reach it
-  var hideMs = HIDE_MS;
   function start() { stop(); timer = setTimeout(hide, hideMs); }
 
+  function add(parent, tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text) n.textContent = text;
+    parent.appendChild(n);
+    return n;
+  }
+
+  // variant: ok (default), removed, smart, warn, error
   // action: optional { label, fn } button (e.g. Undo)
-  function show(text, href, action) {
+  function show(text, href, action, variant) {
     var t = ensure();
-    t.textContent = text;
+    var v = ICONS[variant] ? variant : 'ok';
+    t.textContent = '';
+    t.dataset.v = v;
     hideMs = action ? HIDE_MS * 2 : HIDE_MS;
-    if (href) {
-      t.appendChild(document.createTextNode('·'));
-      var a = document.createElement('a');
-      a.href = href;
-      a.textContent = 'View List';
-      t.appendChild(a);
-    }
+    var ic = add(t, 'span', 'pvb-ts-i');
+    ic.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICONS[v] + '</svg>';
+    var m = add(t, 'span', 'pvb-ts-m', text);
+    // The dot stays with its link, so a wrapped line never starts with a lone dot
+    if (href) add(add(m, 'span', 'pvb-ts-w', ' \u00B7 '), 'a', '', 'View List').href = href;
     if (action) {
-      t.appendChild(document.createTextNode('·'));
-      var b = document.createElement('button');
+      var b = add(add(m, 'span', 'pvb-ts-w', ' \u00B7 '), 'button', '', action.label);
       b.type = 'button';
-      b.textContent = action.label;
       b.addEventListener('click', action.fn);
-      t.appendChild(b);
     }
+    var x = add(t, 'button', 'pvb-ts-x');
+    x.type = 'button';
+    x.setAttribute('aria-label', 'Close');
+    x.innerHTML = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+    x.addEventListener('click', hide);
     // Next frame so the transition runs on first show
     requestAnimationFrame(function () { t.classList.add('is-on'); });
     start();
