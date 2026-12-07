@@ -513,6 +513,17 @@ Spec: `design/specs/UI07c.md`. One view: eyebrow + title, list tabs with round c
 5. Logged in as the test customer: "+ New List" opens the modal (Private switch on by default); Rename (also changes the switch); Make Public / Share List / Make Private / New Link; Delete List; Move to List opens the Lists picker. Rename a public list and switch Private on: a "Make List Private" confirmation appears; Cancel leaves the list public. After saving from the Add to List picker on any page, the wishlist tabs and counts refresh without a reload. Each change survives a reload.
 6. Loading skeleton is static (no pulse). `npm run build:vote` prints wishlist size vs 24,000 B.
 
+## My Boards page (UI05a, light only)
+
+Spec: `design/specs/UI05.md`. Page `/apps/board/my-boards` (app proxy, inside the theme). Bundle `app/my-boards-page/` (JS + CSS limit 14,000 B, printed by `npm run build:vote`). Data: `listCustomerBoards({ extended: true })` in `app/models/board.server.js`, also at `/apps/board/api/my-boards?extended=1&limit=20` (owner only). The default `api/my-boards` response is unchanged (wishlist Projects section and drawer row use it).
+
+1. `node scripts/my-boards-page-check.mjs`: creates 4 boards on `TEST_CUSTOMER_ID` (never the real account), checks status (waiting, partly, voted, expired), loved count, share link, first names only, newest first, owner check (another customer id gets no boards and no share link), default response shape, then deletes them. Expect `15 passed, 0 failed`.
+2. Logged in as the test customer in the pane: open `/apps/board/my-boards`. Cards show name, status chip (Voted, Partly Voted, Waiting for Votes, Ordered, Expired), voter faces, "Shared <date> · <names>", "Loved x of y", "Expires in n days" or "Ordered <date>" (the date comes from the cached shop orders; without it the card says "Ordered"), View Results and Copy Link.
+3. Copy Link (real click): note "Link copied"; the clipboard holds the partner link `/apps/board/<voterToken>` (group link if the board has one). View Results opens the results page.
+4. Create New Board opens the same share sheet as the drawer (cancel it). After a new share the list refreshes about 4 s later.
+5. 390px: one column. Guest: "Log in to see your boards." with Log In; no board data is sent. A customer with no boards sees the empty card with a link back to the wishlist.
+6. Boards older than the expiry stay in the list with the Expired chip. An expired board is simplest to get by editing `expiresAt` on a `TEST_CUSTOMER_ID` board (see the check script).
+
 ## Vote Page Test (Task 8)
 
 ### Prerequisites

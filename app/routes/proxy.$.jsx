@@ -36,7 +36,9 @@ import { RESULTS_JS, RESULTS_CSS } from "../results-page/dist/results-assets.ser
 import { WISHLIST_JS, WISHLIST_CSS } from "../wishlist-page/dist/wishlist-assets.server.js";
 import { WISHLIST_EXTRA_JS, WISHLIST_EXTRA_VERSION } from "../wishlist-page/dist/wishlist-extra-assets.server.js";
 import { WISHLIST_SHARE_JS, WISHLIST_SHARE_VERSION } from "../wishlist-page/dist/wishlist-share-assets.server.js";
+import { MYBOARDS_JS, MYBOARDS_CSS } from "../my-boards-page/dist/myboards-assets.server.js";
 import { getWishlist } from "../models/wishlist.server.js";
+import { listCustomerBoards } from "../models/board.server.js";
 import { getPublicList } from "../models/public-list.server.js";
 import { cachedPublicPage } from "../lib/public-page-cache.server.js";
 import { clientIp, checkPublicPage } from "../lib/rate-limit.server.js";
@@ -484,6 +486,35 @@ async function buildWishlistPage({ url, admin, shopName }) {
 }
 
 /**
+ * Build the My Boards page body (rendered inside the theme layout).
+ * Boards are loaded for the logged-in customer only (App Proxy signature plus
+ * logged_in_customer_id); guests get the login card. Share and results links stay on this response.
+ */
+async function buildMyBoardsPage({ url, admin, shop }) {
+  const customerId = url.searchParams.get("logged_in_customer_id") || "";
+  const pathPrefix = url.searchParams.get("path_prefix") || "/apps/board";
+  let boards = [];
+  let failed = !!customerId && !admin;
+  if (customerId && admin) {
+    try {
+      ({ boards } = await listCustomerBoards({ admin, customerId, pathPrefix, limit: 20, extended: true, shop }));
+    } catch (err) {
+      failed = true;
+      log.error("proxy.my_boards_page", { code: err.code || "unknown" });
+    }
+  }
+
+  const dataBase64 = encodeDataAsBase64({ loggedIn: !!customerId, boards, failed, avatarBg: AVATAR_BG });
+
+  return `<meta name="robots" content="noindex,nofollow">
+{% raw %}<style>${MYBOARDS_CSS}</style>{% endraw %}
+${AVATAR_SPRITE}
+<div class="pvb-mb" data-shop="{{ shop.name | escape }}"><p>Loading your boards…</p></div>
+<script type="application/json" id="pvb-mb-data" data-encoding="base64">${dataBase64}</script>
+{% raw %}<script>${MYBOARDS_JS}</script>{% endraw %}`;
+}
+
+/**
  * Public list page. Unknown, private or rotated handles get the friendly 404.
  * No customer id, email or other lists reach the page.
  */
@@ -581,6 +612,15 @@ export const loader = async ({ request, params }) => {
       return errorPage("This page is not available", "Check back soon.");
     }
     const html = await buildWishlistPage({ url, admin, shopName });
+    return liquid(html, { layout: true, headers: NO_STORE });
+  }
+
+  // Route: my-boards -> My Boards page inside the theme layout
+  if (splat === "my-boards" || splat === "my-boards/") {
+    if (!settings.enabled) {
+      return errorPage("This page is not available", "Check back soon.");
+    }
+    const html = await buildMyBoardsPage({ url, admin, shop });
     return liquid(html, { layout: true, headers: NO_STORE });
   }
 

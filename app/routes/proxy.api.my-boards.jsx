@@ -74,8 +74,17 @@ export const loader = async ({ request }) => {
       return json({ ok: false, error: "not_logged_in", code: "AUTH_GUEST" }, 401);
     }
 
-    const admin = await getAdminClient(shop);
-    const { boards } = await listCustomerBoards({ admin, customerId, pathPrefix, limit });
+    // Page refresh after a new share: same owner-only data as the My Boards page
+    const extended = url.searchParams.get("extended") === "1";
+
+    let boards;
+    try {
+      const admin = await getAdminClient(shop);
+      ({ boards } = await listCustomerBoards({ admin, customerId, pathPrefix, limit, extended, shop }));
+    } catch (err) {
+      log.error("my-boards.list_failed", { shop, code: err.code || "unknown" });
+      return json({ ok: false, error: "server_error", code: "SERVER" }, 500);
+    }
 
     log.info("my-boards.list", { shop, customerId, count: boards.length });
 

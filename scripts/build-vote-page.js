@@ -6,6 +6,7 @@
  *   app/wishlist-page/dist/wishlist-assets.server.js (JS limit 15 KB)
  *   app/wishlist-page/dist/wishlist-extra-assets.server.js (lazy chunk, 12 KB)
  *   app/wishlist-page/dist/wishlist-share-assets.server.js (lazy chunk, 5 KB)
+ *   app/my-boards-page/dist/myboards-assets.server.js (limit 14 KB)
  */
 
 /* global Buffer, process */
@@ -37,6 +38,10 @@ const WISHLIST_SIZE_LIMIT = 24000; // JS + CSS
 const WISHLIST_EXTRA_LIMIT = 12000;
 // Lazy chunk (public lists + share sheet), served from /apps/board/wishlist/share.js
 const WISHLIST_SHARE_LIMIT = 5000;
+
+const MY_BOARDS_PAGE_DIR = join(ROOT, "app", "my-boards-page");
+const MY_BOARDS_DIST_DIR = join(MY_BOARDS_PAGE_DIR, "dist");
+const MY_BOARDS_SIZE_LIMIT = 14000; // JS + CSS (Abbir, 7 Dec)
 
 // Escape for JS template string
 const escapeForTemplate = (str) =>
@@ -159,6 +164,9 @@ async function build() {
 
   console.log("Building wishlist share chunk...");
   await buildChunk("share", WISHLIST_SHARE_LIMIT);
+
+  console.log("Building my boards page...");
+  await buildPage("myboards", MY_BOARDS_PAGE_DIR, MY_BOARDS_DIST_DIR, MY_BOARDS_SIZE_LIMIT);
 
   console.log("All builds complete");
 }

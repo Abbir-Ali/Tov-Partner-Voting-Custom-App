@@ -635,16 +635,20 @@ export async function setPartnerOpenedAt(shop, boardHandle) {
  * @param {object} opts.admin - Admin client
  * @param {string} opts.customerId - Numeric customer ID
  * @param {string} opts.pathPrefix - App proxy path prefix for URL building
- * @param {number} [opts.limit=1] - Max boards to return (1-10, default 1)
+ * @param {number} [opts.limit=1] - Max boards to return (1-10, default 1; 1-20 with extended)
+ * @param {boolean} [opts.extended] - My Boards page fields: name, status, expiry, loved count,
+ *   order date and the partner share link (owner only)
+ * @param {string} [opts.shop] - Shop domain (needed for the share link when extended)
  * @returns {Promise<{ boards: object[] }>}
  */
-export async function listCustomerBoards({ admin, customerId, pathPrefix, limit = 1 }) {
+export async function listCustomerBoards({ admin, customerId, pathPrefix, limit = 1, extended = false, shop = "" }) {
   const { getBoardVoters } = await import("./voter.server.js");
-  const { buildOwnerResultsUrl } = await import("../utils/urls.server.js");
+  const { buildOwnerResultsUrl, buildVoterUrl, buildGroupUrl } = await import("../utils/urls.server.js");
   const { tokenRef } = await import("../utils/tokens.server.js");
+  const { myBoardStatus, lovedPieceCount } = await import("./my-boards.shared.js");
 
-  // Clamp limit to 1-10
-  const maxBoards = Math.max(1, Math.min(10, limit));
+  // Clamp limit to 1-10 (1-20 for the My Boards page)
+  const maxBoards = Math.max(1, Math.min(extended ? 20 : 10, limit));
 
   // Get boards by customer_id (filter uses numeric id)
   // Note: filter index has ~3s lag; very recent boards may be missing
@@ -653,12 +657,32 @@ export async function listCustomerBoards({ admin, customerId, pathPrefix, limit 
   // Sort by sharedAt desc (newest first) then take maxBoards
   const sorted = result.items
     .filter((b) => b.status === "SHARED" || b.status === "VOTED")
+    // Owner check on the stored id too (the filter index is not a security boundary)
+    .filter((b) => String(b.customerId || "").split("/").pop() === String(customerId))
     .sort((a, b) => {
       const aTime = a.sharedAt ? new Date(a.sharedAt).getTime() : 0;
       const bTime = b.sharedAt ? new Date(b.sharedAt).getTime() : 0;
       return bTime - aTime;
     })
     .slice(0, maxBoards);
+
+  // Order dates (extended only): from the cached shop order snapshot; missing data means "no date"
+  let orders = new Map();
+  if (extended && sorted.length) {
+    try {
+      const { getBoardSnapshot } = await import("../services/board-snapshot.server.js");
+      let timer;
+      const snap = await Promise.race([
+        getBoardSnapshot(shop),
+        new Promise((resolve) => { timer = setTimeout(() => resolve(null), 4000); }),
+      ]);
+      clearTimeout(timer);
+      if (snap && snap.orderByBoard) orders = snap.orderByBoard;
+      else log.warn("listCustomerBoards.orders_timeout", {});
+    } catch {
+      log.warn("listCustomerBoards.orders_unavailable", {});
+    }
+  }
 
   // Build response - load voters only for the boards we return
   const boards = [];
@@ -676,7 +700,7 @@ export async function listCustomerBoards({ admin, customerId, pathPrefix, limit 
       const voters = await getBoardVoters(admin, board.handle, board.voterHandles || []);
       const personalVoters = voters.filter((v) => v.kind === "PERSONAL");
 
-      boards.push({
+      const row = {
         boardRef: board.boardRef,
         voterNames: personalVoters.map((v) => v.firstName).filter(Boolean),
         voterAvatars: personalVoters.map((v) => v.avatarKey).filter(Boolean),
@@ -688,7 +712,21 @@ export async function listCustomerBoards({ admin, customerId, pathPrefix, limit 
           shareToken: board.handle,
           ownerToken: board.ownerToken,
         }),
-      });
+      };
+      if (extended) {
+        const order = orders.get(board.boardRef);
+        row.name = board.name || "My Board";
+        row.status = myBoardStatus(board, voters, !!order);
+        row.expiresAt = board.expiresAt || null;
+        row.orderedAt = order ? order.createdAt || null : null;
+        row.lovedCount = lovedPieceCount(voters);
+        // Partner link: group link if the board has one, else the first personal voter link
+        const first = personalVoters[0];
+        row.shareUrl = board.groupToken
+          ? buildGroupUrl({ shop, pathPrefix, shareToken: board.handle, groupToken: board.groupToken })
+          : first ? buildVoterUrl({ shop, pathPrefix, voterToken: first.token }) : null;
+      }
+      boards.push(row);
     } catch (err) {
       // Log and skip malformed boards
       log.warn("listCustomerBoards.skip_error", {
