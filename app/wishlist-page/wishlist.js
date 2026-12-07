@@ -209,11 +209,13 @@
       return '<button class="wl-tab" data-open="' + esc(l.id) + '"' + (l.id === list.id ? ' aria-current="true"' : "") + ">" +
         esc(l.name) + "<b>" + l.items.length + "</b></button>";
     }).join("") + (loggedIn ? '<button class="wl-tab wl-new" data-new>+ New List</button>' : "");
-    var acts = loggedIn ?
-      '<div class="wl-acts"><button data-rename>' + ic("e") + "Rename</button>" +
-      (list.pub ? '<button data-share="sheet">' + ic("s") + 'Share List</button><button data-share="priv">' + ic("l") + 'Make Private</button><button data-share="rotate">New Link</button>' :
-        '<button data-share="pub">' + ic("l") + "Make Public</button>") +
-      (list.id === "default" ? "" : '<button class="wl-del" data-delete>' + ic("t") + "Delete</button>") + "</div>" : "";
+    function pill(attr, icon, label, cls) {
+      return "<button" + (cls ? ' class="' + cls + '"' : "") + " " + attr + ' title="' + label + '" aria-label="' + label + '">' + (icon ? ic(icon) : "") + "<i>" + label + "</i></button>";
+    }
+    var acts = loggedIn ? '<div class="wl-acts">' + pill("data-rename", "e", "Rename") +
+      (list.pub ? pill('data-share="sheet"', "s", "Share List") + pill('data-share="priv"', "l", "Make Private") + pill('data-share="rotate"', "", "New Link", "wl-nl") :
+        pill('data-share="pub"', "l", "Make Public")) +
+      (list.id === "default" ? "" : pill("data-delete", "t", "Delete", "wl-del")) + "</div>" : "";
     var opinion = '<button class="pvb-wl-btn" data-share="opinion">' + ic("s") + "Get a Second Opinion</button>";
     var html = '<p class="wl-eye">Saved Collections</p><div class="pvb-wl-head"><h1 class="pvb-wl-title">Your Wishlist</h1>' + acts + "</div>" +
       '<div class="wl-tabs">' + tabs + "</div>" + '<p class="wl-note" role="status" data-note></p>';
@@ -238,8 +240,7 @@
             '<div class="wl-foot">' + (loggedIn ? '<button class="wl-lists" data-lists>Move to List</button>' : "<span></span>") +
             '<button class="wl-rm" data-remove>Remove</button></div></div>';
         }).join("") + "</div>" +
-        '<div class="wl-sticky"><span data-total>' + pieces(list.items.length) + '</span><button class="pvb-wl-btn" data-all>Add All to Cart</button>' +
-        '<button class="pvb-wl-btn pvb-wl-ghost" data-share="opinion" aria-label="Get a Second Opinion">' + ic("s") + "</button></div>";
+        '<div class="wl-sticky"><span data-total>' + pieces(list.items.length) + '</span>' + opinion + "</div>";
     }
     if (loggedIn) {
       html += '<section class="wl-projects"><h2 class="wl-sub">Projects</h2><div data-projects>' +
@@ -249,7 +250,7 @@
         '<a class="pvb-wl-btn" href="' + shopRoot + 'account/login?return_url=' + encodeURIComponent(location.pathname) + '">Log In</a></div>';
     }
     root.innerHTML = html;
-    if (loggedIn) share().then(function (S) { S.projects(); }, function () { var b = root.querySelector("[data-projects]"); if (b) b.textContent = "Try again later."; });
+    if (loggedIn) share().then(function (S) { S.projects(); }, function () { note("Try again."); });
     fetchAll(list.items.map(function (it) { return it.handle; }), function (h) {
       root.querySelectorAll(".pvb-wl-item").forEach(function (c) {
         if (c.getAttribute("data-handle") === h) fillCard(c);
