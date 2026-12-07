@@ -92,9 +92,8 @@
   }
 
   // Get single-voter verdict (for legacy mode)
-  function getVerdict(item) {
+  function getVerdict(item, vid = doneVoters[0]?.id) {
     const v = item.votes || {};
-    const vid = doneVoters[0]?.id;
     return vid ? v[vid]?.verdict : null;
   }
 
@@ -227,10 +226,9 @@
   }
 
   // Build item row for single voter (legacy)
-  function itemRowSingle(item, showTag, tagClass, tagText, showAddBtn) {
-    const verdict = getVerdict(item);
+  function itemRowSingle(item, showTag, tagClass, tagText, showAddBtn, vid = doneVoters[0]?.id) {
+    const verdict = getVerdict(item, vid);
     const v = item.votes || {};
-    const vid = doneVoters[0]?.id;
     const vote = vid ? v[vid] : null;
     const img = item.image
       ? `<div class="pvb-item-thumb"><img src="${esc(item.image)}" alt=""></div>`
@@ -682,8 +680,8 @@
   }
 
   function renderVotingSingle() {
-    const voted = items.filter((i) => getVerdict(i)).length;
     const voter = voters && voters[0];
+    const voted = items.filter((i) => getVerdict(i, voter?.id)).length;
     const headline = voted > 0
       ? (copy.resultsWaitingHeadline || "{partner} is voting.").replace("{partner}", partnerFirstName)
       : `${partnerFirstName} hasn't started yet.`;
@@ -695,12 +693,12 @@
     progressHtml += `</div>`;
     let itemsHtml = `<div class="pvb-section"><h2 class="pvb-section-title">So Far</h2><div class="pvb-items">`;
     for (const it of items) {
-      const verdict = getVerdict(it);
+      const verdict = getVerdict(it, voter?.id);
       let tagClass = "", tagText = "";
       if (verdict === "LOVE") { tagClass = "pvb-tag-love"; tagText = "Loved"; }
       else if (verdict === "MAYBE") { tagClass = "pvb-tag-maybe"; tagText = "Maybe"; }
       else if (verdict === "PASS") { tagClass = "pvb-tag-pass"; tagText = "Not For Us"; }
-      itemsHtml += itemRowSingle(it, !!verdict, tagClass, tagText, false);
+      itemsHtml += itemRowSingle(it, !!verdict, tagClass, tagText, false, voter?.id);
     }
     itemsHtml += `</div></div>`;
     // Avatar with opacity for waiting single voter, or fallback to clock icon
