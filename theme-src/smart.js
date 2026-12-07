@@ -107,12 +107,11 @@
         if (d.action !== 'add' || String(d.variantId) !== String(nid)) return;
         window.removeEventListener('pvb:error', onErr);
         markDone(pid, false);
-        if (window.__pvbToast) window.__pvbToast.hide();
       });
     }
     pvb.publishEvent('wishlist_add', { productId: pid, variantId: nid, source: 'smart' });
     pvb.loadAsset('toast').then(function () {
-      window.__pvbToast.show('Saved to your wishlist', '', { label: 'Undo', fn: function () { undo(vid, pid); } });
+      window.__pvbToast.show('Saved automatically because you keep coming back', '', { label: 'Undo', fn: function () { undo(vid, pid); } }, 'smart');
     }, function () { /* toast is optional */ });
     return 'saved_now';
   }

@@ -74,9 +74,9 @@
     // box: empty element in the picker; ctx: picker state hooks
     // (rows get/set, draw, err, has, touched, alive)
     function createForm(box, ctx) {
-      box.innerHTML = '<form class="pvb-pk-n"><input maxlength="40" placeholder="Create New List" aria-label="New list name">' +
+      box.innerHTML = '<p class="pvb-pk-lb">Create New List</p><form class="pvb-pk-n"><input maxlength="40" placeholder="Create New List" aria-label="New list name">' +
         '<button class="pvb-pk-b pvb-pk-g" type="submit">Create</button></form>';
-      box.firstChild.addEventListener('submit', function (e) {
+      box.lastChild.addEventListener('submit', function (e) {
         e.preventDefault();
         var input = e.target.querySelector('input');
         var name = input.value.trim();

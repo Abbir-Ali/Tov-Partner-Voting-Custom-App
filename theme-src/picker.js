@@ -51,8 +51,11 @@
     wrap = document.createElement('div');
     wrap.className = 'pvb-pk';
     wrap.innerHTML = '<div class="pvb-pk-d" role="dialog" aria-modal="true" aria-labelledby="pvb-pk-h" tabindex="-1">' +
+      '<i class="pvb-pk-grab" aria-hidden="true"></i>' +
+      '<div class="pvb-pk-top"><div class="pvb-pk-img"></div><div class="pvb-pk-ti">' +
       '<h2 id="pvb-pk-h">Add to List</h2>' +
-      '<p class="pvb-pk-t">' + esc(item.title) + (item.variantTitle ? '<span>' + esc(item.variantTitle) + '</span>' : '') + '</p>' +
+      '<p class="pvb-pk-t">' + esc(item.title) + '</p><p class="pvb-pk-s">' + esc(item.variantTitle && item.variantTitle !== 'Default Title' ? item.variantTitle : '') + '</p></div>' +
+      '<button class="pvb-pk-x" type="button" data-x aria-label="Close"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div>' +
       '<ul class="pvb-pk-l"></ul>' +
       '<div class="pvb-pk-c"></div>' +
       '<p class="pvb-pk-e" role="alert"></p>' +
@@ -74,6 +77,23 @@
     var lists = [];
     var has = {};
     var touched = {};
+
+    // Thumbnail, variant and price from the product JSON (cached); placeholder until then
+    function fill() {
+      if (!item.variantId) return; // collection heart: variant still resolving
+      var w = wrap;
+      pvb.fetchProduct(item.handle).then(function (p) {
+      var v = p && w === wrap && pvb.findVariant(p, item.variantId);
+      if (!v) return;
+      var src = (v.featured_image && v.featured_image.src) || p.featured_image;
+      var mf = (document.querySelector('[data-money-format]') || { dataset: {} }).dataset.moneyFormat;
+      var t = wrap.querySelector('.pvb-pk-s');
+      var name = v.title && v.title !== 'Default Title' ? v.title + ' \u00B7 ' : '';
+      t.textContent = name + pvb.formatMoney(v.price, mf);
+      if (src) wrap.querySelector('.pvb-pk-img').innerHTML = '<img alt="" src="' + esc(pvb.safeImageUrl(src)) + '">';
+      });
+    }
+    fill();
 
     function find(id) { return lists.filter(function (l) { return l.id === id; })[0]; }
 
@@ -143,6 +163,7 @@
           item.variantId = r.variantId;
           item.productId = r.productId;
           ready = true;
+          fill();
           sync();
         }
         return api('wishlist/list?variantId=' + encodeURIComponent(vid)).then(function (d) {
@@ -162,7 +183,7 @@
         close();
         var added = done.filter(function (c) { return c.add; });
         var removed = done.filter(function (c) { return !c.add; });
-        if (done.length < ch.length) pvb.toast('Some changes did not save. Try again.');
+        if (done.length < ch.length) pvb.toast('Some changes did not save. Try again.', undefined, { variant: 'error' });
         else if (added.length) pvb.toast('Added to ' + added.length + (added.length === 1 ? ' list' : ' lists'), added.length === 1 ? added[0].id : '');
         else if (removed.length === 1) pvb.toast('Removed from ' + names[removed[0].id]);
         else pvb.toast('Removed from ' + removed.length + ' lists');
