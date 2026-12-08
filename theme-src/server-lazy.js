@@ -66,14 +66,31 @@
 
     // ---------- picker: Create New List (optimistic row) ----------
     var tmpId = 0;
+    // Time of the last save from this page: the server read is a few seconds behind a write
+    var wrote = 0;
     var CREATE_ERRORS = {
       LIST_NAME_TAKEN: 'You already have a list with that name.',
-      LIST_LIMIT: 'You have reached the list limit.'
+      LIST_LIMIT: 'You have reached the list limit.',
+      INVALID_NAME: 'Use 1 to 40 characters.'
     };
+
+    // Max lists comes from the page data (Settings), default 10
+    function maxLists() {
+      try { return JSON.parse((document.getElementById('pvb-wishlist-data') || document.getElementById('pvb-wishlist-data-fallback')).textContent).maxLists || 10; } catch (e) { return 10; }
+    }
 
     // box: empty element in the picker; ctx: picker state hooks
     // (rows get/set, draw, err, has, touched, alive)
     function createForm(box, ctx) {
+      var max = maxLists();
+      // At the limit: say so up front instead of a form that fails
+      function full() {
+        return ctx.rows().length >= max;
+      }
+      function limitLine() {
+        box.innerHTML = '<p class="pvb-pk-lim">You have ' + max + ' lists, the maximum. Delete a list to make a new one.</p>';
+      }
+      if (full()) return limitLine();
       box.innerHTML = '<p class="pvb-pk-lb">Create New List</p><form class="pvb-pk-n"><input maxlength="40" placeholder="Create New List" aria-label="New list name">' +
         '<button class="pvb-pk-b pvb-pk-g" type="submit">Create</button></form>';
       box.lastChild.addEventListener('submit', function (e) {
@@ -94,7 +111,7 @@
           if (!ctx.alive()) return;
           if (!d || !d.ok || !d.data || !d.data.list) {
             ctx.rows(ctx.rows().filter(function (l) { return l !== row; }));
-            ctx.err(CREATE_ERRORS[d && d.error] || 'Use 1 to 40 characters.');
+            ctx.err(CREATE_ERRORS[d && d.error] || 'Could not create the list. Try again.');
             ctx.draw();
             return;
           }
@@ -107,6 +124,7 @@
           ctx.touched[row.id] = true;
           addList(row.id, row.name);
           ctx.draw();
+          if (full()) limitLine();
         });
       });
     }
@@ -118,6 +136,7 @@
       var vid = pvb.toNumericId(item.variantId);
       var q = i.initQueue(vid);
       var done = [];
+      wrote = Date.now();
       var run = Promise.resolve(q.pending).then(function () {
         return changes.reduce(function (prev, c) {
           return prev.then(function () {
@@ -139,6 +158,10 @@
         var ov = i.overlay();
         ov.adds = ov.adds.filter(function (a) { return a.v !== vid; });
         ov.removes = ov.removes.filter(function (r) { return r.v !== vid; });
+        // Keep the confirmed result until the page data (Liquid, a minute behind) agrees:
+        // a reload or Back must not show a removed piece or hide a saved one
+        if (any) ov.adds.push({ v: vid, p: pvb.toNumericId(item.productId), h: item.handle || '', ts: Date.now(), c: true });
+        else ov.removes.push({ v: vid, ts: Date.now(), c: true });
         i.saveOverlay();
         q.confirmed = any;
         q.pending = null;
@@ -261,6 +284,7 @@
 
     return {
       getLists: getLists,
+      recent: function () { return Date.now() - wrote < 10000; },
       addList: addList,
       createForm: createForm,
       setLists: setLists,

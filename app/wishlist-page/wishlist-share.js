@@ -127,17 +127,6 @@
     pvb.loadAsset("share").then(open, function () { W.note("Something went wrong. Try again in a moment."); });
   }
 
-  // Shares made on this page, newest first, until my-boards returns them
-  var recent = [];
-  function resultsPath(u) {
-    var m = String(u || "").match(/\/results\/\w+\/\w+/);
-    return m ? m[0] : u;
-  }
-  function merge(boards) {
-    return recent.concat(boards.filter(function (b) {
-      return !recent.some(function (r) { return resultsPath(r.resultsUrl) === resultsPath(b.resultsUrl); });
-    }));
-  }
   // share.js saves the share to history before it fires pvb:shared
   // True while the open share sheet holds a list's items (drawer requests carry no items)
   var listShare = false;
@@ -158,32 +147,61 @@
 
   window.addEventListener("pvb:shared", function (e) {
     if (listShare && e.detail && e.detail.skipped) skippedLine(e.detail.skipped);
-    try {
-      var h = JSON.parse(localStorage.getItem("pvb:shares:v1"))[0];
-      recent.unshift({ voterNames: h.voterNames, itemCount: h.count, resultsUrl: h.resultsUrl });
-    } catch (e) { /* no history */ }
-    projects();
   });
 
-  // Projects list (shared boards) at the bottom of the page
-  var boards = null;
-  function projects() {
-    var box = W.root.querySelector("[data-projects]");
-    if (!box) return;
-    var draw = function () {
-      var all = merge(boards || []);
-      box.innerHTML = all.length ? all.slice(0, 5).map(function (b) {
-        var v = b.voterNames || [];
-        return '<div class="wl-project"><span><strong>' + esc(v.length ? "Shared with " + v.join(", ") : "Shared, waiting for votes") + "</strong> · " + W.pieces(b.itemCount || 0) + "</span>" +
-          '<a class="wl-link" href="' + esc(b.resultsUrl) + '">View Results</a></div>';
-      }).join("") : '<p class="pvb-wl-muted">No shared boards yet.</p>';
-    };
-    if (boards) return draw();
-    W.api("my-boards?limit=5").then(function (d) {
-      boards = d.ok && d.data && Array.isArray(d.data.boards) ? d.data.boards : [];
-      draw();
+  function all() {
+    var cards = W.root.querySelectorAll(".pvb-wl-item");
+    var ids = [];
+    var oos = 0;
+    cards.forEach(function (c) {
+      if (c.getAttribute("data-ok") === "1") ids.push(c.getAttribute("data-vid"));
+      else oos++;
+    });
+    if (!ids.length) return W.note("These pieces are out of stock.");
+    var btns = W.root.querySelectorAll("[data-all]");
+    function lock(v) { btns.forEach(function (b) { b.disabled = v; }); }
+    lock(true);
+    W.addToCart(ids).then(function (ok) {
+      if (!ok) { lock(false); return W.note("Could not add to cart. Try again."); }
+      if (oos) {
+        W.note(W.pieces(oos) + (oos === 1 ? " is" : " are") + " out of stock.");
+        setTimeout(function () { location.href = W.shopRoot + "cart"; }, 1500);
+      } else {
+        location.href = W.shopRoot + "cart";
+      }
     });
   }
 
-  window.__pvbWlShare = { pub: makePublic, priv: makePrivate, rotate: rotate, sheet: sheet, opinion: opinion, merge: merge, remove: remove, projects: projects };
+  // At the list limit: say so before any typing
+  function limit() {
+    W.extra().then(function (X) {
+      X.modal("New List", '<p>You have ' + W.max() + ' lists, the maximum. Delete a list to make a new one.</p>', "OK", function (w, close) { close(); }, { eyebrow: "List Limit" });
+    });
+  }
+
+  // All Lists: search and open
+  function pick() {
+    W.extra().then(function (X) {
+      var w = X.modal("All Lists", '<input class="wl-input" type="search" data-q placeholder="Search Lists" aria-label="Search lists" maxlength="40"><ul class="wl-pl"></ul>',
+        "Close", function (m, close) { close(); }, { eyebrow: "Your Lists" });
+      var ul = w.querySelector(".wl-pl");
+      var draw = function (q) {
+        var low = q.toLowerCase().replace(/\s/g, "");
+        var rows = W.lists().filter(function (l) { return l.name.toLowerCase().replace(/\s/g, "").indexOf(low) > -1; });
+        ul.innerHTML = rows.length ? rows.map(function (l) {
+          return '<li><button data-go="' + esc(l.id) + '"><span>' + esc(l.name) + "</span><b>" + l.items.length + "</b></button></li>";
+        }).join("") : '<li class="wl-none">No lists match "' + esc(q.trim()) + '".</li>';
+      };
+      draw("");
+      w.addEventListener("input", function (e) { if (e.target.hasAttribute("data-q")) draw(e.target.value); });
+      w.addEventListener("click", function (e) {
+        var b = e.target.closest("[data-go]");
+        if (!b) return;
+        w.querySelector("[data-cancel]").click();
+        W.go(b.getAttribute("data-go"));
+      });
+    });
+  }
+
+  window.__pvbWlShare = { pub: makePublic, priv: makePrivate, rotate: rotate, sheet: sheet, opinion: opinion, remove: remove, all: all, limit: limit, pick: pick };
 })();

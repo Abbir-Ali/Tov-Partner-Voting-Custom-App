@@ -74,6 +74,11 @@
     return null;
   }
 
+  // At the list limit (Settings, default 10)
+  function full() {
+    return loggedIn && lists.length >= (data.maxLists = data.maxLists || 10);
+  }
+
   function pieces(n) {
     return n + (n === 1 ? " piece" : " pieces");
   }
@@ -205,20 +210,23 @@
   var SORTS = { i: "Recently Added", p: "Price, Low to High", P: "Price, High to Low", n: "Name, A to Z" };
 
   function renderList(list) {
-    var tabs = lists.map(function (l) {
+    var many = lists.length > 6;
+    var tabs = (many ? '<button class="wl-ar" data-ar="-1" aria-label="Scroll Left">&lsaquo;</button>' : "") + '<div class="wl-tabs" data-tabs>' + lists.map(function (l) {
       return '<button class="wl-tab" data-open="' + esc(l.id) + '"' + (l.id === list.id ? ' aria-current="true"' : "") + ">" +
-        esc(l.name) + "<b>" + l.items.length + "</b></button>";
-    }).join("") + (loggedIn ? '<button class="wl-tab wl-new" data-new>+ New List</button>' : "");
+        '<span>' + esc(l.name) + "</span><b>" + l.items.length + "</b></button>";
+    }).join("") + "</div>" + (many ? '<button class="wl-ar" data-ar="1" aria-label="Scroll Right">&rsaquo;</button><button class="wl-tab" data-pick>All Lists</button>' : "") +
+      (loggedIn ? '<button class="wl-tab wl-new" data-new' + (full() ? ' aria-disabled="true">' + lists.length + " of " + data.maxLists + " Lists" : ">+ New List") + "</button>" : "");
     function pill(attr, icon, label, cls) {
       return "<button" + (cls ? ' class="' + cls + '"' : "") + " " + attr + ' title="' + label + '" aria-label="' + label + '">' + (icon ? ic(icon) : "") + "<i>" + label + "</i></button>";
     }
     var acts = loggedIn ? '<div class="wl-acts">' + pill("data-rename", "e", "Rename") +
       (list.pub ? pill('data-share="sheet"', "s", "Share List") + pill('data-share="priv"', "l", "Make Private") + pill('data-share="rotate"', "", "New Link", "wl-nl") :
         pill('data-share="pub"', "l", "Make Public")) +
-      (list.id === "default" ? "" : pill("data-delete", "t", "Delete", "wl-del")) + "</div>" : "";
+      (list.id === "default" ? "" : pill("data-delete", "t", "Delete", "wl-del")) +
+      '<a class="wl-mb" href="' + shopRoot + 'apps/board/my-boards">My Boards</a></div>' : "";
     var opinion = '<button class="pvb-wl-btn" data-share="opinion">' + ic("s") + "Get a Second Opinion</button>";
     var html = '<p class="wl-eye">Saved Collections</p><div class="pvb-wl-head"><h1 class="pvb-wl-title">Your Wishlist</h1>' + acts + "</div>" +
-      '<div class="wl-tabs">' + tabs + "</div>" + '<p class="wl-note" role="status" data-note></p>';
+      '<div class="wl-tw">' + tabs + "</div>" + '<p class="wl-note" role="status" data-note></p>';
     if (!list.items.length) {
       html += '<div class="pvb-wl-empty"><p>This list is empty. Browse pieces you love.</p>' +
         '<a class="pvb-wl-btn" href="' + shopRoot + 'collections/all">Browse Pieces</a></div>';
@@ -242,15 +250,13 @@
         }).join("") + "</div>" +
         '<div class="wl-sticky"><span data-total>' + pieces(list.items.length) + '</span>' + opinion + "</div>";
     }
-    if (loggedIn) {
-      html += '<section class="wl-projects"><h2 class="wl-sub">Projects</h2><div data-projects>' +
-        '<p class="pvb-wl-muted">Loading…</p></div></section>';
-    } else {
+    if (!loggedIn) {
       html += '<div class="pvb-wl-login"><span>Log in to keep your wishlist across devices.</span>' +
         '<a class="pvb-wl-btn" href="' + shopRoot + 'account/login?return_url=' + encodeURIComponent(location.pathname) + '">Log In</a></div>';
     }
     root.innerHTML = html;
-    if (loggedIn) share().then(function (S) { S.projects(); }, function () { note("Try again."); });
+    var cur = root.querySelector(".wl-tab[aria-current]");
+    if (cur) cur.scrollIntoView({ inline: "center", block: "nearest" });
     fetchAll(list.items.map(function (it) { return it.handle; }), function (h) {
       root.querySelectorAll(".pvb-wl-item").forEach(function (c) {
         if (c.getAttribute("data-handle") === h) fillCard(c);
@@ -331,29 +337,6 @@
     if (el) el.textContent = text;
   }
 
-  function addAll() {
-    var cards = root.querySelectorAll(".pvb-wl-item");
-    var ids = [];
-    var oos = 0;
-    cards.forEach(function (c) {
-      if (c.getAttribute("data-ok") === "1") ids.push(c.getAttribute("data-vid"));
-      else oos++;
-    });
-    if (!ids.length) return note("These pieces are out of stock.");
-    var all = root.querySelectorAll("[data-all]");
-    function lock(v) { all.forEach(function (b) { b.disabled = v; }); }
-    lock(true);
-    addToCart(ids).then(function (ok) {
-      if (!ok) { lock(false); return note("Could not add to cart. Try again."); }
-      if (oos) {
-        note(pieces(oos) + (oos === 1 ? " is" : " are") + " out of stock.");
-        setTimeout(function () { location.href = shopRoot + "cart"; }, 1500);
-      } else {
-        location.href = shopRoot + "cart";
-      }
-    });
-  }
-
   function removeItem(card) {
     var list = findList(currentListId());
     var vid = card.getAttribute("data-vid");
@@ -391,22 +374,56 @@
     }, {}, btn).catch(function () { note("Lists are not available right now."); });
   }
 
-  // Keep page lists in step with picker changes
-  window.addEventListener("pvb:lists-changed", function (e) {
+  // Keep the page true after any add or remove (picker, heart, drawer, Undo, other tab):
+  // read the server's lists and redraw only when something changed
+  var syncTimer;
+  function sig(a) {
+    return JSON.stringify(a.map(function (l) {
+      return [l.id, l.name, l.items.map(function (x) { return x.variantId; })];
+    }));
+  }
+  // The server read is a few seconds behind a write: show our own change at once,
+  // then confirm with the server a little later
+  function sync(ms) {
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(function () {
+      (loggedIn ? api("wishlist") : Promise.resolve({})).then(function (d) {
+        var next = [guestList()];
+        if (loggedIn) {
+          var ls = d.ok && d.data && d.data.lists;
+          // Read failed: try once more
+          if (!Array.isArray(ls)) return ms === 1500 ? 0 : sync(1500);
+          next = ls.map(function (l) {
+            var old = findList(l.id) || {};
+            return {
+              id: l.id, name: l.name, ref: l.listRef || old.ref,
+              pub: l.visibility === "public" && l.shareHandle ? l.shareHandle : null,
+              items: l.items.map(function (x) { return { variantId: x.variantId, productId: x.productId, handle: x.handle, saveType: x.saveType }; })
+            };
+          });
+        }
+        // Same data: keep the objects open dialogs hold
+        if (sig(next) !== sig(lists)) { lists = next; render(); }
+      });
+    }, ms == null ? 4000 : ms);
+  }
+  function mine(e) {
     var d = e.detail || {};
-    var item = d.item || {};
-    var vid = String(item.variantId);
-    (d.changes || []).forEach(function (c) {
+    var v = String((d.item || d).variantId);
+    var was = sig(lists);
+    (d.changes || [{ id: "default" }]).forEach(function (c) {
       var l = findList(c.id);
-      if (!l) {
-        l = { id: c.id, name: (d.names && d.names[c.id]) || "New List", items: [] };
-        lists.push(l);
-      }
-      l.items = l.items.filter(function (x) { return String(x.variantId) !== vid; });
-      if (c.add) l.items.push({ variantId: vid, productId: String(item.productId || ""), handle: item.handle });
+      if (!l) return;
+      l.items = l.items.filter(function (x) { return String(x.variantId) !== v; });
+      if (c.add) l.items.push({ variantId: v, productId: String(d.item.productId || ""), handle: d.item.handle });
     });
-    render();
-  });
+    if (sig(lists) !== was) render();
+    sync();
+  }
+  window.addEventListener("pvb:removed", mine);
+  window.addEventListener("pvb:lists-changed", mine);
+  window.addEventListener("pvb:saved", function () { sync(); });
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) sync(0); });
 
   // ---------- events ----------
 
@@ -422,12 +439,14 @@
     if (!t) return;
     var list = findList(currentListId());
     if (t.hasAttribute("data-open")) { if (t.getAttribute("data-open") !== currentListId()) go(t.getAttribute("data-open")); }
-    else if (t.hasAttribute("data-new")) use(extra, function (X) { X.edit(); });
+    else if (t.hasAttribute("data-ar")) root.querySelector("[data-tabs]").scrollBy({ left: 260 * t.getAttribute("data-ar"), behavior: "smooth" });
+    else if (t.hasAttribute("data-pick")) use(share, function (S) { S.pick(); });
+    else if (t.hasAttribute("data-new")) { if (full()) use(share, function (S) { S.limit(); }); else use(extra, function (X) { X.edit(); }); }
     else if (t.hasAttribute("data-q")) {
       var n = t.parentNode.querySelector("span");
       n.textContent = Math.min(99, Math.max(1, +n.textContent + +t.getAttribute("data-q")));
     } else if (t.hasAttribute("data-remove")) removeItem(t.closest(".pvb-wl-item"));
-    else if (t.hasAttribute("data-all")) addAll();
+    else if (t.hasAttribute("data-all")) use(share, function (S) { S.all(); });
     else if (t.hasAttribute("data-lists")) openLists(t);
     else if (t.hasAttribute("data-select")) {
       use(extra, function (X) { X.select(t.closest(".pvb-wl-item"), t); });
@@ -453,7 +472,7 @@
   ["pointerover", "focusin", "touchstart"].forEach(function (ev) {
     root.addEventListener(ev, function (e) {
       if (!extraLoad && e.target.closest && e.target.closest("[data-select], a[data-view], [data-rename], [data-new]")) extra().catch(function () {});
-      if (!shareLoad && e.target.closest && e.target.closest("[data-share], [data-delete]")) share().catch(function () {});
+      if (!shareLoad && e.target.closest && e.target.closest("[data-share], [data-delete], [data-all]")) share().catch(function () {});
     }, { passive: true });
   });
 
@@ -467,7 +486,7 @@
     root: root, loggedIn: loggedIn, shopRoot: shopRoot, products: products,
     esc: esc, api: api, money: money, fetchProduct: fetchProduct, variantOf: variantOf, imgUrl: imgUrl,
     addToCart: addToCart, findList: findList, currentListId: currentListId, fillCard: fillCard,
-    total: total, note: note, guestKey: GUEST_KEY,
+    total: total, note: note, guestKey: GUEST_KEY, lists: function () { return lists; }, max: function () { return data.maxLists; },
     pieces: pieces, share: share, renderList: renderList, go: go, extra: extra,
     // Remember a confirmed variant (key "listId:variantId") for this browser session
     choose: function (key) {
@@ -480,4 +499,5 @@
 
   history.replaceState({ list: currentListId() }, "", location.href);
   render();
+  sync(0);
 })();

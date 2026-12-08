@@ -449,7 +449,7 @@ ${VOTE_CSS}
  * Lists come from the customer metafield; guests read localStorage on the client.
  * First name comes from Liquid, outside the JSON block.
  */
-async function buildWishlistPage({ url, admin, shopName }) {
+async function buildWishlistPage({ url, admin, shopName, maxLists }) {
   const customerId = url.searchParams.get("logged_in_customer_id") || "";
   let lists = [];
   if (customerId && admin) {
@@ -476,7 +476,7 @@ async function buildWishlistPage({ url, admin, shopName }) {
     lists = [{ id: "default", name: "My Wishlist", items: [] }];
   }
 
-  const dataBase64 = encodeDataAsBase64({ loggedIn: !!customerId, shopName, lists, extraV: WISHLIST_EXTRA_VERSION, shareV: WISHLIST_SHARE_VERSION });
+  const dataBase64 = encodeDataAsBase64({ loggedIn: !!customerId, shopName, lists, maxLists, extraV: WISHLIST_EXTRA_VERSION, shareV: WISHLIST_SHARE_VERSION });
 
   return `<meta name="robots" content="noindex,nofollow">
 {% raw %}<style>${WISHLIST_CSS}</style>{% endraw %}
@@ -611,7 +611,7 @@ export const loader = async ({ request, params }) => {
     if (!settings.enabled) {
       return errorPage("This page is not available", "Check back soon.");
     }
-    const html = await buildWishlistPage({ url, admin, shopName });
+    const html = await buildWishlistPage({ url, admin, shopName, maxLists: settings.wishlistMaxLists || 10 });
     return liquid(html, { layout: true, headers: NO_STORE });
   }
 

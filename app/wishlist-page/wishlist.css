@@ -21,7 +21,8 @@
 .wl-input{width:100%;min-height:48px;border:1px solid var(--d);border-radius:12px;padding:0 16px;font-size:14px;background:var(--s);color:var(--n);font-weight:400}
 
 /* Tabs and list actions */
-.wl-tabs{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 6px;margin-bottom:12px;scrollbar-width:none}
+.wl-tw{display:flex;align-items:center;gap:8px;margin-bottom:12px}.wl-tabs{flex:0 1 auto;min-width:0;display:flex;gap:8px;overflow-x:auto;padding:2px 16px 6px 2px;scrollbar-width:none;-webkit-mask:linear-gradient(90deg,#000 calc(100% - 20px),transparent);mask:linear-gradient(90deg,#000 calc(100% - 20px),transparent)}.wl-tab span{max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wl-ar{display:none;flex:none;width:36px;height:36px;border:1px solid var(--d);border-radius:50%;background:var(--s);color:var(--n);font-size:20px;line-height:1;cursor:pointer}.wl-new[aria-disabled]{opacity:.7;border-style:solid}.wl-pl{list-style:none;margin:0;padding:0;max-height:50vh;overflow:auto}.wl-pl button{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;min-height:48px;padding:0 12px;border:0;border-bottom:1px solid var(--d);background:none;font-weight:600;font-size:14px;color:var(--n);cursor:pointer;text-align:left}.wl-pl span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wl-none{padding:16px 0;color:var(--t)}
+@media (hover:hover) and (pointer:fine){.wl-ar{display:block}.wl-tabs{flex:1 1 auto}}
 .wl-tab{flex:none;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--d);background:var(--s);color:var(--n);font-weight:700;font-size:14px;cursor:pointer;box-shadow:var(--sh)}
 .wl-tab b{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:var(--c);font-size:12px;font-weight:700}
 .wl-tab[aria-current]{background:var(--a);border-color:var(--a);color:var(--s)}
@@ -31,7 +32,7 @@
 .wl-acts{display:flex;gap:8px;overflow-x:auto;max-width:100%;scrollbar-width:none}
 .pvb-wl svg{flex:none;width:18px;height:18px}
 .wl-acts button{flex:none;display:flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border:0;border-radius:999px;background:var(--s);box-shadow:var(--sh);color:var(--n);font-weight:700;font-size:13px;cursor:pointer}
-.wl-acts .wl-del{color:var(--e)}.wl-acts i{font-style:normal}
+.wl-acts .wl-del{color:var(--e)}.wl-mb{flex:none;display:flex;align-items:center;min-height:44px;padding:0 6px;color:var(--a);font-weight:700;font-size:13px;text-decoration:underline;text-underline-offset:3px}.wl-acts i{font-style:normal}
 
 /* Toolbar and banner */
 .wl-tool{display:flex;align-items:center;flex-wrap:wrap;gap:10px 16px;background:var(--s);border-radius:var(--rl);box-shadow:var(--sh);padding:14px 20px;margin-bottom:16px}
@@ -68,8 +69,7 @@
 .pvb-wl-empty{text-align:center;padding:48px 16px;font-size:15px}
 .wl-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .wl-sticky{display:none}
-.wl-projects{margin-top:40px;border-top:1px solid var(--d);padding-top:24px}
-.wl-project,.pvb-wl-login{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--s);border-radius:var(--r);box-shadow:var(--sh);padding:14px 16px;margin-bottom:8px;font-size:14px}
+.pvb-wl-login{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--s);border-radius:var(--r);box-shadow:var(--sh);padding:14px 16px;margin-bottom:8px;font-size:14px}
 .pvb-wl-login{flex-wrap:wrap;margin-top:32px}
 
 /* Modals */

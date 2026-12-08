@@ -1510,3 +1510,33 @@ Look only. Saving, the list picker and toggling work as before. No JS change (`p
 6. Press Tab to a heart. Expect a 2px accent ring with a 2px gap. A mouse click shows no ring.
 7. Open the drawer from the pill. Expect "View Wishlist" as an accent underlined link, no uppercase, with a focus ring on Tab.
 8. DevTools Rendering: emulate dark scheme (chip rgba(38,32,30,.68), saved heart #FFB5A0), reduced transparency (solid chip, no blur) and reduced motion (no pop).
+
+## Fixes from Abbir's hands-on test (7 Dec)
+
+Logged in as the test customer. Undo every change at the end (delete test lists, put pieces back).
+
+### Remove from the drawer or picker (B)
+1. Piece only in a list other than My Wishlist: open the drawer, hover the heart (label "Remove" shows, aria-label "Remove <name>"). Click it. The picker opens with the line "Uncheck a list to remove it." Uncheck the list: the button reads "Remove". Click it. Toast "Removed from <list>". Pieces and counts update.
+2. Piece in My Wishlist only: heart removes at once, toast "Removed from My Wishlist" with Undo. Undo puts it back.
+3. Piece in two lists: uncheck one and check another: the button reads "Save Changes". Only additions read "Add to List"; no change keeps it disabled.
+
+### Wishlist page stays true (C, D)
+1. Open `/apps/board/wishlist`, open one list. In the drawer remove one of its pieces, then do the same through the picker. The card disappears, tab counts update, no stuck skeleton, no reload. An emptied list shows the empty state. Undo brings the card back.
+2. Remove a piece, go to another page, press Back, then Forward and Back again. The removed piece never shows (wishlist page, My Boards, drawer, counts). A second tab: remove there, return to the first tab, the list redraws.
+3. The page has no Projects section and no "Loading..." line. A "My Boards" link (next to the list actions) opens `/apps/board/my-boards`. Guests have no link.
+
+### Picker with many lists (F, I)
+1. With 10 lists open the picker from a collection heart, the PDP and the drawer, at 1440 and 390: header (piece, X) and footer (create row or limit line, Cancel and the button) stay visible; only the list rows scroll. First frame shows a grey thumbnail and variant bar, then fills with no jump.
+2. At the limit the create form is replaced by "You have N lists, the maximum. Delete a list to make a new one."
+3. Throttle the network (DevTools, Slow 3G). Change a list, click the button, then try X, Cancel, backdrop and Esc while it says "Saving…": the dialog stays until the save ends, then the toast shows. Reload to confirm the change.
+
+### Many lists (G)
+1. With 10 lists the tab row scrolls sideways with a fade at the end; on desktop the arrows scroll it. "All Lists" opens a sheet with a search field: type part of a name to filter, "No lists match" for no hit, click a row to open that list.
+2. At the limit the last tab reads "10 of 10 Lists" (looks disabled, still focusable). Click it: the modal says the limit before any typing.
+3. With 9 lists, New List works and makes the 10th. A name taken shows "You already have a list with that name."; an unknown error shows "Could not save the list. Try again."
+
+### My Boards search (H)
+With more than 6 boards a search field shows above the cards. Type a board name or a partner first name to filter; clear it to see all; no hit shows `No boards match "<query>".`
+
+### Drawer look (E)
+Cards are white with a light border and shadow, the image fills most of its box, and with 0 pieces "Get a Second Opinion" and "Add All to Cart" are hidden.

@@ -30,6 +30,7 @@
 .mb-strip b{font-weight:700}.mb-strip span{display:flex;align-items:center;gap:6px;color:var(--t);text-align:right}
 .mb-acts{display:flex;flex-wrap:wrap;gap:8px}
 .mb-card .mb-btn{min-height:40px;padding:0 16px;font-size:13px}
+.mb-q{display:block;width:100%;max-width:420px;min-height:44px;margin:0 0 20px;padding:0 16px;border:1px solid var(--d);border-radius:999px;background:var(--s);font:inherit;font-size:14px;color:var(--n)}.mb-q:focus-visible{outline:2px solid var(--a);outline-offset:2px}.mb-none{grid-column:1/-1;margin:0;padding:24px 0;color:var(--t);font-size:15px;overflow-wrap:anywhere}
 .mb-box{background:var(--s);border-radius:var(--rl);box-shadow:var(--sh);padding:32px 20px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:14px;font-size:15px}
 .mb-box p{margin:0}
 @media (min-width:750px){.pvb-mb{padding:48px 32px 80px}.mb-title{font-size:44px}.mb-grid{grid-template-columns:1fr 1fr;gap:24px}}

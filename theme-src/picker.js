@@ -14,6 +14,7 @@
   var wrap = null;
   var lastFocus = null;
   var onKey = null;
+  var saving = false;
 
   function esc(s) { return pvb.escapeHtml(s == null ? '' : String(s)); }
 
@@ -35,7 +36,7 @@
   }
 
   function trap(e) {
-    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); return; }
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (!saving) close(); return; }
     if (e.key !== 'Tab') return;
     // Cancel is always enabled, so the list is never empty
     var f = wrap.querySelectorAll('button:not(:disabled), input');
@@ -48,6 +49,7 @@
   function open(item, opts, origin) {
     if (wrap || !pvb._server) return;
     lastFocus = origin || document.activeElement;
+    saving = false;
     wrap = document.createElement('div');
     wrap.className = 'pvb-pk';
     wrap.innerHTML = '<div class="pvb-pk-d" role="dialog" aria-modal="true" aria-labelledby="pvb-pk-h" tabindex="-1">' +
@@ -57,6 +59,7 @@
       '<p class="pvb-pk-t">' + esc(item.title) + '</p><p class="pvb-pk-s">' + esc(item.variantTitle && item.variantTitle !== 'Default Title' ? item.variantTitle : '') + '</p></div>' +
       '<button class="pvb-pk-x" type="button" data-x aria-label="Close"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div>' +
       '<ul class="pvb-pk-l"></ul>' +
+      '<p class="pvb-pk-h" hidden>Uncheck a list to remove it.</p>' +
       '<div class="pvb-pk-c"></div>' +
       '<p class="pvb-pk-e" role="alert"></p>' +
       '<div class="pvb-pk-a"><button class="pvb-pk-b pvb-pk-g" type="button" data-x>Cancel</button>' +
@@ -70,6 +73,7 @@
 
     var ul = wrap.querySelector('.pvb-pk-l');
     var okBtn = wrap.querySelector('[data-ok]');
+    var hint = wrap.querySelector('.pvb-pk-h');
     var err = wrap.querySelector('.pvb-pk-e');
     var vid = pvb.toNumericId(item.variantId);
     // item.pending: variant still resolving (empty collection heart); OK waits for it
@@ -84,7 +88,7 @@
       var w = wrap;
       pvb.fetchProduct(item.handle).then(function (p) {
       var v = p && w === wrap && pvb.findVariant(p, item.variantId);
-      if (!v) return;
+      if (!v) { wrap.classList.add('pvb-pk-nf'); return; }
       var src = (v.featured_image && v.featured_image.src) || p.featured_image;
       var mf = (document.querySelector('[data-money-format]') || { dataset: {} }).dataset.moneyFormat;
       var t = wrap.querySelector('.pvb-pk-s');
@@ -110,8 +114,15 @@
       sync();
     }
 
+    // Button label follows the change: add, remove or both
     function sync() {
-      okBtn.disabled = !ready || !changes().length || lists.some(function (l) { return l.pending; });
+      var c = changes();
+      var add = c.some(function (x) { return x.add; });
+      var rem = c.some(function (x) { return !x.add; });
+      if (saving) return;
+      okBtn.textContent = rem ? (add ? 'Save Changes' : 'Remove') : 'Add to List';
+      okBtn.disabled = !ready || !c.length || lists.some(function (l) { return l.pending; });
+      hint.hidden = !lists.some(function (l) { return has[l.id]; });
     }
 
     // Server or cache rows -> picker rows; untouched boxes follow the latest data
@@ -119,7 +130,7 @@
       rows.forEach(function (r) {
         has[r.id] = !!r.has;
         var l = find(r.id);
-        var want = !!r.has || (opts.preselectDefault && r.id === 'default');
+        var want = !!(r.has || (opts.preselectDefault && r.id === 'default'));
         if (!l) lists.push({ id: r.id, name: r.name, count: r.count, checked: want });
         else {
           l.name = r.name;
@@ -136,7 +147,7 @@
       sync();
     });
     wrap.addEventListener('click', function (e) {
-      if (e.target === wrap || e.target.closest('[data-x]')) close();
+      if (!saving && (e.target === wrap || e.target.closest('[data-x]'))) close();
     });
 
     // Instant: render from the page's list cache, then refresh from the server.
@@ -167,7 +178,7 @@
           sync();
         }
         return api('wishlist/list?variantId=' + encodeURIComponent(vid)).then(function (d) {
-          if (wrap && d.ok && d.data) merge(d.data.lists);
+          if (wrap && d.ok && d.data && !L.recent()) merge(d.data.lists);
         });
       });
     });
@@ -175,6 +186,9 @@
     okBtn.addEventListener('click', function () {
       var ch = changes();
       if (!ch.length) return;
+      // The save finishes before the dialog can close
+      saving = true;
+      wrap.classList.add('pvb-pk-sv');
       okBtn.disabled = true;
       okBtn.textContent = 'Saving…';
       var names = {};
@@ -185,8 +199,15 @@
         var removed = done.filter(function (c) { return !c.add; });
         if (done.length < ch.length) pvb.toast('Some changes did not save. Try again.', undefined, { variant: 'error' });
         else if (added.length) pvb.toast('Added to ' + added.length + (added.length === 1 ? ' list' : ' lists'), added.length === 1 ? added[0].id : '');
-        else if (removed.length === 1) pvb.toast('Removed from ' + names[removed[0].id]);
-        else pvb.toast('Removed from ' + removed.length + ' lists');
+        else {
+          // Undo puts the piece back in the lists it just left
+          pvb.toast('Removed from ' + (removed.length === 1 ? names[removed[0].id] : removed.length + ' lists'), undefined, { variant: 'removed', action: { label: 'Undo', fn: function () {
+            pvb._server.setLists(item, has, removed.map(function (c) { return { id: c.id, add: true }; })).then(function (d) {
+              pvb.dispatchEvent('pvb:lists-changed', { item: item, changes: d, names: names });
+              window.__pvbToast.hide();
+            });
+          } } });
+        }
         pvb.dispatchEvent('pvb:lists-changed', { item: item, changes: done, names: names });
         // Analytics (pixel): one event per direction for this piece
         var ev = { productId: pvb.toNumericId(item.productId), variantId: pvb.toNumericId(item.variantId), source: 'picker' };
