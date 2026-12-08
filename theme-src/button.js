@@ -42,6 +42,23 @@
       return input ? input.value : null;
     }
 
+    // Logged in: the page data can be a minute old, so the pill stays neutral
+    // (taps ignored) until the real state of this variant is read
+    var checked = {};
+    function verify() {
+      var vid = getVid();
+      if (!vid || !pvb.isLoggedIn()) { delete w.dataset.loading; return; }
+      if (checked[vid]) return;
+      checked[vid] = 1;
+      w.dataset.loading = 'true';
+      btn.setAttribute('aria-busy', 'true');
+      var done = function () { delete w.dataset.loading; btn.removeAttribute('aria-busy'); updateState(); };
+      setTimeout(done, 5000); // a slow read must not lock the pill
+      pvb._server.lazy().then(function (L) {
+        return L.check({ variantId: vid, productId: pid, handle: handle });
+      }).then(done, done);
+    }
+
     function updateState() {
       var vid = getVid();
       if (!vid) return;
@@ -61,7 +78,7 @@
 
     btn.addEventListener('click', function () {
       var vid = getVid();
-      if (!vid) return;
+      if (!vid || w.dataset.loading) return;
       // Shared heart logic: picker when logged in, toggle + toast for guests
       var title = (document.querySelector('h1') || {}).textContent || '';
       pvb.tapHeart({ variantId: vid, productId: pid, handle: handle, title: title.trim() }, btn).then(function (r) {
@@ -80,13 +97,14 @@
     var form = document.querySelector('form[action*="/cart/add"]');
     if (form && !form.dataset.pvbBound) {
       form.dataset.pvbBound = 'true';
-      form.addEventListener('change', updateState);
+      form.addEventListener('change', function () { updateState(); verify(); });
     }
-    window.addEventListener('popstate', updateState);
+    window.addEventListener('popstate', function () { updateState(); verify(); });
     window.addEventListener('pvb:removed', updateState);
     window.addEventListener('pvb:saved', updateState);
 
     updateState();
+    verify();
 
     // Smart Save (on in Settings): data-smart = visits before saving. Lazy, after idle.
     var smartN = parseInt(w.dataset.smart, 10);

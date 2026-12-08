@@ -319,8 +319,18 @@
 
   // A failed save or remove: one simple message, no retry button
   window.addEventListener('pvb:error', function (e) {
-    if (e.detail && e.detail.action) toast('Something went wrong. Try again.', undefined, { variant: 'error' });
+    var c = e.detail && e.detail.error;
+    if (e.detail && e.detail.action) toast('Could not save. ' + ({ RATE_LIMITED: 'Too many changes. Wait a moment.', network: 'No connection.' }[c] || 'Something went wrong.'), undefined, { variant: 'error' });
   });
+
+  // After an add to cart: refresh the theme's header cart count
+  function cartChanged() {
+    return loadAsset('toast').then(function () { return window.__pvbToast.cart(); }, function () { /* optional */ });
+  }
+
+  function loginUrl() {
+    return getShopifyRoot() + 'account/login?return_url=' + encodeURIComponent(location.pathname + location.search);
+  }
 
   // Back or Forward restored this page from memory: reload so removed pieces never show again
   window.addEventListener('pageshow', function (e) { if (e.persisted) location.reload(); });
@@ -336,7 +346,7 @@
   // The default list is full: say so instead of opening the picker or saving
   function isFull() {
     if (getCount() < maxItems) return false;
-    toast('Your list is full (' + maxItems + ' items). Remove a piece to add more.', undefined, { variant: 'warn' });
+    toast('This list is full (' + maxItems + ' pieces). Remove a piece to add another.', undefined, { variant: 'warn' });
     return true;
   }
 
@@ -369,7 +379,10 @@
         else if (!u || !u.ok) toast('Something went wrong. Try again.', undefined, { variant: 'error' });
         else window.__pvbToast.hide();
       } } });
-    } else if (r.ok) toast('Added to 1 list', 'default');
+    } else if (r.ok) {
+      // Guest: one list; offer a login for more
+      toast('Added to 1 list', 'default', { action: { label: 'Log In to Make Lists', fn: function () { location.href = loginUrl(); } } });
+    }
     return Promise.resolve(r);
   }
 
@@ -450,7 +463,7 @@
     dispatchEvent: dispatchEvent, publishEvent: publishEvent, fetchProduct: fetchProduct,
     findVariant: findVariant, toNumericId: toNumericId, escapeHtml: escapeHtml,
     safeImageUrl: safeImageUrl, formatMoney: formatMoney, lockScroll: lockScroll, unlockScroll: unlockScroll,
-    tapHeart: tapHeart, toast: toast, loadAsset: loadAsset, openPicker: openPicker, wishlistUrl: wishlistUrl, warm: warm,
+    tapHeart: tapHeart, toast: toast, loadAsset: loadAsset, openPicker: openPicker, wishlistUrl: wishlistUrl, warm: warm, cartChanged: cartChanged,
     isLoggedIn: function () { return storageMode === 'server'; },
     // For server module init
     _storageKey: STORAGE_KEY,

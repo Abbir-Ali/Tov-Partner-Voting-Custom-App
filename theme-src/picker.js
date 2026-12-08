@@ -14,7 +14,6 @@
   var wrap = null;
   var lastFocus = null;
   var onKey = null;
-  var saving = false;
 
   function esc(s) { return pvb.escapeHtml(s == null ? '' : String(s)); }
 
@@ -36,7 +35,7 @@
   }
 
   function trap(e) {
-    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (!saving) close(); return; }
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); return; }
     if (e.key !== 'Tab') return;
     // Cancel is always enabled, so the list is never empty
     var f = wrap.querySelectorAll('button:not(:disabled), input');
@@ -49,7 +48,6 @@
   function open(item, opts, origin) {
     if (wrap || !pvb._server) return;
     lastFocus = origin || document.activeElement;
-    saving = false;
     wrap = document.createElement('div');
     wrap.className = 'pvb-pk';
     wrap.innerHTML = '<div class="pvb-pk-d" role="dialog" aria-modal="true" aria-labelledby="pvb-pk-h" tabindex="-1">' +
@@ -107,10 +105,17 @@
     }
 
     function draw() {
+      // The limit counts pieces across all lists
+      var max = pvb.getMaxItems(), fl = 0;
+      var all = lists.reduce(function (n, l) { return n + (l.pending ? 0 : l.count); }, 0);
       ul.innerHTML = lists.map(function (l) {
+        // A full list takes no more pieces: say so before the tap
+        var f = !l.checked && !has[l.id] && all >= max;
+        if (f) fl++;
         return '<li><label><input type="checkbox" value="' + esc(l.id) + '"' + (l.checked ? ' checked' : '') +
-          (l.pending ? ' disabled' : '') + '>' + esc(l.name) + '<em>' + (l.pending ? 'Saving…' : l.count) + '</em></label></li>';
+          (l.pending || f ? ' disabled' : '') + '>' + esc(l.name) + '<em>' + (l.pending ? 'Saving…' : f ? 'Full' : l.count) + '</em></label></li>';
       }).join('');
+      if (fl) err.textContent = 'This list is full (' + max + ' pieces). Remove a piece to add another.';
       sync();
     }
 
@@ -119,7 +124,6 @@
       var c = changes();
       var add = c.some(function (x) { return x.add; });
       var rem = c.some(function (x) { return !x.add; });
-      if (saving) return;
       okBtn.textContent = rem ? (add ? 'Save Changes' : 'Remove') : 'Add to List';
       okBtn.disabled = !ready || !c.length || lists.some(function (l) { return l.pending; });
       hint.hidden = !lists.some(function (l) { return has[l.id]; });
@@ -147,7 +151,7 @@
       sync();
     });
     wrap.addEventListener('click', function (e) {
-      if (!saving && (e.target === wrap || e.target.closest('[data-x]'))) close();
+      if ((e.target === wrap || e.target.closest('[data-x]'))) close();
     });
 
     // Instant: render from the page's list cache, then refresh from the server.
@@ -186,33 +190,31 @@
     okBtn.addEventListener('click', function () {
       var ch = changes();
       if (!ch.length) return;
-      // The save finishes before the dialog can close
-      saving = true;
-      wrap.classList.add('pvb-pk-sv');
-      okBtn.disabled = true;
-      okBtn.textContent = 'Saving…';
+      // Instant: the dialog closes and every surface updates now; the save runs in the background
       var names = {};
       lists.forEach(function (l) { names[l.id] = l.name; });
-      pvb._server.setLists(item, Object.assign({}, has), ch).then(function (done) {
-        close();
-        var added = done.filter(function (c) { return c.add; });
-        var removed = done.filter(function (c) { return !c.add; });
-        if (done.length < ch.length) pvb.toast('Some changes did not save. Try again.', undefined, { variant: 'error' });
-        else if (added.length) pvb.toast('Added to ' + added.length + (added.length === 1 ? ' list' : ' lists'), added.length === 1 ? added[0].id : '');
-        else {
-          // Undo puts the piece back in the lists it just left
-          pvb.toast('Removed from ' + (removed.length === 1 ? names[removed[0].id] : removed.length + ' lists'), undefined, { variant: 'removed', action: { label: 'Undo', fn: function () {
-            pvb._server.setLists(item, has, removed.map(function (c) { return { id: c.id, add: true }; })).then(function (d) {
-              pvb.dispatchEvent('pvb:lists-changed', { item: item, changes: d, names: names });
-              window.__pvbToast.hide();
-            });
-          } } });
-        }
-        pvb.dispatchEvent('pvb:lists-changed', { item: item, changes: done, names: names });
-        // Analytics (pixel): one event per direction for this piece
+      var h = Object.assign({}, has);
+      var saved = pvb._server.setLists(item, h, ch);
+      close();
+      var added = ch.filter(function (c) { return c.add; });
+      var removed = ch.filter(function (c) { return !c.add; });
+      if (added.length) pvb.toast('Added to ' + added.length + (added.length === 1 ? ' list' : ' lists'), added.length === 1 ? added[0].id : '');
+      else {
+        // Undo puts the piece back in the lists it just left, at once
+        pvb.toast('Removed from ' + (removed.length === 1 ? names[removed[0].id] : removed.length + ' lists'), undefined, { variant: 'removed', action: { label: 'Undo', fn: function () {
+          var back = removed.map(function (c) { return { id: c.id, add: true }; });
+          pvb._server.setLists(item, h, back);
+          pvb.dispatchEvent('pvb:lists-changed', { item: item, changes: back, names: names });
+          window.__pvbToast.hide();
+        } } });
+      }
+      pvb.dispatchEvent('pvb:lists-changed', { item: item, changes: ch, names: names });
+      // Analytics (pixel): one event per direction for this piece
+      // Only what the server accepted counts
+      saved.then(function (done) {
         var ev = { productId: pvb.toNumericId(item.productId), variantId: pvb.toNumericId(item.variantId), source: 'picker' };
-        if (added.length) pvb.publishEvent('wishlist_add', ev);
-        if (removed.length) pvb.publishEvent('wishlist_remove', ev);
+        if (done.some(function (c) { return c.add; })) pvb.publishEvent('wishlist_add', ev);
+        if (done.some(function (c) { return !c.add; })) pvb.publishEvent('wishlist_remove', ev);
       });
     });
   }

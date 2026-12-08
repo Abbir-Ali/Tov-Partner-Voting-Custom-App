@@ -30,6 +30,7 @@
   <div
     class="pvb-save-button"
     data-pvb-save-button
+    {% if customer %}data-loading="true"{% endif %}
     data-product-id="{{ product.id }}"
     data-product-handle="{{ product.handle | escape }}"
     data-max-items="{{ config_raw.maxItemsPerBoard }}"

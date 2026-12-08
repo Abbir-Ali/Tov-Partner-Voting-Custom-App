@@ -1540,3 +1540,19 @@ With more than 6 boards a search field shows above the cards. Type a board name 
 
 ### Drawer look (E)
 Cards are white with a light border and shadow, the image fills most of its box, and with 0 pieces "Get a Second Opinion" and "Add All to Cart" are hidden.
+
+## Instant actions, cart count, limits, browse link (task 73, 8 Dec)
+Account: abbirali113@gmail.com (dev store). Undo every change; clear the cart at the end. Limits and Load More rules: docs/LIMITS.md.
+
+1. **PDP pill neutral until known.** Open /products/tristine-96-sofa?variant=46701242548309 (logged in). The pill label shows as a grey bar (no tap) until the real state is read (1 to 3 s), then "Saved to Board" or "Save to Board". Stale test: remove the piece with `fetch('/apps/board/api/wishlist/item', {method:'DELETE', ...})`, reload within a minute: it must end on "Save to Board".
+2. **Core guard.** Two pvb-core tags can appear in the page source; `window.__pvb` exists once and events fire once.
+3. **Instant actions.** Wishlist page: Remove a card, the card, tab count and drawer count change in under 100 ms and the toast shows Undo; Undo restores everything at once. Picker: Add to List / Save Changes closes the dialog at once. Slow network: wrap `window.fetch` to delay `api/wishlist/item` by 3 s, results still appear at once and the server state matches after 10 s. Failure: make that fetch reject, the change rolls back and the toast says "Could not save. No connection." Rapid remove then add ends saved.
+4. **Variant change and Rename/New List** also apply at once and roll back with a note on failure.
+5. **Header cart count.** Wishlist page, Add to Cart on a card: the header cart bubble shows the new count within about 2 s without reload. Section id: app embed setting "Cart count section id" (default `cart-icon-bubble`). Clear the cart after (`fetch('/cart/clear.js', {method:'POST'})`).
+6. **Load More.** Wishlist page with more than 24 pieces: "Showing 24 of N" and Load More. Public list page: same. My Boards: 24 per page (simulate with 60 boards by editing the `#pvb-mb-data` JSON and re-running the page script).
+7. **All Lists / limit dialog.** At 10 lists: New List opens the limit dialog with Manage Lists and X. All Lists has one Close, a fixed rows height while filtering and a thin scrollbar.
+8. **Collection heart labels.** Saved only in My Wishlist: "Remove <name> from My Wishlist". Also in another list: "Change lists for <name>". Not saved: "Save <name> to wishlist".
+9. **Drawer pill first tap.** Hover then tap the floating pill at once: the drawer opens on the first tap.
+10. **Full list.** `__pvb.setMaxItems(43)` with 43 saved: the picker marks unchecked lists "Full" with "This list is full (43 pieces). Remove a piece to add another."; a heart tap on an unsaved piece shows the same text as a toast.
+11. **Browse link.** Settings > General > Browse link (path or https). Empty list state, empty drawer, My Boards empty state and the not-found public list page use it. Saving a changed value needs `shopify app deploy` once (new `browse_link` field).
+12. **Guest nudge.** Logged out: tap a heart, the toast reads "Added to 1 list · View List · Log In to Make Lists"; the link goes to /account/login with return_url.

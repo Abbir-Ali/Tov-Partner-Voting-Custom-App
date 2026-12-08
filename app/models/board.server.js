@@ -647,12 +647,12 @@ export async function listCustomerBoards({ admin, customerId, pathPrefix, limit 
   const { tokenRef } = await import("../utils/tokens.server.js");
   const { myBoardStatus, lovedPieceCount } = await import("./my-boards.shared.js");
 
-  // Clamp limit to 1-10 (1-20 for the My Boards page)
-  const maxBoards = Math.max(1, Math.min(extended ? 20 : 10, limit));
+  // Clamp limit to 1-10 (1-50 for the My Boards page, shown 24 at a time)
+  const maxBoards = Math.max(1, Math.min(extended ? 50 : 10, limit));
 
   // Get boards by customer_id (filter uses numeric id)
   // Note: filter index has ~3s lag; very recent boards may be missing
-  const result = await findMany(admin, "pvb_board", { customerId }, { first: 20 });
+  const result = await findMany(admin, "pvb_board", { customerId }, { first: extended ? 50 : 20 });
 
   // Sort by sharedAt desc (newest first) then take maxBoards
   const sorted = result.items

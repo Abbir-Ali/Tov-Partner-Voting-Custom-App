@@ -104,6 +104,8 @@ function getDefaultSettings() {
     // Wishlist limits
     wishlistMaxItems: 200,
     wishlistMaxLists: 10,
+    // Where every "Browse Pieces" link goes (path or https link)
+    browseLink: "/collections/all",
     // Smart Save: off until the merchant turns it on
     smartSaveEnabled: false,
     smartSaveThreshold: 3,
@@ -327,6 +329,14 @@ export function validateGeneralSettings(input) {
   }
   if (input.wishlistMaxLists !== undefined) {
     data.wishlistMaxLists = validateInt("wishlistMaxLists", input.wishlistMaxLists, LIMITS.wishlistMaxLists);
+  }
+
+  // Browse link: a store path or an https link; empty resets to all products
+  if (input.browseLink !== undefined && input.browseLink !== null) {
+    const v = String(input.browseLink).trim();
+    if (!v) data.browseLink = "/collections/all";
+    else if (v.length <= 200 && (/^\/(?!\/)[\w\-./%?=&]*$/.test(v) || /^https:\/\/[^\s"'<>]+$/i.test(v))) data.browseLink = v;
+    else errors.browseLink = "Use a path like /collections/all or a full https:// link.";
   }
 
   // Smart Save

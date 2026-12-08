@@ -77,7 +77,10 @@
       var saved = pvb.hasHandle(btn.getAttribute('data-handle'));
       btn.setAttribute('aria-pressed', saved ? 'true' : 'false');
       var t = btn.getAttribute('data-title');
-      btn.setAttribute('aria-label', (saved ? 'Saved: ' : 'Save ') + (t || 'this piece') + (saved ? '. Change lists' : ' to wishlist'));
+      // The label names what a tap does: remove, change lists or save
+      var o = saved && pvb.isLoggedIn() && pvb._server.inOtherList('', btn.getAttribute('data-handle'));
+      t = t || 'this piece';
+      btn.setAttribute('aria-label', o ? 'Change lists for ' + t : saved ? 'Remove ' + t + ' from My Wishlist' : 'Save ' + t + ' to wishlist');
     }
 
     function mount(card) {

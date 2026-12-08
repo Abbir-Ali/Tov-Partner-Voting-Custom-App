@@ -97,25 +97,33 @@
     } else if (failed) {
       body = '<div class="mb-box"><p>We could not load your boards. Try again in a moment.</p></div>';
     } else if (!boards.length) {
-      body = '<div class="mb-box"><p>No boards yet. Share your saved pieces to get a second opinion.</p><a class="mb-btn mb-ghost" href="' + shopRoot + 'apps/board/wishlist">Back to Your Wishlist</a></div>';
+      body = '<div class="mb-box"><p>No boards yet. Share your saved pieces to get a second opinion.</p><a class="mb-btn" href="' + esc(data.browse || "/collections/all") + '">Browse Pieces</a><a class="mb-btn mb-ghost" href="' + shopRoot + 'apps/board/wishlist">Back to Your Wishlist</a></div>';
     } else {
-      body = (boards.length > 6 ? '<input class="mb-q" type="search" data-q placeholder="Search by board or partner" aria-label="Search boards" maxlength="60">' : "") +
-        '<div class="mb-grid" data-grid></div>';
+      body = (boards.length > 6 ? '<input class="mb-q" type="search" data-q placeholder="Search by board or partner" aria-label="Search boards" maxlength="60" value="' + esc(lastQ) + '">' : "") +
+        '<div class="mb-grid" data-grid></div><div class="mb-more" data-morebox hidden><p role="status"></p><button class="mb-btn mb-ghost" data-more>Load More</button></div>';
     }
     root.innerHTML = head + body;
-    if (root.querySelector("[data-grid]")) fill("");
+    if (root.querySelector("[data-grid]")) fill(lastQ);
   }
+
+  var shown = 24, lastQ = "";
 
   // Board cards that match the search (board name or partner first name)
   function fill(text) {
+    if (text !== lastQ) shown = 24;
     var q = text.trim();
     var low = q.toLowerCase();
     var rows = boards.map(function (b, i) { return [b, i]; }).filter(function (r) {
       return !low || String(r[0].name || "").toLowerCase().indexOf(low) > -1 ||
         (r[0].voterNames || []).join(" ").toLowerCase().indexOf(low) > -1;
     });
-    root.querySelector("[data-grid]").innerHTML = rows.length ? rows.map(function (r) { return card(r[0], r[1]); }).join("") :
+    root.querySelector("[data-grid]").innerHTML = rows.length ? rows.slice(0, shown).map(function (r) { return card(r[0], r[1]); }).join("") :
       '<p class="mb-none">No boards match "' + esc(q) + '".</p>';
+    // 24 at a time: Showing X of N
+    var more = root.querySelector("[data-morebox]");
+    more.hidden = rows.length <= shown;
+    more.firstChild.textContent = "Showing " + Math.min(shown, rows.length) + " of " + rows.length;
+    lastQ = text;
   }
 
   var timer;
@@ -164,13 +172,14 @@
     var t = e.target.closest("button");
     if (!t) return;
     if (t.hasAttribute("data-new")) create();
+    else if (t.hasAttribute("data-more")) { shown += 24; fill(lastQ); }
     else if (t.hasAttribute("data-copy")) copy(boards[+t.getAttribute("data-copy")].shareUrl);
   });
 
   // A new share shows up after the board index catches up (about 3 s)
   window.addEventListener("pvb:shared", function () {
     setTimeout(function () {
-      fetch(shopRoot + "apps/board/api/my-boards?extended=1&limit=20", { headers: { Accept: "application/json" } })
+      fetch(shopRoot + "apps/board/api/my-boards?extended=1&limit=50", { headers: { Accept: "application/json" } })
         .then(function (r) { return r.json(); })
         .then(function (d) {
           if (d.ok && d.data && Array.isArray(d.data.boards)) { boards = d.data.boards; failed = false; render(); }

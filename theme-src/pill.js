@@ -84,9 +84,12 @@
       script.onload = function () {
         panelLoading = false;
         panelLoaded = true;
+        // A tap that came in while this preload ran must still open the drawer
+        if (pendingOpen) { pendingOpen = false; pill.disabled = false; if (window.__pvbPanel) window.__pvbPanel.open(); }
       };
       script.onerror = function () {
         panelLoading = false;
+        if (pendingOpen) { pendingOpen = false; pill.disabled = false; }
       };
       document.head.appendChild(script);
     }
