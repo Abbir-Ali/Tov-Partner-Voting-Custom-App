@@ -175,22 +175,22 @@
         W.fillCard(card);
         return;
       }
-      done.disabled = true;
-      done.textContent = "Saving…";
+      // Instant: show the new variant now; the save runs in the background and rolls back on failure
+      var newVid = String(picked.id);
+      var before = list.items.slice();
+      var dup = before.some(function (it) { return String(it.variantId) === newVid; });
+      list.items = dup ? before.filter(function (it) { return String(it.variantId) !== vid; })
+        : before.map(function (it) { return String(it.variantId) === vid ? Object.assign({}, it, { variantId: newVid }) : it; });
+      W.choose(list.id + ":" + newVid);
+      close();
+      if (dup) card.remove();
+      else { card.setAttribute("data-vid", newVid); W.fillCard(card); }
+      W.total(list);
       saveVariant(list, vid, picked).then(function (r) {
-        if (!r.ok) {
-          done.disabled = false;
-          done.textContent = "Done";
-          wrap.querySelector(".wl-err").textContent = "Could not save. Try again.";
-          return;
-        }
-        var newVid = String(picked.id);
-        W.choose(list.id + ":" + newVid);
-        close();
-        // Merged into a card that already has this variant: drop this one
-        if (r.merged) card.remove();
-        else { card.setAttribute("data-vid", newVid); W.fillCard(card); }
-        W.total(list);
+        if (r.ok) return;
+        list.items = before;
+        W.renderList(list);
+        W.note("Could not save the variant. Try again.");
       });
     });
     (wrap.querySelector('[aria-pressed="true"]') || done).focus();
@@ -282,7 +282,7 @@
       (opts.eyebrow ? '<p class="wl-eye">' + esc(opts.eyebrow) + "</p>" : "") +
       '<h2 id="wl-mt" class="wl-sub">' + esc(title) + "</h2>" + bodyHtml +
       '<p class="wl-err" role="alert"></p><div class="wl-actions">' +
-      '<button class="pvb-wl-btn pvb-wl-ghost" data-cancel>Cancel</button>' +
+      (opts.single ? "" : '<button class="pvb-wl-btn pvb-wl-ghost" data-cancel>Cancel</button>') +
       '<button class="pvb-wl-btn" data-ok>' + esc(confirmLabel) + "</button></div></div>";
     document.body.appendChild(wrap);
     var close = function () {
@@ -323,27 +323,37 @@
     modal(list ? "Rename List" : "New List", body, "Save List", function (w, close, retry) {
       var name = w.querySelector("input").value.trim();
       var pub = !w.querySelector("[role=switch]").checked;
-      var call = list ? (name === list.name ? Promise.resolve({ ok: true }) : W.api("wishlist/list", "PATCH", { id: list.id, name: name })) :
+      // Checks the shopper can fix stay in the dialog; the rest is instant and rolls back
+      var bad = !name || name.length > 40 ? "Use 1 to 40 characters." :
+        W.lists().some(function (x) { return x !== list && x.name.toLowerCase() === name.toLowerCase(); }) ? "You already have a list with that name." :
+          !list && W.lists().length >= W.max() ? "You have reached the list limit." : "";
+      if (bad) { w.querySelector(".wl-err").textContent = bad; return retry(); }
+      var l = list || { id: "tmp" + Date.now(), name: name, items: [] };
+      var old = list ? list.name : "";
+      var prev = W.currentListId();
+      l.name = name;
+      close();
+      if (list) { if (l.pub && !pub) { W.renderList(l); W.share().then(function (S) { S.priv(l); }, function () { W.note("Try again."); }); } else W.renderList(l); }
+      else { W.addList(l); W.go(l.id); }
+      var call = list ? (name === old ? Promise.resolve({ ok: true }) : W.api("wishlist/list", "PATCH", { id: l.id, name: name })) :
         W.api("wishlist/list", "POST", { name: name });
       call.then(function (d) {
         if (!d.ok || (!list && !(d.data && d.data.list))) {
-          w.querySelector(".wl-err").textContent = { LIST_NAME_TAKEN: "You already have a list with that name.", LIST_LIMIT: "You have reached the list limit.",
+          var why = { LIST_NAME_TAKEN: "You already have a list with that name.", LIST_LIMIT: "You have reached the list limit.",
             INVALID_NAME: "Use 1 to 40 characters." }[d.error] || "Could not save the list. Try again.";
-          return retry();
+          if (list) { l.name = old; W.renderList(l); } else { W.dropList(l.id); W.go(prev); }
+          return W.note(why);
         }
-        var l = list || { id: d.data.list.id, name: d.data.list.name, items: [] };
-        l.name = name;
-        if (!list) W.addList(l);
-        // Public to private: same confirm as the Make Private pill
-        if (list && l.pub && !pub) { close(); W.renderList(l); W.share().then(function (S) { S.priv(l); }, function () { W.note("Try again."); }); return; }
-        var vis = pub === !!l.pub ? Promise.resolve(true) : W.api("wishlist/list", "PATCH", { id: l.id, visibility: pub ? "public" : "private" }).then(function (v) {
-          if (v.ok && v.data && v.data.list) l.pub = v.data.list.shareHandle || null;
-          return v.ok;
-        });
-        vis.then(function (ok) {
-          close();
-          if (list) W.renderList(l); else W.go(l.id);
-          if (!ok) W.note("Could not change who can see this list.");
+        if (!list) {
+          l.id = d.data.list.id;
+          l.name = d.data.list.name;
+          history.replaceState({ list: l.id }, "", location.pathname + "?list=" + encodeURIComponent(l.id));
+        }
+        if (list && l.pub && !pub) return;
+        if (pub === !!l.pub) return;
+        W.api("wishlist/list", "PATCH", { id: l.id, visibility: pub ? "public" : "private" }).then(function (v) {
+          if (v.ok && v.data && v.data.list) { l.pub = v.data.list.shareHandle || null; W.renderList(l); }
+          else W.note("Could not change who can see this list.");
         });
       });
     }, { eyebrow: "Create or Rename" });

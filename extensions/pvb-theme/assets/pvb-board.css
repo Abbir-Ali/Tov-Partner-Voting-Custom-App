@@ -2489,7 +2489,6 @@
 .pvb-pk-a .pvb-pk-g{background:transparent;box-shadow:none}
 .pvb-pk-e{flex:none;color:#A63333;font-size:12px;margin:0}
 .pvb-pk-e:empty{display:none}
-.pvb-pk-sv .pvb-pk-x,.pvb-pk-sv .pvb-pk-g{opacity:.45;cursor:default}
 .pvb-pk :focus-visible{outline:2px solid #7C341F;outline-offset:2px}
 @keyframes pvb-pk-up{from{transform:translateY(100%)}to{transform:none}}
 @media (max-width:749px){
@@ -2593,3 +2592,9 @@
 .pvb-ui-input:disabled{background:var(--pvb-ghost-hover);color:var(--pvb-text-muted)}
 
 @media (prefers-reduced-motion:reduce){.pvb-ui-btn[aria-busy="true"]::before{animation-duration:2s}}
+
+/* Save pill: neutral until the real saved state is known (logged in) */
+.pvb-save-button[data-loading] .pvb-save-pill{pointer-events:none}
+.pvb-save-button[data-loading] .pvb-save-label{color:transparent;background:#E4DBD5;border-radius:6px;animation:pvb-pk-sh 1.2s ease-in-out infinite}
+.pvb-save-button[data-loading] .pvb-view-chip,.pvb-save-button[data-loading] .pvb-save-helper{visibility:hidden}
+.pvb-empty-link{margin-top:1.25rem;display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 24px;border-radius:999px;background:var(--d-n);color:#fff;font:700 12px/1 var(--pvb-font-body);letter-spacing:.045em;text-transform:uppercase;text-decoration:none}

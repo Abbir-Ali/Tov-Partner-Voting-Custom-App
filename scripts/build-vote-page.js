@@ -3,9 +3,9 @@
  * Outputs:
  *   app/vote-page/dist/vote-assets.server.js (limit 24 KB)
  *   app/results-page/dist/results-assets.server.js (limit 15 KB)
- *   app/wishlist-page/dist/wishlist-assets.server.js (JS limit 15 KB)
- *   app/wishlist-page/dist/wishlist-extra-assets.server.js (lazy chunk, 12 KB)
- *   app/wishlist-page/dist/wishlist-share-assets.server.js (lazy chunk, 5.7 KB)
+ *   app/wishlist-page/dist/wishlist-assets.server.js (JS limit 16 KB, JS+CSS 27.2 KB)
+ *   app/wishlist-page/dist/wishlist-extra-assets.server.js (lazy chunk, 12.6 KB)
+ *   app/wishlist-page/dist/wishlist-share-assets.server.js (lazy chunk, 5.8 KB)
  *   app/my-boards-page/dist/myboards-assets.server.js (limit 14 KB)
  */
 
@@ -32,12 +32,12 @@ const RESULTS_SIZE_LIMIT = 32000; // 32 KB (step 9 needs room; warn at 29 KB)
 
 const WISHLIST_PAGE_DIR = join(ROOT, "app", "wishlist-page");
 const WISHLIST_DIST_DIR = join(WISHLIST_PAGE_DIR, "dist");
-const WISHLIST_JS_LIMIT = 15300; // page JS budget (H12c2)
-const WISHLIST_SIZE_LIMIT = 26150; // JS + CSS
+const WISHLIST_JS_LIMIT = 16000; // page JS budget (H12c2)
+const WISHLIST_SIZE_LIMIT = 27200; // JS + CSS
 // Lazy chunk (Select Variant popup + product view), served from /apps/board/wishlist/extra.js
-const WISHLIST_EXTRA_LIMIT = 12000;
+const WISHLIST_EXTRA_LIMIT = 12600;
 // Lazy chunk (public lists + share sheet), served from /apps/board/wishlist/share.js
-const WISHLIST_SHARE_LIMIT = 5700;
+const WISHLIST_SHARE_LIMIT = 5800;
 
 const MY_BOARDS_PAGE_DIR = join(ROOT, "app", "my-boards-page");
 const MY_BOARDS_DIST_DIR = join(MY_BOARDS_PAGE_DIR, "dist");

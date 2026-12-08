@@ -449,7 +449,7 @@ ${VOTE_CSS}
  * Lists come from the customer metafield; guests read localStorage on the client.
  * First name comes from Liquid, outside the JSON block.
  */
-async function buildWishlistPage({ url, admin, shopName, maxLists }) {
+async function buildWishlistPage({ url, admin, shopName, maxLists, browse }) {
   const customerId = url.searchParams.get("logged_in_customer_id") || "";
   let lists = [];
   if (customerId && admin) {
@@ -476,7 +476,7 @@ async function buildWishlistPage({ url, admin, shopName, maxLists }) {
     lists = [{ id: "default", name: "My Wishlist", items: [] }];
   }
 
-  const dataBase64 = encodeDataAsBase64({ loggedIn: !!customerId, shopName, lists, maxLists, extraV: WISHLIST_EXTRA_VERSION, shareV: WISHLIST_SHARE_VERSION });
+  const dataBase64 = encodeDataAsBase64({ loggedIn: !!customerId, shopName, lists, maxLists, browse, extraV: WISHLIST_EXTRA_VERSION, shareV: WISHLIST_SHARE_VERSION });
 
   return `<meta name="robots" content="noindex,nofollow">
 {% raw %}<style>${WISHLIST_CSS}</style>{% endraw %}
@@ -490,21 +490,21 @@ async function buildWishlistPage({ url, admin, shopName, maxLists }) {
  * Boards are loaded for the logged-in customer only (App Proxy signature plus
  * logged_in_customer_id); guests get the login card. Share and results links stay on this response.
  */
-async function buildMyBoardsPage({ url, admin, shop }) {
+async function buildMyBoardsPage({ url, admin, shop, browse }) {
   const customerId = url.searchParams.get("logged_in_customer_id") || "";
   const pathPrefix = url.searchParams.get("path_prefix") || "/apps/board";
   let boards = [];
   let failed = !!customerId && !admin;
   if (customerId && admin) {
     try {
-      ({ boards } = await listCustomerBoards({ admin, customerId, pathPrefix, limit: 20, extended: true, shop }));
+      ({ boards } = await listCustomerBoards({ admin, customerId, pathPrefix, limit: 50, extended: true, shop }));
     } catch (err) {
       failed = true;
       log.error("proxy.my_boards_page", { code: err.code || "unknown" });
     }
   }
 
-  const dataBase64 = encodeDataAsBase64({ loggedIn: !!customerId, boards, failed, avatarBg: AVATAR_BG });
+  const dataBase64 = encodeDataAsBase64({ loggedIn: !!customerId, boards, failed, browse, avatarBg: AVATAR_BG });
 
   return `<meta name="robots" content="noindex,nofollow">
 {% raw %}<style>${MYBOARDS_CSS}</style>{% endraw %}
@@ -528,13 +528,13 @@ async function loadPublicListData(admin, handle) {
   return { list, variants };
 }
 
-async function publicListPage({ handle, admin, liquid, request }) {
+async function publicListPage({ handle, admin, liquid, request, browse }) {
   // Plain HTML so the status codes reach the browser
   const plain = (body, status) => new Response(body, {
     status,
     headers: { ...NO_STORE, "Content-Type": "text/html; charset=utf-8" },
   });
-  const notFound = () => plain(buildPublicListNotFound(), 404);
+  const notFound = () => plain(buildPublicListNotFound(browse), 404);
 
   const { ip, from } = clientIp(request);
   if (!checkPublicPage(ip)) {
@@ -611,7 +611,7 @@ export const loader = async ({ request, params }) => {
     if (!settings.enabled) {
       return errorPage("This page is not available", "Check back soon.");
     }
-    const html = await buildWishlistPage({ url, admin, shopName, maxLists: settings.wishlistMaxLists || 10 });
+    const html = await buildWishlistPage({ url, admin, shopName, maxLists: settings.wishlistMaxLists || 10, browse: settings.browseLink });
     return liquid(html, { layout: true, headers: NO_STORE });
   }
 
@@ -620,7 +620,7 @@ export const loader = async ({ request, params }) => {
     if (!settings.enabled) {
       return errorPage("This page is not available", "Check back soon.");
     }
-    const html = await buildMyBoardsPage({ url, admin, shop });
+    const html = await buildMyBoardsPage({ url, admin, shop, browse: settings.browseLink });
     return liquid(html, { layout: true, headers: NO_STORE });
   }
 
@@ -629,7 +629,7 @@ export const loader = async ({ request, params }) => {
     if (!settings.enabled) {
       return errorPage("This page is not available", "Check back soon.");
     }
-    return publicListPage({ handle: splat.slice(5).replace(/\/$/, ""), admin, liquid, request });
+    return publicListPage({ handle: splat.slice(5).replace(/\/$/, ""), admin, liquid, request, browse: settings.browseLink });
   }
 
   // Route: empty or root -> not found

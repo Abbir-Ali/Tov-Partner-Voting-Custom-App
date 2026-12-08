@@ -25,6 +25,7 @@
     data-share-label="{{ block.settings.share_label | escape }}"
     data-cart-label="{{ block.settings.cart_label | escape }}"
     data-cart-error="{{ block.settings.cart_error | escape }}"
+    data-cart-section="{{ block.settings.cart_section_id | default: 'cart-icon-bubble' | escape }}"
     data-cart-url="{{ routes.cart_url }}"
     data-cart-json-url="{{ routes.cart_url }}.js"
     data-cart-add-url="{{ routes.cart_add_url }}.js"
@@ -110,6 +111,7 @@
             </div>
             <h3 class="pvb-empty-title">{{ block.settings.empty_title | escape }}</h3>
             <p class="pvb-empty-text">{{ block.settings.empty_text | escape }}</p>
+            <a class="pvb-empty-link" href="{{ config_raw.browseLink | default: '/collections/all' | escape }}">Browse Pieces</a>
           </div>
 
           <!-- Items grid -->
@@ -250,6 +252,13 @@
       "id": "cart_error",
       "label": "Cart error message",
       "default": "Some pieces couldn't be added. Try again."
+    },
+    {
+      "type": "text",
+      "id": "cart_section_id",
+      "label": "Cart count section id",
+      "default": "cart-icon-bubble",
+      "info": "Theme section that shows the header cart count. It is re-rendered after Add to Cart. Dawn uses cart-icon-bubble."
     }
   ]
 }

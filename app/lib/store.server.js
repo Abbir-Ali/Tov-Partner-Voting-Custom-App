@@ -47,6 +47,7 @@ const FIELD_SCHEMAS = {
     pixel_ingest_url: "single_line_text_field",
     wishlist_max_items: "number_integer",
     wishlist_max_lists: "number_integer",
+    browse_link: "single_line_text_field",
     smart_save_enabled: "boolean",
     smart_save_threshold: "number_integer",
     wishlist_alerts_enabled: "boolean",

@@ -218,6 +218,11 @@ name = "Wishlist Max Lists"
 type = "number_integer"
 description = "Maximum lists per customer (default 10)"
 
+[metaobjects.app.pvb_settings.fields.browse_link]
+name = "Browse Link"
+type = "single_line_text_field"
+description = "Where Browse Pieces links go (default /collections/all)"
+
 [metaobjects.app.pvb_settings.fields.smart_save_enabled]
 name = "Smart Save Enabled"
 type = "boolean"

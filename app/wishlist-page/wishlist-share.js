@@ -175,7 +175,7 @@
   // At the list limit: say so before any typing
   function limit() {
     W.extra().then(function (X) {
-      X.modal("New List", '<p>You have ' + W.max() + ' lists, the maximum. Delete a list to make a new one.</p>', "OK", function (w, close) { close(); }, { eyebrow: "List Limit" });
+      X.modal("New List", '<p>You have ' + W.max() + ' lists, the maximum. Delete a list to make a new one.</p>', "Manage Lists", function (w, close) { close(); pick(); }, { eyebrow: "List Limit", single: true });
     });
   }
 
@@ -183,7 +183,7 @@
   function pick() {
     W.extra().then(function (X) {
       var w = X.modal("All Lists", '<input class="wl-input" type="search" data-q placeholder="Search Lists" aria-label="Search lists" maxlength="40"><ul class="wl-pl"></ul>',
-        "Close", function (m, close) { close(); }, { eyebrow: "Your Lists" });
+        "Close", function (m, close) { close(); }, { eyebrow: "Your Lists", single: true });
       var ul = w.querySelector(".wl-pl");
       var draw = function (q) {
         var low = q.toLowerCase().replace(/\s/g, "");

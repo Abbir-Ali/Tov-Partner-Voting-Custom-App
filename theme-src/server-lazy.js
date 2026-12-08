@@ -67,7 +67,9 @@
     // ---------- picker: Create New List (optimistic row) ----------
     var tmpId = 0;
     // Time of the last save from this page: the server read is a few seconds behind a write
-    var wrote = 0;
+    var wrote = 0, inflight = 0;
+    // The wishlist page asks this before trusting a server read
+    window.__pvbSrvBusy = function () { return inflight > 0 || Date.now() - wrote < 10000; };
     var CREATE_ERRORS = {
       LIST_NAME_TAKEN: 'You already have a list with that name.',
       LIST_LIMIT: 'You have reached the list limit.',
@@ -129,48 +131,102 @@
       });
     }
 
-    // ---------- picker changes ----------
-    // Changes [{id, add}] run one by one while holding the variant queue,
-    // then local state follows the server. has: {listId: bool} before the change.
+    // ---------- picker changes (instant) ----------
+    // Local state and events change at once; the requests run in the background,
+    // one by one while holding the variant queue. A failed change is rolled back
+    // and an error toast says why. has: {listId: bool} before the change (updated in place).
+    var WHY = {
+      LIST_FULL: 'That list is full.', RATE_LIMITED: 'Too many changes. Wait a moment.',
+      AUTH_GUEST: 'Please log in again.', LIST_NOT_FOUND: 'That list no longer exists.', net: 'No connection.'
+    };
+    function why(code) { return WHY[code] || 'Something went wrong.'; }
+
+    // Local state follows membership: items, overlay, queue, count, event.
+    // has: {listId: bool} for this piece.
+    function commitState(item, has) {
+      var vid = pvb.toNumericId(item.variantId), pid = pvb.toNumericId(item.productId);
+      var any = false, other = false;
+      for (var k in has) if (has[k]) { any = true; if (k !== 'default') other = true; }
+      var items = i.items().filter(function (x) { return x.v !== vid; });
+      if (any) items.push({ v: vid, p: pid, h: item.handle || '', d: has['default'] ? 1 : 0, o: other ? 1 : 0 });
+      i.items(items);
+      var ov = i.overlay();
+      ov.adds = ov.adds.filter(function (a) { return a.v !== vid; });
+      ov.removes = ov.removes.filter(function (r) { return r.v !== vid; });
+      // Kept until the page data (Liquid, a minute behind) agrees: Back or reload stay right
+      if (any) ov.adds.push({ v: vid, p: pid, h: item.handle || '', ts: Date.now(), c: true });
+      else ov.removes.push({ v: vid, ts: Date.now(), c: true });
+      i.saveOverlay();
+      i.initQueue(vid).confirmed = any;
+      pvb.dispatchEvent(any ? 'pvb:saved' : 'pvb:removed', { variantId: vid, count: i.count() });
+    }
+
+    // The page data can be a minute old: read the real state of one piece.
+    // A change made in the last 10 s (here or on another page) wins over a lagging read.
+    function check(item) {
+      var vid = pvb.toNumericId(item.variantId), ov = i.overlay(), now = Date.now();
+      var mine = ov.adds.concat(ov.removes).some(function (x) { return x.v === vid && now - x.ts < 10000; });
+      if (mine || now - wrote < 10000) return Promise.resolve();
+      return fetch(i.url('api/wishlist/list?variantId=' + encodeURIComponent(vid)), { headers: { Accept: 'application/json' } })
+        .then(function (r) { return r.json(); }).then(function (d) {
+          if (!d || !d.ok || !d.data) return;
+          var has = {};
+          d.data.lists.forEach(function (l) { has[l.id] = !!l.has; });
+          commitState(item, has);
+        }).catch(function () { /* keep the page data */ });
+    }
+
     function setLists(item, has, changes) {
       var vid = pvb.toNumericId(item.variantId);
+      var pid = pvb.toNumericId(item.productId);
       var q = i.initQueue(vid);
-      var done = [];
+      var done = [], bad = [], code = '';
       wrote = Date.now();
+      inflight++;
+      function commit() { commitState(item, has); }
+      changes.forEach(function (c) { has[c.id] = c.add; applyToCache(vid, c); });
+      commit();
       var run = Promise.resolve(q.pending).then(function () {
         return changes.reduce(function (prev, c) {
           return prev.then(function () {
             return fetch(i.url('api/wishlist/item'), {
-              method: c.add ? 'POST' : 'DELETE',
+              method: c.add ? 'POST' : 'DELETE', keepalive: true,
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ variantId: vid, productId: pvb.toNumericId(item.productId), handle: item.handle || '', listId: c.id })
-            }).then(function (r) { return r.json(); }).then(function (d) {
-              if (d && d.ok) { has[c.id] = c.add; done.push(c); applyToCache(vid, c); }
-            }).catch(function () { /* change not done */ });
+              body: JSON.stringify({ variantId: vid, productId: pid, handle: item.handle || '', listId: c.id })
+            }).then(function (r) { return r.json(); }).catch(function () { return { error: 'net' }; }).then(function (d) {
+              if (d && d.ok) { done.push(c); return; }
+              code = code || (d && (d.code || d.error)) || 'x';
+              bad.push(c);
+              has[c.id] = !c.add; applyToCache(vid, { id: c.id, add: !c.add });
+            });
           });
         }, Promise.resolve());
       }).then(function () {
-        var any = false, other = false;
-        for (var k in has) if (has[k]) { any = true; if (k !== 'default') other = true; }
-        var items = i.items().filter(function (x) { return x.v !== vid; });
-        if (any) items.push({ v: vid, p: pvb.toNumericId(item.productId), h: item.handle || '', d: has['default'] ? 1 : 0, o: other ? 1 : 0 });
-        i.items(items);
-        var ov = i.overlay();
-        ov.adds = ov.adds.filter(function (a) { return a.v !== vid; });
-        ov.removes = ov.removes.filter(function (r) { return r.v !== vid; });
-        // Keep the confirmed result until the page data (Liquid, a minute behind) agrees:
-        // a reload or Back must not show a removed piece or hide a saved one
-        if (any) ov.adds.push({ v: vid, p: pvb.toNumericId(item.productId), h: item.handle || '', ts: Date.now(), c: true });
-        else ov.removes.push({ v: vid, ts: Date.now(), c: true });
-        i.saveOverlay();
-        q.confirmed = any;
         q.pending = null;
-        pvb.dispatchEvent(any ? 'pvb:saved' : 'pvb:removed', { variantId: vid, count: i.count() });
+        inflight--;
+        wrote = Date.now();
+        if (bad.length) {
+          commit();
+          pvb.dispatchEvent('pvb:lists-changed', { item: item, changes: bad.map(function (c) { return { id: c.id, add: !c.add }; }), rollback: true });
+          pvb.toast('Could not save. ' + why(code), undefined, { variant: 'error' });
+        }
         i.processQueue(vid, item);
         return done;
       });
       q.pending = run;
       return run;
+    }
+
+    // Wishlist page Remove: out of this list at once, Undo in the toast
+    function removeFrom(item, has, list) {
+      var back = [{ id: list.id, add: true }];
+      setLists(item, has, [{ id: list.id, add: false }]);
+      pvb.dispatchEvent('pvb:lists-changed', { item: item, changes: [{ id: list.id }] });
+      pvb.toast('Removed from ' + list.name, undefined, { variant: 'removed', action: { label: 'Undo', fn: function () {
+        setLists(item, has, back);
+        pvb.dispatchEvent('pvb:lists-changed', { item: item, changes: back });
+        window.__pvbToast.hide();
+      } } });
     }
 
     // ---------- guest merge on login ----------
@@ -284,10 +340,14 @@
 
     return {
       getLists: getLists,
-      recent: function () { return Date.now() - wrote < 10000; },
+      // A save is running or just ended: a server read may still show the old state
+      recent: function () { return inflight > 0 || Date.now() - wrote < 10000; },
+      removeFrom: removeFrom,
       addList: addList,
       createForm: createForm,
       setLists: setLists,
+      why: why,
+      check: check,
       checkGuestMerge: checkGuestMerge,
       claimGuestShares: claimGuestShares,
       onShared: onShared

@@ -233,6 +233,10 @@
     return false;
   }
 
+  function inServer(vid) {
+    return serverItems.some(function (x) { return x.v === vid; });
+  }
+
   function addItem(item, maxItems) {
     var nid = pvb.toNumericId(item.variantId);
     if (hasItem(nid)) return { ok: false, reason: 'duplicate' };
@@ -240,11 +244,9 @@
     if (isPaused(nid, 'add')) return { ok: false, reason: 'rate_limited' };
 
     var q = initQueue(nid);
-    var foundRemove = false;
-    for (var ri = 0; ri < overlay.removes.length; ri++) {
-      if (overlay.removes[ri].v === nid) { foundRemove = true; overlay.removes.splice(ri, 1); break; }
-    }
-    if (!foundRemove) {
+    overlay.removes = overlay.removes.filter(function (r) { return r.v !== nid; });
+    // Not in the page data (or a picker save already moved it there): keep an add entry
+    if (!inServer(nid) && !overlay.adds.some(function (a) { return a.v === nid; })) {
       overlay.adds.push({ v: nid, p: pvb.toNumericId(item.productId), h: item.handle || '', ts: Date.now(), c: false });
     }
     saveOverlay();
@@ -290,11 +292,8 @@
 
     if (isPaused(nid, 'remove')) return { ok: false, reason: 'rate_limited' };
     var q = initQueue(nid);
-    var foundAdd = false;
-    for (var fi = 0; fi < overlay.adds.length; fi++) {
-      if (overlay.adds[fi].v === nid) { foundAdd = true; overlay.adds.splice(fi, 1); break; }
-    }
-    if (!foundAdd) {
+    overlay.adds = overlay.adds.filter(function (a) { return a.v !== nid; });
+    if (inServer(nid)) {
       overlay.removes.push({ v: nid, ts: Date.now(), c: false });
     }
     saveOverlay();
@@ -306,10 +305,10 @@
   }
 
   // True when the variant is in a list other than default (heart tap opens the picker)
-  function inOtherList(variantId) {
+  function inOtherList(variantId, handle) {
     var nid = pvb.toNumericId(variantId);
     for (var i = 0; i < serverItems.length; i++) {
-      if (serverItems[i].v === nid) return serverItems[i].o === 1 && hasItem(nid);
+      if (nid ? serverItems[i].v === nid : serverItems[i].h === handle) return serverItems[i].o === 1 && hasItem(serverItems[i].v);
     }
     return false;
   }

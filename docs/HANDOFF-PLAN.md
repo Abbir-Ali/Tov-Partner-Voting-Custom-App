@@ -136,3 +136,5 @@ The Google Stitch screens (`design/stitch/`, system in `design/stitch/DESIGN.md`
 | **UI-EMAIL** | Emails (not for the team) | Not app code. The three email designs move to Klaviyo templates with H21a (Abbir), not for the team. Stitch: email-nora-voted-on-your-board, email-wishlist-alerts-reminder, email-sarah-shared-her-wishlist | None | Abbir builds them in Klaviyo during H21a |
 
 **T72 (7 Dec):** fixes from Abbir's hands-on test (remove labels, wishlist sync and Back button, picker save and layout, many lists, My Boards search, drawer look). Wishlist page JS+CSS limit 24,000 to 26,150 B (JS alone 15,000 to 15,300 B) and wishlist share chunk 5,000 to 5,700 B, approved by Abbir.
+
+**T73 (8 Dec):** instant (optimistic) actions, header cart count, limits and Load More (docs/LIMITS.md), Browse link setting, guest nudge, plus the T72 hands-on bugs. Limits: wishlist page JS 15,300 to 16,000 B, JS+CSS 26,150 to 27,200 B, share chunk 5,700 to 5,800 B, extra chunk 12,000 to 12,600 B (smallest values that fit, Abbir autonomy rule).

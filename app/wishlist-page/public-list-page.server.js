@@ -15,6 +15,22 @@ export const PUBLIC_LIST_JS = `(function () {
   var root = document.querySelector(".pvb-pl");
   if (!root) return;
   var shopRoot = (window.Shopify && window.Shopify.routes && window.Shopify.routes.root) || "/";
+  // 24 at a time: Showing X of N
+  var cards = [].slice.call(root.querySelectorAll(".pvb-wl-item"));
+  if (cards.length > 24) {
+    var shown = 24;
+    var box = document.createElement("div");
+    box.className = "wl-more";
+    box.innerHTML = '<p class="pvb-wl-muted" role="status"></p><button class="pvb-wl-btn pvb-wl-ghost" type="button">Load More</button>';
+    root.querySelector(".pvb-wl-grid").after(box);
+    var draw = function () {
+      cards.forEach(function (c, i) { c.hidden = i >= shown; });
+      box.hidden = shown >= cards.length;
+      box.firstChild.textContent = "Showing " + Math.min(shown, cards.length) + " of " + cards.length;
+    };
+    box.lastChild.addEventListener("click", function () { shown += 24; draw(); });
+    draw();
+  }
   document.title = root.getAttribute("data-title") + " | " + (root.getAttribute("data-shop") || "");
   root.addEventListener("click", function (e) {
     var b = e.target.closest("[data-add]");
@@ -25,6 +41,7 @@ export const PUBLIC_LIST_JS = `(function () {
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify({ items: [{ id: Number(b.getAttribute("data-add")), quantity: 1 }] })
     }).then(function (r) { return r.ok; }, function () { return false; }).then(function (ok) {
+      if (ok && window.__pvb) window.__pvb.cartChanged();
       b.textContent = ok ? "Added" : "Try Again";
       b.disabled = ok;
     });
@@ -121,7 +138,8 @@ ${cta()}
  * so only a plain response keeps the real 404 status.
  * @returns {string} Full HTML document
  */
-export function buildPublicListNotFound() {
+export function buildPublicListNotFound(browse) {
+  const href = esc(/^(\/(?!\/)|https:\/\/)/.test(browse || "") ? browse : "/collections/all");
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -136,7 +154,7 @@ export function buildPublicListNotFound() {
 <div class="pvb-wl">
 <div class="pvb-wl-empty"><h1 class="pvb-wl-title">This list isn't available</h1>
 <p>The link may have changed, or the list is now private. Ask the person who shared it for a new link.</p>
-<a class="pvb-wl-btn" href="/collections/all">Browse Pieces</a></div>
+<a class="pvb-wl-btn" href="${href}">Browse Pieces</a></div>
 <div class="pvb-wl-login"><span>Save the pieces you love in one place.</span>
 <a class="pvb-wl-btn" href="/apps/board/wishlist">Start Your Own Wishlist</a></div>
 </div>

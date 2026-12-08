@@ -21,6 +21,7 @@ export const loader = async ({ request }) => {
     hidePricesDefault: settings.hidePricesDefault,
     allowGroupLinks: settings.allowGroupLinks,
     wishlistMaxItems: settings.wishlistMaxItems,
+    browseLink: settings.browseLink,
     smartSaveEnabled: settings.smartSaveEnabled,
     smartSaveThreshold: settings.smartSaveThreshold,
     wishlistAlertsEnabled: settings.wishlistAlertsEnabled,
@@ -44,6 +45,7 @@ export const action = async ({ request }) => {
     hidePricesDefault: formData.get("hidePricesDefault"),
     allowGroupLinks: formData.get("allowGroupLinks"),
     wishlistMaxItems: formData.get("wishlistMaxItems"),
+    browseLink: formData.get("browseLink"),
     smartSaveEnabled: formData.get("smartSaveEnabled"),
     smartSaveThreshold: formData.get("smartSaveThreshold"),
     wishlistAlertsEnabled: formData.get("wishlistAlertsEnabled"),
@@ -57,6 +59,10 @@ export const action = async ({ request }) => {
   if (Object.keys(errors).length > 0) {
     return Response.json({ errors }, { status: 400 });
   }
+
+  // Only write the browse link when it changed (the settings field needs the app deployed once)
+  const current = await getSettings(session.shop);
+  if (data.browseLink === current.browseLink) delete data.browseLink;
 
   await saveSettings(session.shop, data);
   log.info("settings.general_saved", { shop: session.shop });
@@ -186,6 +192,13 @@ export default function GeneralSettings() {
                 value={String(settings.wishlistMaxItems)}
                 error={errors.wishlistMaxItems}
                 help-text="Total pieces a shopper can save. Guest and logged-in."
+              />
+              <s-text-field
+                label="Browse link"
+                name="browseLink"
+                value={settings.browseLink}
+                error={errors.browseLink}
+                help-text="Where Browse Pieces and similar links go. A store path like /collections/all or a full https:// link."
               />
             </div>
           </div>

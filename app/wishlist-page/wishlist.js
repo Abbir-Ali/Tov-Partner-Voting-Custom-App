@@ -33,6 +33,7 @@
   // Toolbar state: sort key (i = recently added, p/P = price up/down, n = name), in-stock filter
   var sortBy = "i";
   var stockOnly = false;
+  var PAGE = 24, lim = PAGE;
   var extraLoad = null;
 
   document.title = "My Wishlist | " + (root.getAttribute("data-shop") || data.shopName || "");
@@ -132,7 +133,7 @@
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify({ items: ids.map(function (id) { return { id: Number(id), quantity: qty || 1 }; }) })
-    }).then(function (r) { return r.ok; }).catch(function () { return false; });
+    }).then(function (r) { if (r.ok && window.__pvb) window.__pvb.cartChanged(); return r.ok; }).catch(function () { return false; });
   }
 
   // ---------- routing ----------
@@ -146,6 +147,7 @@
     var url = location.pathname + (listId ? "?list=" + encodeURIComponent(listId) : "") +
       (handle ? "&item=" + encodeURIComponent(handle) : "");
     scrollB = handle ? window.scrollY : 0;
+    lim = PAGE;
     history.pushState({ list: listId || null }, "", url);
     render();
     window.scrollTo(0, 0);
@@ -229,7 +231,7 @@
       '<div class="wl-tw">' + tabs + "</div>" + '<p class="wl-note" role="status" data-note></p>';
     if (!list.items.length) {
       html += '<div class="pvb-wl-empty"><p>This list is empty. Browse pieces you love.</p>' +
-        '<a class="pvb-wl-btn" href="' + shopRoot + 'collections/all">Browse Pieces</a></div>';
+        '<a class="pvb-wl-btn" href="' + esc(data.browse || "/collections/all") + '">Browse Pieces</a></div>';
     } else {
       html += '<div class="wl-tool"><label class="wl-so">Sort<select data-sort>' + Object.keys(SORTS).map(function (k) {
           return '<option value="' + k + '"' + (k === sortBy ? " selected" : "") + ">" + SORTS[k] + "</option>";
@@ -248,6 +250,7 @@
             '<div class="wl-foot">' + (loggedIn ? '<button class="wl-lists" data-lists>Move to List</button>' : "<span></span>") +
             '<button class="wl-rm" data-remove>Remove</button></div></div>';
         }).join("") + "</div>" +
+        '<div class="wl-more" data-morebox' + (list.items.length > lim ? "" : " hidden") + '><p class="pvb-wl-muted" role="status" data-showing></p><button class="pvb-wl-btn wl-ghost" data-more>Load More</button></div>' +
         '<div class="wl-sticky"><span data-total>' + pieces(list.items.length) + '</span>' + opinion + "</div>";
     }
     if (!loggedIn) {
@@ -262,6 +265,7 @@
         if (c.getAttribute("data-handle") === h) fillCard(c);
       });
     }).then(function () { total(list); applyView(); });
+    applyView();
   }
 
   // Sort and in-stock filter on the cards already on screen (client side)
@@ -269,6 +273,7 @@
     var g = root.querySelector(".pvb-wl-grid");
     if (!g) return;
     var shown = 0;
+    var vis = 0;
     [].slice.call(g.children).sort(function (a, b) {
       var x = a.dataset;
       var y = b.dataset;
@@ -276,10 +281,18 @@
       if (sortBy === "i") return y.i - x.i;
       return (sortBy === "p" ? 1 : -1) * ((+x.p || 0) - (+y.p || 0));
     }).forEach(function (c) {
-      c.hidden = stockOnly && c.dataset.ok === "0";
-      shown += c.hidden ? 0 : 1;
+      var out = stockOnly && c.dataset.ok === "0";
+      vis += out ? 0 : 1;
+      c.hidden = out || vis > lim;
+      shown += out ? 0 : 1;
       g.appendChild(c);
     });
+    // 24 at a time: Showing X of N
+    var mb = root.querySelector("[data-morebox]");
+    if (mb) {
+      mb.hidden = vis <= lim;
+      mb.firstChild.textContent = "Showing " + Math.min(lim, vis) + " of " + vis;
+    }
     if (user) note(stockOnly && !shown ? "No pieces in stock in this list." : "");
   }
 
@@ -353,10 +366,16 @@
       }
       return drop();
     }
-    card.style.opacity = ".4";
-    api("wishlist/item", "DELETE", { variantId: vid, productId: item && item.productId, listId: list.id }).then(function (d) {
-      if (d.ok) drop();
-      else { card.style.opacity = ""; note("Could not remove. Try again."); }
+    // Instant: the card goes now; the request runs in the background and rolls back on failure
+    var srv = window.__pvb && window.__pvb._server;
+    if (!srv || !item) return note("Could not remove. Try again.");
+    var has = {};
+    lists.forEach(function (l) { has[l.id] = l.items.some(function (x) { return String(x.variantId) === vid; }); });
+    drop();
+    srv.lazy().then(function (L) { L.removeFrom(item, has, list); }, function () {
+      list.items.push(item);
+      renderList(list);
+      note("Could not remove. Try again.");
     });
   }
 
@@ -393,6 +412,8 @@
           var ls = d.ok && d.data && d.data.lists;
           // Read failed: try once more
           if (!Array.isArray(ls)) return ms === 1500 ? 0 : sync(1500);
+          // A save is still running: this read may be old, check again later
+          if (window.__pvbSrvBusy && window.__pvbSrvBusy()) return sync(3000);
           next = ls.map(function (l) {
             var old = findList(l.id) || {};
             return {
@@ -439,6 +460,7 @@
     if (!t) return;
     var list = findList(currentListId());
     if (t.hasAttribute("data-open")) { if (t.getAttribute("data-open") !== currentListId()) go(t.getAttribute("data-open")); }
+    else if (t.hasAttribute("data-more")) { lim += PAGE; applyView(); }
     else if (t.hasAttribute("data-ar")) root.querySelector("[data-tabs]").scrollBy({ left: 260 * t.getAttribute("data-ar"), behavior: "smooth" });
     else if (t.hasAttribute("data-pick")) use(share, function (S) { S.pick(); });
     else if (t.hasAttribute("data-new")) { if (full()) use(share, function (S) { S.limit(); }); else use(extra, function (X) { X.edit(); }); }

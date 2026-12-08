@@ -76,5 +76,27 @@
     start();
   }
 
-  window.__pvbToast = { show: show, hide: hide };
+  // After an add to cart: re-render the theme's cart count (Section Rendering API)
+  // and tell the theme with the usual events. Section id: app embed setting.
+  function cart() {
+    var d = document.querySelector('[data-pvb-drawer]');
+    var id = (d && d.dataset.cartSection) || 'cart-icon-bubble';
+    var root = (window.Shopify && window.Shopify.routes && window.Shopify.routes.root) || '/';
+    // Both reads start together; the count shows as soon as the section arrives
+    var sec = fetch(root + '?sections=' + encodeURIComponent(id)).then(function (r) { return r.json(); }).then(function (s) {
+      var t = document.createElement('div');
+      t.innerHTML = s[id] || '';
+      var dst = document.getElementById(id) || document.getElementById('shopify-section-' + id);
+      var src = t.querySelector('#' + id) || t.querySelector('.shopify-section') || t.firstElementChild;
+      if (dst && src) dst.innerHTML = src.innerHTML;
+    });
+    var json = fetch(root + 'cart.js').then(function (r) { return r.json(); }).then(function (c) {
+      ['cart:refresh', 'cart:updated'].forEach(function (n) {
+        document.dispatchEvent(new CustomEvent(n, { bubbles: true, detail: { cart: c, source: 'pvb' } }));
+      });
+    });
+    return Promise.all([sec, json]).catch(function () { /* the count updates on the next page load */ });
+  }
+
+  window.__pvbToast = { show: show, hide: hide, cart: cart };
 })();

@@ -34,3 +34,4 @@
 .mb-box{background:var(--s);border-radius:var(--rl);box-shadow:var(--sh);padding:32px 20px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:14px;font-size:15px}
 .mb-box p{margin:0}
 @media (min-width:750px){.pvb-mb{padding:48px 32px 80px}.mb-title{font-size:44px}.mb-grid{grid-template-columns:1fr 1fr;gap:24px}}
+.mb-more{display:flex;flex-direction:column;align-items:center;gap:10px;margin:20px 0}.mb-more[hidden]{display:none}.mb-more p{margin:0;font-size:13px;opacity:.7}
