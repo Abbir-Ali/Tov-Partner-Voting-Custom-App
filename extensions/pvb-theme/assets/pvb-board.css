@@ -2598,3 +2598,26 @@
 .pvb-save-button[data-loading] .pvb-save-label{color:transparent;background:#E4DBD5;border-radius:6px;animation:pvb-pk-sh 1.2s ease-in-out infinite}
 .pvb-save-button[data-loading] .pvb-view-chip,.pvb-save-button[data-loading] .pvb-save-helper{visibility:hidden}
 .pvb-empty-link{margin-top:1.25rem;display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 24px;border-radius:999px;background:var(--d-n);color:#fff;font:700 12px/1 var(--pvb-font-body);letter-spacing:.045em;text-transform:uppercase;text-decoration:none}
+
+.pvb-item-gone { align-items: center; }
+.pvb-item-heart.pvb-item-remove {
+  position: static;
+  width: auto;
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--pvb-taupe, #F1ECE5);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: inherit;
+}
+
+/* T74: empty drawer centered, accent eyebrow, pill links */
+.pvb-drawer-eyebrow{color:var(--d-a)}
+.pvb-drawer-body{display:flex;flex-direction:column}
+.pvb-drawer-empty[data-visible="true"]{flex:1}
+.pvb-drawer-meta{align-items:center;gap:8px 10px}
+.pvb-drawer-subline{margin-right:4px}
+.pvb-drawer-wl{display:inline-flex;align-items:center;min-height:32px;padding:0 14px;border:1px solid var(--d-line);border-radius:999px;background:var(--d-s);text-decoration:none;font-size:12px}
+.pvb-drawer-wl:hover{background:var(--d-bg)}

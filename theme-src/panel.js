@@ -128,7 +128,16 @@
         var item = result.item;
         var product = result.product;
 
-        if (!product) return;
+        if (!product) {
+          var gone = document.createElement('li');
+          gone.className = 'pvb-item pvb-item-gone';
+          gone.dataset.variantId = item.variantId;
+          gone.innerHTML =
+            '<div class="pvb-item-details"><p class="pvb-item-title">This piece is no longer available</p></div>' +
+            '<button type="button" class="pvb-item-heart pvb-item-remove" data-variant-id="' + pvb.escapeHtml(item.variantId) + '" data-title="" aria-label="Remove">Remove</button>';
+          fragment.appendChild(gone);
+          return;
+        }
 
         var variant = pvb.findVariant(product, item.variantId);
         if (!variant) {

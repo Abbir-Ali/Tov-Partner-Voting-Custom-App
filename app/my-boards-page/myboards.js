@@ -89,7 +89,7 @@
   function render() {
     var head = '<p class="mb-eye">Shared Second Opinions</p><div class="mb-head"><div><h1 class="mb-title">My Boards</h1>' +
       '<p class="mb-intro">Track partner votes, copy private links, or add agreed pieces to your cart.</p></div>' +
-      (data.loggedIn ? '<button class="mb-btn" data-new>' + ic("plus") + "Create New Board</button>" : "") + "</div>" +
+      '<div class="mb-acts"><a class="mb-pill" href="' + shopRoot + 'apps/board/wishlist">View Wishlist</a>' + (data.loggedIn ? '<button class="mb-btn" data-new>' + ic("plus") + "Create New Board</button>" : "") + "</div></div>" +
       '<p class="mb-note" role="status" data-note></p>';
     var body;
     if (!data.loggedIn) {

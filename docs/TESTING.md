@@ -1556,3 +1556,12 @@ Account: abbirali113@gmail.com (dev store). Undo every change; clear the cart at
 10. **Full list.** `__pvb.setMaxItems(43)` with 43 saved: the picker marks unchecked lists "Full" with "This list is full (43 pieces). Remove a piece to add another."; a heart tap on an unsaved piece shows the same text as a toast.
 11. **Browse link.** Settings > General > Browse link (path or https). Empty list state, empty drawer, My Boards empty state and the not-found public list page use it. Saving a changed value needs `shopify app deploy` once (new `browse_link` field).
 12. **Guest nudge.** Logged out: tap a heart, the toast reads "Added to 1 list · View List · Log In to Make Lists"; the link goes to /account/login with return_url.
+
+## Task 74 checks (design polish, missing handles)
+
+- Wishlist page (`/apps/board/wishlist`), logged in: Sort is a button + popover (`[data-dd]`, `role="listbox"`). Click or ArrowDown opens it, arrows move, Enter picks, Esc closes; the selected option has a check mark.
+- Select Variant on a card with a "Select Variant" button: tiles show the variant image with the option name below and a ring on the selected one; price updates. Opened from the card CTA the button says "Add to Cart" (adds, header count updates); opened from "Change" it says "Save".
+- Product view (`?item=<handle>`): arrows on the main image, ArrowLeft/Right on the gallery, thumbnail strip without scrollbar (arrows, fade edges, ring), "View Full Details" button and "Saved in N Lists" pill. Picking a variant moves the gallery to its image (variant media, else image whose alt has the SKU, else product image).
+- Missing handle: an item saved with an empty handle gets its handle from the variant on add, on merge and on read (`resolveHandles` in `app/models/wishlist.server.js`). If it cannot be resolved the drawer, wishlist page and public list show "This piece is no longer available" (drawer and wishlist page also show Remove).
+- Empty drawer: heart circle and text centered, accent "Your Board" eyebrow, "View Wishlist" / "My Boards" as pills, one "Browse Pieces" button.
+- Sizes: see `docs/SIZES.md`.

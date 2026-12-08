@@ -1,0 +1,45 @@
+# Bundle sizes (audit, 8 Dec, end of task 74)
+
+Report only; nothing was refactored. Sizes are built bytes. "Since T70" compares with the limits at the merge of task-70 (`205a19e`).
+"Biggest parts" are source-size estimates of the largest functions or blocks (unminified), so they show where to look, not exact savings.
+
+## Theme bundles (`scripts/build-theme.js`)
+
+| Bundle | Bytes | Limit | Limit since T70 | Biggest parts that could shrink |
+|---|---|---|---|---|
+| pvb-core.js | 9,534 | 10,000 | unchanged | `ageOutOldShares` (~3.1 KB, legacy board code), `tapHeart` (1.4 KB), `sep` helper (1 KB) |
+| pvb-server.js | 7,312 | 10,000 | unchanged | `processQueue` (2.4 KB), `init` (2.3 KB), `removeItem` (1.9 KB, overlaps `addItem`) |
+| pvb-button.js | 3,009 | 10,000 | unchanged | `updateState` (3.4 KB source), `initSaveButton`, `verify` |
+| pvb-drawer.js | 1,997 | 10,000 | unchanged | `openPanel`, `loadPanel`, `preloadPanel` (loading logic duplicated) |
+| pvb-panel.js | 6,511 | 25,000 | unchanged | `renderItems` (3.9 KB, now incl. gone card), `handleShareClick` (2 KB), `addAllToCart` (1.9 KB) |
+| pvb-share.js | 27,986 | 28,000 | unchanged | `buildSheet` (8.7 KB markup), icon sprite `ensureSprite` (2.9 KB), `showSendScreen` + `showEmailStepForPerson` (4.5 KB, near duplicates) |
+| pvb-plp.js | 5,374 | 10,000 | unchanged | `resolve` (2.4 KB), `scan` (1.2 KB), `init` |
+| pvb-list-picker.js | 5,946 | 6,000 | 5,000 → 6,000 (T73 approved 6,500, only 6,000 used) | `merge` (3.9 KB), `open` (1.9 KB), `draw`/`fill` (1.7 KB, similar row markup) |
+| pvb-toast.js | 2,641 | 5,000 | unchanged | `show` (1.5 KB), `cart` (1.3 KB), icon set |
+| pvb-smart.js | 1,973 | 3,000 | unchanged | `run` (1.6 KB), `countVisit`, `undo` |
+| pvb-server-lazy.js | 7,817 | 10,000 | unchanged | `createForm` (2.5 KB), `setLists` (1.9 KB), `claimGuestShares` (1.7 KB) |
+
+## Page bundles (`scripts/build-vote-page.js`)
+
+| Bundle | Bytes | Limit | Limit since T70 | Biggest parts that could shrink |
+|---|---|---|---|---|
+| vote (JS+CSS) | 39,939 | 40,000 | unchanged (40,000) | CSS 15 KB (group voting, chips), JS 25 KB; near the limit already |
+| results (JS+CSS) | 30,253 | 32,000 | unchanged | `renderVotedGroup` (5.6 KB), `renderVotedSingle` (3.5 KB), `itemRowGroup` (3.1 KB): three near-duplicate renderers |
+| wishlist page JS | 17,294 | 17,300 | 15,000 → 15,300 → 15,900 → 16,000 → 17,300 | `html` card/list markup (3.7 KB), `mine`/`sync` merge logic (3.7 KB), sort listbox (~2.5 KB, T74), `fillCard` (1.9 KB) |
+| wishlist page JS + CSS | 29,196 | 29,200 | 24,000 → 25,800 → 26,150 → 27,200 → 29,200 | CSS 11.9 KB (tabs, cards, modal, banner share rules), JS above |
+| wishlist extra chunk | 15,822 | 15,900 | 12,000 → 12,600 → 15,900 | `view` product page (6.4 KB), injected `CSS` string (3.6 KB, could move to wishlist.css), `select` modal (3.5 KB) |
+| wishlist share chunk | 5,720 | 5,800 | 5,000 → 5,700 → 5,800 | `body` markup (1.5 KB), `pick` (1.4 KB), `opinion` (1 KB) |
+| my boards (JS+CSS) | 10,410 | 14,000 | unchanged | `head` (1.8 KB), `create` (1.4 KB), `card` (0.9 KB) |
+
+## Why they keep creeping
+
+- Instant (optimistic) actions with rollback added a second code path to nearly every handler (T73).
+- Markup is built as long JS strings in several places (cards, modals, share sheet); there is no shared card or modal helper between the wishlist page, extra chunk and share chunk.
+- The injected CSS string in the extra chunk and the share sheet markup are the two largest single blocks that are not logic.
+- Near-duplicate code: results renderers, share email step, picker row markup, `addItem`/`removeItem` in server.js.
+
+## Where to look first (for T75)
+
+1. Move the extra chunk's CSS into `wishlist.css` and drop duplicated modal rules (about 1 KB).
+2. Merge the three results renderers and the two share email-step functions (about 3 KB).
+3. Remove `ageOutOldShares` legacy code from pvb-core.js if no stored boards use it any more (up to 3 KB).

@@ -9,7 +9,7 @@
 - Never commit `.kiro/handoff/`, `.env`, `logs/`, `scripts/oneoff/`, `.claude/settings.local.json` or secrets. Show `git status --short` before every commit.
 - Never run `git reset --hard`, `git clean`, `git rebase`, `rm -rf`, or `shopify app deploy`/`release`.
 - Scripts use `TEST_CUSTOMER_ID`. Abbir's dev-store account abbirali113@gmail.com (10230090825813) is the browser test customer: UI writes allowed, undo every change and list it in the report.
-- Don't change build size limits without asking. Reply to Abbir in Roman Urdu; code, docs and reports in English.
+- Never stop to ask mid-run: follow decisions.md 'Autonomy, 8 Dec' (raise a size limit to the smallest fitting value and report it; skip only checks that need Abbir and list them under Not tested). Reply to Abbir in Roman Urdu; code, docs and reports in English.
 - Every prompt starts with `Lane: FAST` or `Lane: FULL`. No lane = FULL.
 - FULL lane: everything above (reviewer subagent, all checks, screenshots as the prompt asks).
 - FAST lane (small fixes; Abbir's chat Claude reviews the diff afterwards): skip the reviewer subagent and the spec/docs updates unless the prompt asks. Run only `npm run lint` and the build(s) for the files you touched (`npm run build:vote` for anything under app/vote-page, app/results-page or app/wishlist-page; `npm run build` if app/routes or app/models changed). Run `npm run test:vote` only if app/vote-page changed. Verify UI with one check of the changed screen (DOM text or one screenshot), not a full matrix. Clean up any test boards. Keep the report short: hashes, size, what you checked, anything odd. Commit, merge --no-ff and push as usual if the checks pass.
