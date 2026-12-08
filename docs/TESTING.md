@@ -1565,3 +1565,9 @@ Account: abbirali113@gmail.com (dev store). Undo every change; clear the cart at
 - Missing handle: an item saved with an empty handle gets its handle from the variant on add, on merge and on read (`resolveHandles` in `app/models/wishlist.server.js`). If it cannot be resolved the drawer, wishlist page and public list show "This piece is no longer available" (drawer and wishlist page also show Remove).
 - Empty drawer: heart circle and text centered, accent "Your Board" eyebrow, "View Wishlist" / "My Boards" as pills, one "Browse Pieces" button.
 - Sizes: see `docs/SIZES.md`.
+
+## Task 74c checks (loading skeletons)
+
+- Drawer: open "Your Board" with several pieces. While product data loads: at most 6 card-shaped skeletons (image block + 2 lines, shimmer, none with `prefers-reduced-motion`), header shows "N pieces" at once with a grey bar instead of the total, footer buttons visible but disabled. After load: real cards, total shown, buttons enabled. To slow it down in the pane: `window.__pvb.fetchProduct = () => new Promise(()=>{}); window.dispatchEvent(new Event('pvb:saved'))`.
+- Wishlist page: a loading card shows an image block (same ratio), a title bar (~70%), a price bar (~30%), and keeps the loaded card height (quantity/Add to Cart/Move to List/Remove are hidden but keep their space). To slow it down: delay `/products/<handle>.js` requests in `window.fetch`, clear `__pvbWl.products`, call `__pvbWl.renderList(__pvbWl.lists()[0])`.
+- Note: the storefront hides empty `div`s (`div:empty`), so skeleton blocks set `display` explicitly.

@@ -49,24 +49,34 @@
   panel.setAttribute('tabindex', '-1');
 
   // ─── Skeletons ────────────────────────────────────────────────────────────
+  var SKELETON_MAX = 6;
+
   function showSkeletons(count) {
     if (!itemsList) return;
     itemsList.innerHTML = '';
-    for (var i = 0; i < count; i++) {
-      var skeleton = document.createElement('li');
-      skeleton.className = 'pvb-item-skeleton';
-      skeleton.innerHTML =
-        '<div class="pvb-skeleton-image"></div>' +
-        '<div class="pvb-skeleton-details">' +
-          '<div class="pvb-skeleton-line"></div>' +
-          '<div class="pvb-skeleton-line"></div>' +
+    for (var i = 0; i < Math.min(count, SKELETON_MAX); i++) {
+      var sk = document.createElement('li');
+      sk.className = 'pvb-item pvb-sk';
+      sk.setAttribute('aria-hidden', 'true');
+      sk.innerHTML =
+        '<div class="pvb-item-image-wrap"><div class="pvb-sk-img"></div></div>' +
+        '<div class="pvb-item-details">' +
+          '<div class="pvb-sk-line"></div>' +
+          '<div class="pvb-sk-line pvb-sk-short"></div>' +
         '</div>';
-      itemsList.appendChild(skeleton);
+      itemsList.appendChild(sk);
     }
   }
 
+  // Footer buttons stay visible but disabled while product data loads (no layout jump)
+  function setBusy(busy) {
+    if (cartBtn) cartBtn.disabled = busy;
+    if (shareBtn && !shareLoading) shareBtn.disabled = busy;
+    panel.setAttribute('aria-busy', busy ? 'true' : 'false');
+  }
+
   // ─── Subline ──────────────────────────────────────────────────────────────
-  function updateSubline() {
+  function updateSubline(loading) {
     var items = pvb.getItems();
     var count = items.length;
     var total = 0;
@@ -85,7 +95,9 @@
       sublineCount.textContent = count === 1 ? '1 piece' : count + ' pieces';
     }
     if (sublineTotal) {
-      sublineTotal.textContent = pvb.formatMoney(total, moneyFormat);
+      // Prices are not known until product data arrives: grey bar, never $0.00
+      sublineTotal.classList.toggle('pvb-sk-total', !!loading);
+      sublineTotal.textContent = loading ? '' : pvb.formatMoney(total, moneyFormat);
     }
   }
 
@@ -105,6 +117,8 @@
     if (cartError) cartError.dataset.visible = 'false';
 
     if (count === 0) {
+      ++renderGeneration;
+      setBusy(false);
       if (itemsList) itemsList.innerHTML = '';
       currentPrices = {};
       updateSubline();
@@ -112,6 +126,8 @@
     }
 
     showSkeletons(count);
+    updateSubline(true);
+    setBusy(true);
 
     var thisRender = ++renderGeneration;
 
@@ -184,7 +200,8 @@
       }
 
       updateSubline();
-    });
+      setBusy(false);
+    }).catch(function () { setBusy(false); });
   }
 
   // ─── Open / Close ─────────────────────────────────────────────────────────
@@ -214,7 +231,7 @@
   // ─── Focus Trap ───────────────────────────────────────────────────────────
   function trapFocus(e) {
     if (overlay.dataset.open !== 'true') return;
-    var focusable = panel.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
+    var focusable = panel.querySelectorAll('button:not([disabled]):not([hidden]), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
     var first = focusable[0];
     var last = focusable[focusable.length - 1];
 
