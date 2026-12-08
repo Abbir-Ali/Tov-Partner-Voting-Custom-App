@@ -9,6 +9,7 @@
  */
 
 import crypto from "node:crypto";
+import { fetchVariants } from "../services/products.server.js";
 import { acquireLock } from "../lib/keyed-lock.server.js";
 import { recordCall } from "../lib/timing.server.js";
 import { log } from "../utils/log.server.js";
@@ -258,6 +259,44 @@ function buildDefaultWishlist() {
 }
 
 /**
+ * Fill empty handles from the variant (Admin API). Mutates the given wishlist
+ * so the reader sees them now, then saves them in the background.
+ * Variants that no longer resolve are left empty (callers show a fallback card).
+ */
+const UNRESOLVED_MS = 5 * 60 * 1000;
+const unresolved = new Map(); // variantId -> retry-after time (deleted variants)
+
+export async function resolveHandles(admin, items) {
+  const now = Date.now();
+  const need = items.filter((i) => i && !i.handle && i.variantId && !((unresolved.get(String(i.variantId)) || 0) > now));
+  if (!need.length) return false;
+  const gids = [...new Set(need.map((i) => `gid://shopify/ProductVariant/${String(i.variantId).match(/(\d+)$/)?.[1]}`))];
+  let found;
+  try { found = await fetchVariants(admin, gids); } catch { return false; }
+  let changed = false;
+  for (const i of need) {
+    const h = found.get(`gid://shopify/ProductVariant/${String(i.variantId).match(/(\d+)$/)?.[1]}`)?.handle;
+    if (h) { i.handle = h; changed = true; }
+    else if (found.size || gids.length) unresolved.set(String(i.variantId), now + UNRESOLVED_MS);
+  }
+  if (unresolved.size > 500) unresolved.clear();
+  return changed;
+}
+
+async function fillMissingHandles(admin, customerId, wishlist) {
+  const all = wishlist.lists.flatMap((l) => l.items || []);
+  if (!(await resolveHandles(admin, all))) return;
+  editWishlist(admin, customerId, (wl) => {
+    const byVid = new Map(all.filter((i) => i.handle).map((i) => [String(i.variantId), i.handle]));
+    let write = false;
+    for (const l of wl.lists) for (const i of l.items || []) {
+      if (!i.handle && byVid.has(String(i.variantId))) { i.handle = byVid.get(String(i.variantId)); write = true; }
+    }
+    return { write, result: { ok: true } };
+  }).catch(() => { log.warn("wishlist.handle_fill_failed", { code: "SAVE" }); });
+}
+
+/**
  * Get customer wishlist. Returns default shape if missing or malformed (no write).
  * @param {Object} admin - Admin client
  * @param {string} customerId - Customer GID
@@ -268,6 +307,7 @@ export async function getWishlist(admin, customerId) {
 
   // Return existing data only if it has valid v=1 shape
   if (isValidWishlistShape(data)) {
+    await fillMissingHandles(admin, customerId, data);
     return data;
   }
 

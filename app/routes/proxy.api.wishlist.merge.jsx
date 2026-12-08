@@ -1,7 +1,7 @@
 import { authenticate } from "../shopify.server.js";
 import { getAdminClient } from "../services/admin-token.server.js";
 import { getSettings } from "../models/settings.server.js";
-import { mergeItems, updateSaverIndex } from "../models/wishlist.server.js";
+import { mergeItems, resolveHandles, updateSaverIndex } from "../models/wishlist.server.js";
 import { withTiming } from "../lib/timing.server.js";
 import { checkWrite } from "../lib/rate-limit.server.js";
 import { log } from "../utils/log.server.js";
@@ -130,6 +130,7 @@ export const action = async ({ request }) => {
 
     const maxItems = settings.wishlistMaxItems || 200;
 
+    await resolveHandles(admin, validItems);
     const result = await mergeItems(admin, customerGid, validItems, maxItems);
 
     if (!result.ok) {

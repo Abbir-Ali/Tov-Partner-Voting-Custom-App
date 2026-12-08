@@ -523,8 +523,8 @@ async function loadPublicListData(admin, handle) {
   if (!list) return null;
   const gids = list.items.map((i) => `gid://shopify/ProductVariant/${i.variantId}`);
   const found = await fetchVariants(admin, gids);
-  // List order; drafts and deleted products are left out
-  const variants = gids.map((g) => found.get(g)).filter((v) => v && v.productStatus === "ACTIVE");
+  // List order; drafts and deleted products become null (fallback card)
+  const variants = gids.map((g) => found.get(g)).map((v) => (v && v.productStatus === "ACTIVE" ? v : null));
   return { list, variants };
 }
 

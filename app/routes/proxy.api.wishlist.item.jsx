@@ -1,7 +1,7 @@
 import { authenticate } from "../shopify.server.js";
 import { getAdminClient } from "../services/admin-token.server.js";
 import { getSettings } from "../models/settings.server.js";
-import { addItem, removeItem, changeVariant, updateSaverIndex, isInAnyList } from "../models/wishlist.server.js";
+import { addItem, resolveHandles, removeItem, changeVariant, updateSaverIndex, isInAnyList } from "../models/wishlist.server.js";
 import { fetchVariants } from "../services/products.server.js";
 import { withTiming } from "../lib/timing.server.js";
 import { checkWrite } from "../lib/rate-limit.server.js";
@@ -143,11 +143,15 @@ async function handleAdd(request) {
 
     const maxItems = settings.wishlistMaxItems || 200;
 
+    // Client sent no handle: fill it from the variant
+    const entry = { variantId, productId, handle, saveType };
+    if (!handle) await resolveHandles(admin, [entry]);
+
     // Add item
     const result = await addItem(
       admin,
       customerGid,
-      { variantId, productId, handle, saveType },
+      entry,
       listId || "default",
       maxItems
     );

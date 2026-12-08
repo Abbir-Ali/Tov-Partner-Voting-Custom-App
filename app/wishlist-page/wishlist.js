@@ -121,8 +121,17 @@
     return null;
   }
 
+  // Variant image: its own media, else the image whose alt has the SKU, else the product image
+  function imgSrc(p, v) {
+    var s = v && v.featured_image && v.featured_image.src;
+    (p && p.media || []).forEach(function (m) {
+      if (!s && v && v.sku && (m.alt || "").indexOf(v.sku) > -1) s = m.src;
+    });
+    return s || (p && p.featured_image) || "";
+  }
+
   function imgUrl(p, v) {
-    var src = (v && v.featured_image && v.featured_image.src) || (p && p.featured_image) || "";
+    var src = imgSrc(p, v);
     if (!src) return "";
     if (src.indexOf("//") === 0) src = "https:" + src;
     return src + (src.indexOf("?") > -1 ? "&" : "?") + "width=500";
@@ -233,9 +242,9 @@
       html += '<div class="pvb-wl-empty"><p>This list is empty. Browse pieces you love.</p>' +
         '<a class="pvb-wl-btn" href="' + esc(data.browse || "/collections/all") + '">Browse Pieces</a></div>';
     } else {
-      html += '<div class="wl-tool"><label class="wl-so">Sort<select data-sort>' + Object.keys(SORTS).map(function (k) {
-          return '<option value="' + k + '"' + (k === sortBy ? " selected" : "") + ">" + SORTS[k] + "</option>";
-        }).join("") + "</select></label>" +
+      html += '<div class="wl-tool"><div class="wl-so">Sort<div class="wl-dd"><button type="button" class="wl-ddb" data-dd aria-haspopup="listbox" aria-expanded="false">' + SORTS[sortBy] + '</button><ul class="wl-ddl" role="listbox" aria-label="Sort" hidden>' + Object.keys(SORTS).map(function (k) {
+          return '<li role="option" tabindex="-1" data-k="' + k + '" aria-selected="' + (k === sortBy) + '">' + SORTS[k] + "</li>";
+        }).join("") + "</ul></div></div>" +
         '<label class="wl-sw"><input class="wl-s" type="checkbox" role="switch" data-stock' + (stockOnly ? " checked" : "") + ">In Stock Only</label>" +
         '<span class="pvb-wl-muted" data-total>' + pieces(list.items.length) + "</span>" +
         '<button class="pvb-wl-btn" data-all>Add All to Cart</button></div>' +
@@ -314,7 +323,7 @@
     card.classList.remove("is-loading");
     var btn = card.querySelector(".wl-add");
     if (!p) {
-      card.querySelector(".pvb-wl-ptitle").textContent = "No longer available";
+      card.querySelector(".pvb-wl-ptitle").textContent = "This piece is no longer available";
       card.setAttribute("data-ok", "0");
       btn.textContent = "Out of Stock";
       return;
@@ -498,15 +507,51 @@
     }, { passive: true });
   });
 
+  // Sort listbox: button + popover, arrows / Enter / Esc
+  function ddOpen(open, focus) {
+    var b = root.querySelector("[data-dd]");
+    if (!b) return;
+    var l = b.nextSibling;
+    l.hidden = !open;
+    b.setAttribute("aria-expanded", open);
+    if (open) l.querySelector('[aria-selected="true"]').focus();
+    else if (focus) b.focus();
+  }
+  function ddPick(o) {
+    sortBy = o.getAttribute("data-k");
+    ddOpen(false, true);
+    applyView();
+    var b = root.querySelector("[data-dd]");
+    b.textContent = SORTS[sortBy];
+    [].forEach.call(b.nextSibling.children, function (x) { x.setAttribute("aria-selected", x === o); });
+  }
+  root.addEventListener("keydown", function (e) {
+    var o = e.target.closest && e.target.closest("[role=option]");
+    if (e.target.hasAttribute && e.target.hasAttribute("data-dd") && (e.key === "ArrowDown" || e.key === "ArrowUp")) { e.preventDefault(); ddOpen(true); return; }
+    if (!o) return;
+    var k = e.key;
+    if (k === "ArrowDown" || k === "ArrowUp") { e.preventDefault(); var n = k === "ArrowDown" ? o.nextSibling : o.previousSibling; if (n) n.focus(); }
+    else if (k === "Enter" || k === " ") { e.preventDefault(); ddPick(o); }
+    else if (k === "Escape") { e.preventDefault(); ddOpen(false, true); }
+    else if (k === "Tab") ddOpen(false);
+  });
+  document.addEventListener("click", function (e) {
+    var o = e.target.closest("[role=option]");
+    if (o && root.contains(o)) return ddPick(o);
+    var b = root.querySelector("[data-dd]");
+    if (!b) return;
+    if (e.target.closest("[data-dd]") === b) ddOpen(b.nextSibling.hidden);
+    else ddOpen(false);
+  });
+
   root.addEventListener("change", function (e) {
-    if (e.target.hasAttribute("data-sort")) { sortBy = e.target.value; applyView(); }
     if (e.target.hasAttribute("data-stock")) { stockOnly = e.target.checked; applyView(true); }
   });
 
   // Internals for wishlist-extra.js
   window.__pvbWl = {
     root: root, loggedIn: loggedIn, shopRoot: shopRoot, products: products,
-    esc: esc, api: api, money: money, fetchProduct: fetchProduct, variantOf: variantOf, imgUrl: imgUrl,
+    esc: esc, api: api, money: money, fetchProduct: fetchProduct, variantOf: variantOf, imgUrl: imgUrl, imgSrc: imgSrc,
     addToCart: addToCart, findList: findList, currentListId: currentListId, fillCard: fillCard,
     total: total, note: note, guestKey: GUEST_KEY, lists: function () { return lists; }, max: function () { return data.maxLists; },
     pieces: pieces, share: share, renderList: renderList, go: go, extra: extra,

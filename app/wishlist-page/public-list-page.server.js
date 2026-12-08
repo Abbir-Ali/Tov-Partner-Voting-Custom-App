@@ -87,6 +87,10 @@ function sized(src) {
 const ROOT_ASSIGN = "{%- assign pvb_r = routes.root_url | append: '/' | replace: '//', '/' -%}";
 
 function card(v) {
+  if (!v) {
+    return '<div class="pvb-wl-item"><div class="pvb-wl-img"></div>' +
+      '<p class="pvb-wl-ptitle">This piece is no longer available</p></div>';
+  }
   const vid = numericId(v.variantId);
   const url = `{{ pvb_r }}products/${esc(v.handle)}?variant=${vid}`;
   const variant = v.variantTitle && v.variantTitle !== "Default Title" ? v.variantTitle : "";
@@ -109,8 +113,8 @@ function cta() {
 }
 
 /**
- * @param {{ list: {ownerFirstName: string, name: string}, variants: Array<Object> }} args
- *   variants: active products only, in list order (from fetchVariants)
+ * @param {{ list: {ownerFirstName: string, name: string}, variants: Array<Object|null> }} args
+ *   variants: in list order (from fetchVariants); null = no longer available
  * @returns {string} Liquid body
  */
 export function buildPublicListPage({ list, variants }) {
