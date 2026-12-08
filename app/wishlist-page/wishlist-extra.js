@@ -327,8 +327,8 @@
         W.api("wishlist/list", "POST", { name: name });
       call.then(function (d) {
         if (!d.ok || (!list && !(d.data && d.data.list))) {
-          w.querySelector(".wl-err").textContent = d.error === "LIST_NAME_TAKEN" ? "You already have a list with that name." :
-            d.error === "LIST_LIMIT" ? "You have reached the list limit." : "Use 1 to 40 characters.";
+          w.querySelector(".wl-err").textContent = { LIST_NAME_TAKEN: "You already have a list with that name.", LIST_LIMIT: "You have reached the list limit.",
+            INVALID_NAME: "Use 1 to 40 characters." }[d.error] || "Could not save the list. Try again.";
           return retry();
         }
         var l = list || { id: d.data.list.id, name: d.data.list.name, items: [] };

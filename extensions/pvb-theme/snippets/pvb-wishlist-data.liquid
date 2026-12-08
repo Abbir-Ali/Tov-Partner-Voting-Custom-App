@@ -11,7 +11,8 @@
 <script type="application/json" id="pvb-wishlist-data">
 {
   "loggedIn": {{ is_logged_in | json }},
-  "maxItems": {{ config_raw.wishlistMaxItems | default: 200 }}
+  "maxItems": {{ config_raw.wishlistMaxItems | default: 200 }},
+  "maxLists": {{ config_raw.wishlistMaxLists | default: 10 }}
 }
 </script>
 {% render 'pvb-wishlist-items' %}

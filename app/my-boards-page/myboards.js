@@ -99,9 +99,23 @@
     } else if (!boards.length) {
       body = '<div class="mb-box"><p>No boards yet. Share your saved pieces to get a second opinion.</p><a class="mb-btn mb-ghost" href="' + shopRoot + 'apps/board/wishlist">Back to Your Wishlist</a></div>';
     } else {
-      body = '<div class="mb-grid">' + boards.map(card).join("") + "</div>";
+      body = (boards.length > 6 ? '<input class="mb-q" type="search" data-q placeholder="Search by board or partner" aria-label="Search boards" maxlength="60">' : "") +
+        '<div class="mb-grid" data-grid></div>';
     }
     root.innerHTML = head + body;
+    if (root.querySelector("[data-grid]")) fill("");
+  }
+
+  // Board cards that match the search (board name or partner first name)
+  function fill(text) {
+    var q = text.trim();
+    var low = q.toLowerCase();
+    var rows = boards.map(function (b, i) { return [b, i]; }).filter(function (r) {
+      return !low || String(r[0].name || "").toLowerCase().indexOf(low) > -1 ||
+        (r[0].voterNames || []).join(" ").toLowerCase().indexOf(low) > -1;
+    });
+    root.querySelector("[data-grid]").innerHTML = rows.length ? rows.map(function (r) { return card(r[0], r[1]); }).join("") :
+      '<p class="mb-none">No boards match "' + esc(q) + '".</p>';
   }
 
   var timer;
@@ -141,6 +155,10 @@
     if (window.__pvbShare) return open();
     pvb.loadAsset("share").then(open, function () { note("Something went wrong. Try again in a moment."); });
   }
+
+  root.addEventListener("input", function (e) {
+    if (e.target.hasAttribute("data-q")) fill(e.target.value);
+  });
 
   root.addEventListener("click", function (e) {
     var t = e.target.closest("button");

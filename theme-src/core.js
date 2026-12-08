@@ -322,6 +322,9 @@
     if (e.detail && e.detail.action) toast('Something went wrong. Try again.', undefined, { variant: 'error' });
   });
 
+  // Back or Forward restored this page from memory: reload so removed pieces never show again
+  window.addEventListener('pageshow', function (e) { if (e.persisted) location.reload(); });
+
   // Start loading the picker, server lazy chunk and toast (heart hover/focus/tap)
   function warm() {
     var srv = storageMode === 'server' && window.__pvb._server;
