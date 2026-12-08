@@ -1571,3 +1571,11 @@ Account: abbirali113@gmail.com (dev store). Undo every change; clear the cart at
 - Drawer: open "Your Board" with several pieces. While product data loads: at most 6 card-shaped skeletons (image block + 2 lines, shimmer, none with `prefers-reduced-motion`), header shows "N pieces" at once with a grey bar instead of the total, footer buttons visible but disabled. After load: real cards, total shown, buttons enabled. To slow it down in the pane: `window.__pvb.fetchProduct = () => new Promise(()=>{}); window.dispatchEvent(new Event('pvb:saved'))`.
 - Wishlist page: a loading card shows an image block (same ratio), a title bar (~70%), a price bar (~30%), and keeps the loaded card height (quantity/Add to Cart/Move to List/Remove are hidden but keep their space). To slow it down: delay `/products/<handle>.js` requests in `window.fetch`, clear `__pvbWl.products`, call `__pvbWl.renderList(__pvbWl.lists()[0])`.
 - Note: the storefront hides empty `div`s (`div:empty`), so skeleton blocks set `display` explicitly.
+
+## Task 74d checks (cards load in one request)
+
+- Endpoint: `GET /apps/board/api/wishlist/cards?v=<variantId,...>&country=US` (app proxy, no login needed). Returns `{ok:true,cards:[{v,h,t,vt,i,p,c,a,n,f}|{v,gone:1}]}`; prices in cents for the shopper's country (Admin `contextualPricing`, base price fallback). Max 120 ids per call.
+- Wishlist page (abbirali113, 44 pieces): Network panel shows 2 `wishlist/cards` calls on a cold load (first 24 pieces, then the rest) and no `/products/*.js` calls. Warm reload, Load More and list tab switch make 0 card calls (sessionStorage `pvb:cards:v1`, 10 min, shared with the drawer).
+- Cards: Portia Blue shows the blue lamp, "Blue" variant line, $125.10 / $139.00 as on the product page. Galli piece (missing handle) still shows. Select Variant opens the modal after loading the full product on demand.
+- Drawer: opens with 0 extra requests after the wishlist page; cold, one `wishlist/cards` call.
+- Failure: block the cards request (DevTools); cards show "Could not load this piece" with Try Again.

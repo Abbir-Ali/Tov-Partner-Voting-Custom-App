@@ -101,6 +101,37 @@
     }
   }
 
+  // ─── Card data ────────────────────────────────────────────────────────────
+  var CARDS_KEY = 'pvb:cards:v1';
+  var CARDS_TTL = 10 * 60 * 1000;
+  var cards = {}, cardsTs = Date.now();
+  try {
+    var stored = JSON.parse(sessionStorage.getItem(CARDS_KEY) || '{}');
+    if (stored.ts && Date.now() - stored.ts < CARDS_TTL) { cards = stored.cards || {}; cardsTs = stored.ts; }
+  } catch (e) { /* ignore */ }
+
+  // One request per 120 pieces, all at once; resolves true when every chunk worked
+  function loadCards(items) {
+    if (!items.length) return Promise.resolve(true);
+    var ids = items.map(function (i) { return i.variantId; });
+    var root = (window.Shopify && window.Shopify.routes && window.Shopify.routes.root) || '/';
+    var country = (window.Shopify && window.Shopify.country) || '';
+    var jobs = [];
+    while (ids.length) {
+      jobs.push(fetch(root + 'apps/board/api/wishlist/cards?v=' + ids.splice(0, 120).join(',') + (country ? '&country=' + encodeURIComponent(country) : ''), { headers: { Accept: 'application/json' } })
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          if (!d || !d.ok) return false;
+          d.cards.forEach(function (c) { cards[c.v] = c; });
+          return true;
+        }, function () { return false; }));
+    }
+    return Promise.all(jobs).then(function (r) {
+      try { sessionStorage.setItem(CARDS_KEY, JSON.stringify({ ts: cardsTs, cards: cards })); } catch (e) { /* ignore */ }
+      return r.every(Boolean);
+    });
+  }
+
   // ─── Render Items ─────────────────────────────────────────────────────────
   function renderItems() {
     var items = pvb.getItems();
@@ -125,20 +156,28 @@
       return;
     }
 
-    showSkeletons(count);
-    updateSubline(true);
-    setBusy(true);
-
     var thisRender = ++renderGeneration;
 
-    var fetchPromises = items.map(function (item) {
-      return pvb.fetchProduct(item.handle).then(function (product) {
-        return { item: item, product: product };
-      });
-    });
+    // Card data (title, variant, image, shopper price) comes from one server request,
+    // kept for the session; cached pieces paint at once with no skeleton.
+    var need = items.filter(function (i) { return !cards[i.variantId]; });
+    if (need.length) {
+      showSkeletons(count);
+      updateSubline(true);
+      setBusy(true);
+    }
 
-    Promise.all(fetchPromises).then(function (results) {
+    loadCards(need).then(function (ok) {
       if (thisRender !== renderGeneration) return;
+      if (!ok) {
+        if (itemsList) {
+          itemsList.innerHTML = '<li class="pvb-item pvb-item-gone pvb-item-err"><div class="pvb-item-details"><p class="pvb-item-title">Could not load your pieces</p></div>' +
+            '<button type="button" class="pvb-item-heart pvb-item-remove pvb-item-retry">Try Again</button></li>';
+        }
+        setBusy(false);
+        return;
+      }
+      var results = items.map(function (item) { return { item: item, product: cards[item.variantId] }; });
 
       var fragment = document.createDocumentFragment();
       currentPrices = {};
@@ -147,7 +186,7 @@
         var item = result.item;
         var product = result.product;
 
-        if (!product) {
+        if (!product || product.gone) {
           var gone = document.createElement('li');
           gone.className = 'pvb-item pvb-item-gone';
           gone.dataset.variantId = item.variantId;
@@ -158,19 +197,10 @@
           return;
         }
 
-        var variant = pvb.findVariant(product, item.variantId);
-        if (!variant) {
-          variant = { title: '', price: product.price };
-        }
-
+        var variant = { title: product.vt, price: product.p };
         currentPrices[item.variantId] = variant.price;
-
-        var imgUrl = '';
-        if (variant.featured_image && variant.featured_image.src) {
-          imgUrl = variant.featured_image.src;
-        } else if (product.featured_image) {
-          imgUrl = product.featured_image;
-        }
+        var imgUrl = product.i;
+        product = { title: product.t };
 
         var li = document.createElement('li');
         li.className = 'pvb-item';
@@ -362,6 +392,7 @@
 
   if (itemsList) {
     itemsList.addEventListener('click', function (e) {
+      if (e.target.closest('.pvb-item-retry')) { renderItems(); return; }
       var heartBtn = e.target.closest('.pvb-item-heart');
       if (heartBtn) {
         var variantId = heartBtn.dataset.variantId;

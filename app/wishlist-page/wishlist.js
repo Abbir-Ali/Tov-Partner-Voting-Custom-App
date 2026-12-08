@@ -19,7 +19,6 @@
   }
 
   var GUEST_KEY = "pvb:board:v1";
-  var BATCH = 6;
   var shopRoot = (window.Shopify && window.Shopify.routes && window.Shopify.routes.root) || "/";
   var loggedIn = !!data.loggedIn;
   var lists = loggedIn ? data.lists || [] : [guestList()];
@@ -106,15 +105,65 @@
     return pending[handle];
   }
 
-  // Fetch in batches of BATCH so a long list does not flood the network
-  function fetchAll(handles, onEach) {
-    var queue = handles.slice();
-    function next() {
-      var batch = queue.splice(0, BATCH);
-      if (!batch.length) return Promise.resolve();
-      return Promise.all(batch.map(function (h) { return fetchProduct(h).then(function (p) { onEach(h, p); }); })).then(next);
-    }
-    return next();
+  // Card data comes from the server in one request per chunk (title, variant, image, shopper price)
+  // Shared with the drawer (sessionStorage, 10 min) so a second visit paints at once
+  var cardData = {}, cardsTs = Date.now();
+  var liteCache = {};
+  try {
+    var stored = JSON.parse(sessionStorage.getItem("pvb:cards:v1") || "{}");
+    if (stored.ts && Date.now() - stored.ts < 600000) { cardData = stored.cards || {}; cardsTs = stored.ts; }
+  } catch (e) { /* ignore */ }
+
+  function lite(c) {
+    if (liteCache[c.v]) return liteCache[c.v];
+    var v = { id: c.v, title: c.vt || "Default Title", price: c.p, compare_at_price: c.c, available: c.a, featured_image: { src: c.i } };
+    var vs = [v];
+    if (c.f && String(c.f) !== String(c.v)) vs.unshift({ id: c.f });
+    while (vs.length < c.n) vs.push({ id: 0 });
+    return (liteCache[c.v] = { handle: c.h, title: c.t, featured_image: c.i, price: c.p, compare_at_price: c.c, variants: vs });
+  }
+
+  // Product for a card: the server card first, else the full product loaded on demand
+  function pOf(handle, vid) {
+    var c = cardData[vid];
+    return c ? (c.gone ? null : lite(c)) : products[handle];
+  }
+
+  function loadCards(list) {
+    root.querySelectorAll(".pvb-wl-item.is-loading").forEach(function (c) {
+      if (cardData[c.getAttribute("data-vid")]) fillCard(c);
+    });
+    var ids = list.items.map(function (it) { return String(it.variantId); }).filter(function (id) { return !cardData[id]; });
+    if (!ids.length) return Promise.resolve();
+    // First page (newest) goes alone, then the rest, so the visible cards paint first
+    var first = list.items.slice(-lim).map(function (it) { return String(it.variantId); });
+    var chunks = [ids.filter(function (id) { return first.indexOf(id) > -1; })];
+    var rest = ids.filter(function (id) { return first.indexOf(id) < 0; });
+    while (rest.length) chunks.push(rest.splice(0, 120));
+    var country = (window.Shopify && window.Shopify.country) || "";
+    var done = function () {
+      try { sessionStorage.setItem("pvb:cards:v1", JSON.stringify({ ts: cardsTs, cards: cardData })); } catch (e) { /* ignore */ }
+    };
+    return Promise.all(chunks.filter(function (c) { return c.length; }).map(function (c) {
+      return api("wishlist/cards?v=" + c.join(",") + (country ? "&country=" + encodeURIComponent(country) : "")).then(function (d) {
+        var ok = d && d.ok;
+        c.forEach(function (id) {
+          if (ok) { var hit = d.cards.filter(function (x) { return x.v === id; })[0]; if (hit) cardData[id] = hit; }
+          var card = root.querySelector('.pvb-wl-item[data-vid="' + id + '"]');
+          if (!card) return;
+          if (ok) fillCard(card);
+          else cardFailed(card);
+        });
+        done();
+      });
+    }));
+  }
+
+  // Failed request: no blank card, a clear line with Try Again
+  function cardFailed(card) {
+    card.classList.remove("is-loading");
+    card.querySelector(".pvb-wl-ptitle").textContent = "Could not load this piece";
+    card.querySelector(".pvb-wl-var").innerHTML = '<button class="wl-change" data-retry>Try Again</button>';
   }
 
   function variantOf(p, vid) {
@@ -271,11 +320,7 @@
     root.innerHTML = html;
     var cur = root.querySelector(".wl-tab[aria-current]");
     if (cur) cur.scrollIntoView({ inline: "center", block: "nearest" });
-    fetchAll(list.items.map(function (it) { return it.handle; }), function (h) {
-      root.querySelectorAll(".pvb-wl-item").forEach(function (c) {
-        if (c.getAttribute("data-handle") === h) fillCard(c);
-      });
-    }).then(function () { total(list); applyView(); });
+    loadCards(list).then(function () { total(list); applyView(); });
     applyView();
   }
 
@@ -311,7 +356,7 @@
   function total(list) {
     var sum = 0;
     list.items.forEach(function (it) {
-      var v = variantOf(products[it.handle], it.variantId);
+      var v = variantOf(pOf(it.handle, it.variantId), it.variantId);
       if (v && v.available) sum += v.price;
     });
     root.querySelectorAll("[data-total]").forEach(function (el) {
@@ -320,7 +365,7 @@
   }
 
   function fillCard(card) {
-    var p = products[card.getAttribute("data-handle")];
+    var p = pOf(card.getAttribute("data-handle"), card.getAttribute("data-vid"));
     var v = variantOf(p, card.getAttribute("data-vid"));
     card.classList.remove("is-loading");
     var btn = card.querySelector(".wl-add");
@@ -393,7 +438,7 @@
   // Same picker as the storefront hearts (pvb-list-picker.js via core)
   function openLists(btn) {
     var card = btn.closest(".pvb-wl-item");
-    var p = products[card.getAttribute("data-handle")];
+    var p = pOf(card.getAttribute("data-handle"), card.getAttribute("data-vid"));
     var v = variantOf(p, card.getAttribute("data-vid"));
     var list = findList(currentListId());
     var it = list && list.items.filter(function (x) { return String(x.variantId) === card.getAttribute("data-vid"); })[0];
@@ -472,6 +517,7 @@
     var list = findList(currentListId());
     if (t.hasAttribute("data-open")) { if (t.getAttribute("data-open") !== currentListId()) go(t.getAttribute("data-open")); }
     else if (t.hasAttribute("data-more")) { lim += PAGE; applyView(); }
+    else if (t.hasAttribute("data-retry")) renderList(findList(currentListId()));
     else if (t.hasAttribute("data-ar")) root.querySelector("[data-tabs]").scrollBy({ left: 260 * t.getAttribute("data-ar"), behavior: "smooth" });
     else if (t.hasAttribute("data-pick")) use(share, function (S) { S.pick(); });
     else if (t.hasAttribute("data-new")) { if (full()) use(share, function (S) { S.limit(); }); else use(extra, function (X) { X.edit(); }); }
@@ -552,7 +598,7 @@
 
   // Internals for wishlist-extra.js
   window.__pvbWl = {
-    root: root, loggedIn: loggedIn, shopRoot: shopRoot, products: products,
+    root: root, loggedIn: loggedIn, shopRoot: shopRoot, products: products, pOf: pOf,
     esc: esc, api: api, money: money, fetchProduct: fetchProduct, variantOf: variantOf, imgUrl: imgUrl, imgSrc: imgSrc,
     addToCart: addToCart, findList: findList, currentListId: currentListId, fillCard: fillCard,
     total: total, note: note, guestKey: GUEST_KEY, lists: function () { return lists; }, max: function () { return data.maxLists; },
