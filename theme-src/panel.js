@@ -26,6 +26,7 @@
   var sublineCount = q('.pvb-subline-count');
   var sublineTotal = q('.pvb-subline-total');
   var cartBtn = q('.pvb-cart-btn');
+  var footer = q('.pvb-drawer-footer');
   var cartError = q('.pvb-cart-error');
   var shareBtn = q('.pvb-share-btn');
   var shareError = q('.pvb-share-error');
@@ -70,9 +71,10 @@
     var count = items.length;
     var total = 0;
 
-    var sublineWrap = q('.pvb-subline');
+    var sublineWrap = q('.pvb-drawer-subline');
     if (sublineWrap) sublineWrap.hidden = count === 0;
 
+    if (!count) currentPrices = {};
     items.forEach(function (item) {
       if (currentPrices[item.variantId]) {
         total += currentPrices[item.variantId];
@@ -97,6 +99,7 @@
     pill.setAttribute('aria-expanded', overlay.dataset.open === 'true' ? 'true' : 'false');
 
     if (emptyState) emptyState.dataset.visible = count === 0 ? 'true' : 'false';
+    if (footer) footer.hidden = count === 0;
     if (cartBtn) cartBtn.hidden = count === 0;
     if (shareBtn) shareBtn.hidden = count === 0;
     if (cartError) cartError.dataset.visible = 'false';

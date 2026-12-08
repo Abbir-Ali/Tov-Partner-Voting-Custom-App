@@ -28,6 +28,8 @@
   // Variants confirmed via Select Variant this visit; scroll of View B before View C
   var CHOSEN_KEY = "pvb:wl-chosen";
   var chosen = {};
+  var unpicked = {};
+  try { unpicked = JSON.parse(localStorage.getItem("pvb:unpicked") || "{}") || {}; } catch (e) { /* ignore */ }
   try { chosen = JSON.parse(sessionStorage.getItem(CHOSEN_KEY) || "{}") || {}; } catch (e) { chosen = {}; }
   var scrollB = 0;
   // Toolbar state: sort key (i = recently added, p/P = price up/down, n = name), in-stock filter
@@ -339,8 +341,8 @@
     var cmp = v ? v.compare_at_price : p.compare_at_price;
     card.querySelector(".pvb-wl-price").innerHTML = esc(money(price)) + (cmp > price ? " <s>" + esc(money(cmp)) + "</s>" : "");
     var ok = !!(v && v.available);
-    // Several variants: choose first (the saved one is preselected)
-    var pick = multi && !chosen[currentListId() + ":" + card.getAttribute("data-vid")];
+    // Several variants: only a variant saved from a collection heart (default pick, this device) asks to choose
+    var pick = multi && unpicked[card.getAttribute("data-vid")] && !chosen[currentListId() + ":" + card.getAttribute("data-vid")];
     btn.disabled = !ok && !pick;
     btn.textContent = pick ? "Select Variant" : ok ? "Add to Cart" : "Out of Stock";
     btn.toggleAttribute("data-select", pick);

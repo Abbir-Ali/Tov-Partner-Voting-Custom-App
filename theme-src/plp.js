@@ -128,6 +128,12 @@
           if (vid ? String(p.variants[i].id) === vid : p.variants[i].available) { v = p.variants[i]; break; }
         }
         v = v || p.variants[0];
+        // A collection save takes a default variant; the wishlist page asks to confirm it
+        try {
+          var u = JSON.parse(localStorage.getItem('pvb:unpicked') || '{}');
+          u[v.id] = 1;
+          localStorage.setItem('pvb:unpicked', JSON.stringify(u));
+        } catch (e) { /* ignore */ }
         return { variantId: String(v.id), productId: String(p.id), variantTitle: v.title !== 'Default Title' ? v.title : '' };
       });
     }

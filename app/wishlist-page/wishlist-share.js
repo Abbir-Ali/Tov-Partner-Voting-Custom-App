@@ -60,7 +60,7 @@
   }
 
   function remove(list) {
-    confirmed("Delete " + list.name + "?", "The " + W.pieces(list.items.length) + " in it will be removed. This can't be undone.", "Delete List",
+    confirmed("Delete " + list.name + "?", (list.items.length ? "The " + W.pieces(list.items.length) + " in it will be removed." : "This list is empty.") + " This can't be undone.", "Delete List",
       function () {
         return W.api("wishlist/list", "DELETE", { id: list.id }).then(function (d) {
           if (d.ok) W.dropList(list.id);
