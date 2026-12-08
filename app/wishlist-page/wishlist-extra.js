@@ -142,12 +142,18 @@
     });
   }
 
+  // The full product (all variants and options) is loaded on demand
   function select(card, origin) {
+    if (document.querySelector(".pvb-wx")) return;
+    W.fetchProduct(card.getAttribute("data-handle")).then(function (p) {
+      if (p && !document.querySelector(".pvb-wx")) openSelect(card, origin, p);
+    });
+  }
+
+  function openSelect(card, origin, p) {
     var list = W.findList(W.currentListId());
-    var handle = card.getAttribute("data-handle");
     var vid = card.getAttribute("data-vid");
-    var p = W.products[handle];
-    if (!list || !p || document.querySelector(".pvb-wx")) return;
+    if (!list) return;
     var sel = optsOf(W.variantOf(p, vid) || p.variants[0]);
     var picked = bySel(p, sel);
     var change = !!(origin && origin.classList.contains("wl-change"));
