@@ -2621,3 +2621,5 @@
 .pvb-drawer-subline{margin-right:4px}
 .pvb-drawer-wl{display:inline-flex;align-items:center;min-height:32px;padding:0 14px;border:1px solid var(--d-line);border-radius:999px;background:var(--d-s);text-decoration:none;font-size:12px}
 .pvb-drawer-wl:hover{background:var(--d-bg)}
+
+.pvb-drawer-footer[hidden],.pvb-drawer-subline[hidden]{display:none}

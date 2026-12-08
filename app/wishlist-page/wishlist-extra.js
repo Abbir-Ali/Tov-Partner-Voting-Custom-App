@@ -75,7 +75,7 @@
             t[idx] = val;
             var iv = bySel(p, t) || p.variants.filter(function (v) { return optsOf(v)[idx] === val; })[0];
             var u = W.imgUrl(p, iv);
-            pic = u ? '<img src="' + esc(u) + '" alt="" loading="lazy">' : "";
+            pic = u ? '<img src="' + esc(u) + '" alt="">' : "";
           }
           return '<button type="button" class="pvb-wx-p' + (na ? " is-na" : "") + '" data-o="' + idx + '" data-v="' + esc(val) +
             '" aria-pressed="' + on + '">' + pic + "<span>" + esc(val) + "</span>" + (na ? '<span class="wl-sr"> (sold out)</span>' : "") + "</button>";
@@ -161,6 +161,11 @@
       '<div class="wl-actions"><button type="button" class="pvb-wl-btn pvb-wl-ghost" data-x>Cancel</button>' +
       '<button type="button" class="pvb-wl-btn" data-done>' + (change ? "Save" : "Add to Cart") + '</button></div></div>';
     document.body.appendChild(wrap);
+    // A tile image that fails to load falls back to the product image, once
+    wrap.addEventListener("error", function (e) {
+      var i = e.target;
+      if (i.tagName === "IMG" && !i.dataset.f) { i.dataset.f = 1; i.src = W.imgUrl(p, null); }
+    }, true);
 
     var close = function () {
       wrap.remove();
