@@ -1579,3 +1579,10 @@ Account: abbirali113@gmail.com (dev store). Undo every change; clear the cart at
 - Cards: Portia Blue shows the blue lamp, "Blue" variant line, $125.10 / $139.00 as on the product page. Galli piece (missing handle) still shows. Select Variant opens the modal after loading the full product on demand.
 - Drawer: opens with 0 extra requests after the wishlist page; cold, one `wishlist/cards` call.
 - Failure: block the cards request (DevTools); cards show "Could not load this piece" with Try Again.
+
+## Task 75a checks (first cards in the page, size cleanup)
+
+- Wishlist page cold load (abbirali113, 44 pieces): `#pvb-wl-data` holds a `cards` array (newest 24 pieces of the open list). Network panel: no `wishlist/cards` call for those 24; one call for the other 20 pieces. On a multi-market store (`data-multi="1"` on `.pvb-wl`) one extra `wishlist/cards` call re-prices the first 24 for the shopper's country.
+- Warm reload, Load More, list tab switch and drawer open: 0 card calls.
+- Select Variant modal and product view still load `/products/<handle>.js` on demand (now from the extra chunk).
+- Results page, single and group board: `npm run test:vote` passes (7) and rows look as before.

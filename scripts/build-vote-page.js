@@ -12,7 +12,7 @@
 /* global Buffer, process */
 
 import * as esbuild from "esbuild";
-import { writeFileSync, mkdirSync } from "fs";
+import { writeFileSync, readFileSync, mkdirSync } from "fs";
 import { createHash } from "crypto";
 import { fileURLToPath } from "url";
 import { dirname, join } from "path";
@@ -28,14 +28,14 @@ const VOTE_SIZE_WARN = 36000; // 36 KB
 
 const RESULTS_PAGE_DIR = join(ROOT, "app", "results-page");
 const RESULTS_DIST_DIR = join(RESULTS_PAGE_DIR, "dist");
-const RESULTS_SIZE_LIMIT = 32000; // 32 KB (step 9 needs room; warn at 29 KB)
+const RESULTS_SIZE_LIMIT = 29500; // lowered from 32,000 in T75a (measured 29,462)
 
 const WISHLIST_PAGE_DIR = join(ROOT, "app", "wishlist-page");
 const WISHLIST_DIST_DIR = join(WISHLIST_PAGE_DIR, "dist");
-const WISHLIST_JS_LIMIT = 19000; // page JS budget (H12c2)
-const WISHLIST_SIZE_LIMIT = 31700; // JS + CSS
+const WISHLIST_JS_LIMIT = 18900; // page JS budget (H12c2)
+const WISHLIST_SIZE_LIMIT = 31600; // JS + CSS
 // Lazy chunk (Select Variant popup + product view), served from /apps/board/wishlist/extra.js
-const WISHLIST_EXTRA_LIMIT = 16100;
+const WISHLIST_EXTRA_LIMIT = 16200;
 // Lazy chunk (public lists + share sheet), served from /apps/board/wishlist/share.js
 const WISHLIST_SHARE_LIMIT = 5800;
 
@@ -125,6 +125,8 @@ async function buildChunk(name, limit) {
     write: false,
     format: "iife",
     target: ["es2020"],
+    // .css imports become minified strings (readable source, smaller output)
+    plugins: [{ name: "mincss", setup(b) { b.onLoad({ filter: /\.css$/ }, (a) => ({ contents: esbuild.transformSync(readFileSync(a.path, "utf8"), { loader: "css", minify: true }).code, loader: "text" })); } }],
   });
   const code = result.outputFiles[0].text;
   const size = Buffer.byteLength(code, "utf8");

@@ -38,6 +38,7 @@ import { WISHLIST_EXTRA_JS, WISHLIST_EXTRA_VERSION } from "../wishlist-page/dist
 import { WISHLIST_SHARE_JS, WISHLIST_SHARE_VERSION } from "../wishlist-page/dist/wishlist-share-assets.server.js";
 import { MYBOARDS_JS, MYBOARDS_CSS } from "../my-boards-page/dist/myboards-assets.server.js";
 import { getWishlist } from "../models/wishlist.server.js";
+import { fetchCards } from "../services/cards.server.js";
 import { listCustomerBoards } from "../models/board.server.js";
 import { getPublicList } from "../models/public-list.server.js";
 import { cachedPublicPage } from "../lib/public-page-cache.server.js";
@@ -476,11 +477,24 @@ async function buildWishlistPage({ url, admin, shopName, maxLists, browse }) {
     lists = [{ id: "default", name: "My Wishlist", items: [] }];
   }
 
-  const dataBase64 = encodeDataAsBase64({ loggedIn: !!customerId, shopName, lists, maxLists, browse, extraV: WISHLIST_EXTRA_VERSION, shareV: WISHLIST_SHARE_VERSION });
+  // Cards for the newest 24 pieces of the open list ride in the page (no extra round trip).
+  // Priced without a country (shop base price); the page refreshes only on multi-market stores.
+  let cards = [];
+  const open = lists.find((l) => l.id === url.searchParams.get("list")) || lists[0];
+  if (admin && open && open.items.length) {
+    try {
+      const ids = open.items.slice(-24).map((i) => String(i.variantId));
+      cards = (await fetchCards(admin, ids, "")).filter((c) => c && c.v);
+    } catch {
+      log.warn("proxy.wishlist_cards", { code: "UPSTREAM" });
+    }
+  }
+
+  const dataBase64 = encodeDataAsBase64({ loggedIn: !!customerId, shopName, lists, cards, maxLists, browse, extraV: WISHLIST_EXTRA_VERSION, shareV: WISHLIST_SHARE_VERSION });
 
   return `<meta name="robots" content="noindex,nofollow">
 {% raw %}<style>${WISHLIST_CSS}</style>{% endraw %}
-<div class="pvb-wl" data-first-name="{{ customer.first_name | escape }}" data-shop="{{ shop.name | escape }}"><p>Loading your wishlist…</p></div>
+<div class="pvb-wl" data-first-name="{{ customer.first_name | escape }}" data-shop="{{ shop.name | escape }}" data-country="{{ localization.country.iso_code | escape }}" data-multi="{% if localization.available_countries.size > 1 %}1{% endif %}"><p>Loading your wishlist…</p></div>
 <script type="application/json" id="pvb-wl-data" data-encoding="base64">${dataBase64}</script>
 {% raw %}<script>${WISHLIST_JS}</script>{% endraw %}`;
 }
