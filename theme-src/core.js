@@ -13,7 +13,6 @@
   var SHARES_KEY = 'pvb:shares:v1';
   var MY_BOARDS_CACHE_KEY = 'pvb:my-boards:v1';
   var SESSION_SHARES_KEY = 'pvb:session-shares';
-  var SHARE_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
   var board = { items: [] };
   var maxItems = 200;
   var inMemoryOnly = false;
@@ -408,27 +407,6 @@
     } catch (e) { /* ignore */ }
   }
 
-  // Age out old entries from share history (>30 days)
-  function ageOutOldShares() {
-    try {
-      var raw = localStorage.getItem(SHARES_KEY);
-      if (!raw) return;
-      var history = JSON.parse(raw);
-      if (!Array.isArray(history)) return;
-      var now = Date.now();
-      var fresh = history.filter(function (e) {
-        return e && e.sharedAt && (now - e.sharedAt) < SHARE_MAX_AGE_MS;
-      });
-      if (fresh.length !== history.length) {
-        if (fresh.length > 0) {
-          localStorage.setItem(SHARES_KEY, JSON.stringify(fresh));
-        } else {
-          localStorage.removeItem(SHARES_KEY);
-        }
-      }
-    } catch (e) { /* ignore */ }
-  }
-
   // Check config and determine mode
   var cfg = readConfig();
   if (cfg && cfg.loggedIn) {
@@ -439,8 +417,6 @@
     if (typeof cfg.maxItems === 'number' && cfg.maxItems > 0) maxItems = cfg.maxItems;
   } else {
     loadBoard();
-    // Age out old share history entries (>30 days)
-    ageOutOldShares();
     // Track shares made in this session for claim safety
     window.addEventListener('pvb:shared', function (e) {
       if (e.detail && e.detail.resultsUrl) {

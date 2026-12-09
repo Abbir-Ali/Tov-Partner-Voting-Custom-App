@@ -3,6 +3,8 @@
  * in-page product view (View C, ?list=<id>&item=<handle>).
  * Loaded on first use from /apps/board/wishlist/extra.js; uses window.__pvbWl.
  */
+import CSS from "./wishlist-extra.css";
+
 (function () {
   "use strict";
 
@@ -10,28 +12,16 @@
   var W = window.__pvbWl;
   if (!W) return;
   var esc = W.esc;
-
-  var CSS = ".pvb-wx.pvb-wx{z-index:2147483000}.pvb-wx .pvb-wx-d{max-height:90vh;overflow:auto}" +
-    ".pvb-wx-g{display:flex;flex-direction:column;gap:8px}.pvb-wx-g p{margin:0;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.045em}" +
-    ".pvb-wx-ps{display:flex;flex-wrap:wrap;gap:8px}" +
-    ".pvb-wx-p{display:flex;flex-direction:column;align-items:center;gap:6px;width:92px;padding:6px 6px 8px;border-radius:14px;border:2px solid var(--d);background:var(--s);color:var(--n);font-weight:600;font-size:12px;line-height:1.2;cursor:pointer}" +
-    ".pvb-wx-p img{width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:10px;background:var(--ph)}" +
-    ".pvb-wx-p[aria-pressed=true]{border-color:var(--a);box-shadow:0 0 0 1px var(--a)}" +
-    ".pvb-wx-p.is-na{text-decoration:line-through;opacity:.55}" +
-    ".pvb-wx-pr{font-size:15px;margin:0}.pvb-wx-pr s{color:var(--t);margin-left:6px}" +
-    ".pvb-wx :focus-visible,.pvb-wc :focus-visible{outline:2px solid var(--a);outline-offset:2px}" +
-    ".pvb-wc{display:grid;grid-template-columns:minmax(0,1fr);gap:24px}.pvb-wc>*{min-width:0}.pvb-wc-gal{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;border-radius:16px;background:var(--ph);scrollbar-width:none}.pvb-wc-gal::-webkit-scrollbar{display:none}" +
-    ".pvb-wc-gal img{flex:0 0 100%;width:100%;aspect-ratio:1/1;object-fit:cover;scroll-snap-align:start}" +
-    ".pvb-wc-m,.pvb-wc-tw{position:relative}.pvb-wc-ar{position:absolute;top:50%;width:40px;height:40px;margin-top:-20px;border:1px solid var(--d);border-radius:50%;background:var(--s);color:var(--n);font-size:20px;line-height:1;cursor:pointer;box-shadow:var(--sh)}.pvb-wc-ar[data-d=\"-1\"]{left:10px}.pvb-wc-ar[data-d=\"1\"]{right:10px}" +
-    ".pvb-wc-tw{display:flex;align-items:center;gap:6px;margin-top:8px}.pvb-wc-tw .pvb-wc-ar{position:static;flex:none;width:28px;height:28px;margin:0;font-size:16px;box-shadow:none}" +
-    ".pvb-wc-th{display:flex;gap:8px;flex:1;min-width:0;padding:3px;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,transparent,#000 14px,#000 calc(100% - 14px),transparent);mask-image:linear-gradient(90deg,transparent,#000 14px,#000 calc(100% - 14px),transparent)}.pvb-wc-th::-webkit-scrollbar{display:none}" +
-    ".pvb-wc-th button{flex:0 0 64px;height:64px;padding:0;border:2px solid transparent;border-radius:10px;overflow:hidden;background:var(--ph);cursor:pointer;scroll-snap-align:center}" +
-    ".pvb-wc-th button[aria-current=true]{border-color:var(--a)}.pvb-wc-th img{width:100%;height:100%;object-fit:cover}" +
-    ".pvb-wc-l .pvb-wl-btn{text-decoration:none}.wl-lp{min-height:44px;padding:0 16px;border:1px solid var(--d);border-radius:999px;background:var(--s);color:var(--n);font-weight:700;font-size:13px;cursor:pointer}.wl-lp::after{content:\" ▾\"}" +
-    ".pvb-wc-i{display:flex;flex-direction:column;gap:14px}.pvb-wc-i h1{font-family:'GT Ultra Fine',Georgia,serif;font-weight:400;font-size:32px;line-height:1.1;margin:0}" +
-    ".pvb-wc-l{display:flex;gap:16px;flex-wrap:wrap;align-items:center}" +
-    "@media (min-width:750px){.pvb-wc{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}" +
-    "@media (max-width:749px){.pvb-wx.pvb-wx{align-items:flex-end;padding:0}.pvb-wx .pvb-wx-d{max-width:none;border-radius:20px 20px 0 0}}";
+  var products = {};
+  // Full product (.js) loaded only when a modal or the product view needs it
+  function fetchProduct(handle) {
+    if (!handle) return Promise.resolve(null);
+    if (!(handle in products)) {
+      products[handle] = fetch(W.shopRoot + "products/" + encodeURIComponent(handle) + ".js")
+        .then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+    }
+    return products[handle];
+  }
 
   if (!document.getElementById("pvb-wx-css")) {
     var st = document.createElement("style");
@@ -145,7 +135,7 @@
   // The full product (all variants and options) is loaded on demand
   function select(card, origin) {
     if (document.querySelector(".pvb-wx")) return;
-    W.fetchProduct(card.getAttribute("data-handle")).then(function (p) {
+    fetchProduct(card.getAttribute("data-handle")).then(function (p) {
       if (p && !document.querySelector(".pvb-wx")) openSelect(card, origin, p);
     });
   }
@@ -234,7 +224,7 @@
   function view(list, handle) {
     var root = W.root;
     var item = list.items.filter(function (it) { return it.handle === handle; })[0];
-    W.fetchProduct(handle).then(function (p) {
+    fetchProduct(handle).then(function (p) {
       // Back pressed while loading: View B is already shown
       var q = new URLSearchParams(location.search);
       if (q.get("item") !== handle || W.currentListId() !== list.id) return;

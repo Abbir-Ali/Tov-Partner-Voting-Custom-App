@@ -225,14 +225,22 @@
     return null;
   }
 
+  function thumb(src) {
+    return `<div class="pvb-item-thumb">${src ? `<img src="${esc(src)}" alt="">` : ""}</div>`;
+  }
+
+  // Add to Cart button, or the Added state when the piece is already in the cart
+  function addBtn(item, inCart, quiet) {
+    return inCart ? `<span class="pvb-btn-ghost added">Added</span>`
+      : `<button class="pvb-btn-ghost pvb-add-single${quiet ? " pvb-btn-quiet" : ""}" data-variant="${item.variantId}">Add to Cart</button>`;
+  }
+
   // Build item row for single voter (legacy)
   function itemRowSingle(item, showTag, tagClass, tagText, showAddBtn, vid = doneVoters[0]?.id) {
     const verdict = getVerdict(item, vid);
     const v = item.votes || {};
     const vote = vid ? v[vid] : null;
-    const img = item.image
-      ? `<div class="pvb-item-thumb"><img src="${esc(item.image)}" alt=""></div>`
-      : `<div class="pvb-item-thumb"></div>`;
+    const img = thumb(item.image);
     const unavailClass = !item.available && verdict === "LOVE" ? " unavailable" : "";
     const waitClass = !verdict ? " waiting" : "";
     let rightHtml = "";
@@ -245,17 +253,9 @@
     // For Maybe items, show Add button or Added state (no View Cart pill)
     const inCart = cartVariants.has(String(item.variantId));
     if (showAddBtn && item.available && verdict === "MAYBE") {
-      if (inCart) {
-        actionsHtml = `<div class="pvb-item-actions"><span class="pvb-btn-ghost added">Added</span></div>`;
-      } else {
-        actionsHtml = `<div class="pvb-item-actions"><button class="pvb-btn-ghost pvb-add-single" data-variant="${item.variantId}">Add to Cart</button></div>`;
-      }
+      actionsHtml = `<div class="pvb-item-actions">${addBtn(item, inCart, false)}</div>`;
     } else if (showAddBtn && item.available) {
-      if (inCart) {
-        rightHtml += `<span class="pvb-btn-ghost added">Added</span>`;
-      } else {
-        rightHtml += `<button class="pvb-btn-ghost pvb-add-single${verdict === "PASS" ? " pvb-btn-quiet" : ""}" data-variant="${item.variantId}">Add to Cart</button>`;
-      }
+      rightHtml += addBtn(item, inCart, verdict === "PASS");
     }
     const reasonDisplay = vote ? getReasonDisplay(vote.reason, vote.reasonText, verdict) : null;
     const reasonHtml = reasonDisplay ? `<p class="pvb-item-reason">${esc(reasonDisplay)}</p>` : "";
@@ -276,9 +276,7 @@
   // Build item row for group (Everyone tab)
   function itemRowGroup(item, section, showAddBtn) {
     const v = item.votes || {};
-    const img = item.image
-      ? `<div class="pvb-item-thumb"><img src="${esc(item.image)}" alt=""></div>`
-      : `<div class="pvb-item-thumb"></div>`;
+    const img = thumb(item.image);
     const unavailClass = !item.available && section === "lovedByMost" ? " unavailable" : "";
     const passClass = section === "notForUs" ? " pass-row" : "";
 
@@ -323,17 +321,9 @@
     // For split/maybe sections, show Add button or Added state (no View Cart pill)
     const inCart = cartVariants.has(String(item.variantId));
     if (showAddBtn && item.available && (section === "split" || section === "maybe")) {
-      if (inCart) {
-        actionsHtml = `<div class="pvb-item-actions"><span class="pvb-btn-ghost added">Added</span></div>`;
-      } else {
-        actionsHtml = `<div class="pvb-item-actions"><button class="pvb-btn-ghost pvb-add-single" data-variant="${item.variantId}">Add to Cart</button></div>`;
-      }
+      actionsHtml = `<div class="pvb-item-actions">${addBtn(item, inCart, false)}</div>`;
     } else if (showAddBtn && item.available) {
-      if (inCart) {
-        rightHtml += `<span class="pvb-btn-ghost added">Added</span>`;
-      } else {
-        rightHtml += `<button class="pvb-btn-ghost pvb-add-single${section === "notForUs" ? " pvb-btn-quiet" : ""}" data-variant="${item.variantId}">Add to Cart</button>`;
-      }
+      rightHtml += addBtn(item, inCart, section === "notForUs");
     }
 
     return `<div class="pvb-item${unavailClass}${passClass}" data-id="${item.variantId}">
@@ -353,9 +343,7 @@
     const v = item.votes || {};
     const vote = v[voterId];
     if (!vote) return "";
-    const img = item.image
-      ? `<div class="pvb-item-thumb"><img src="${esc(item.image)}" alt=""></div>`
-      : `<div class="pvb-item-thumb"></div>`;
+    const img = thumb(item.image);
     const tagClass = vote.verdict === "LOVE" ? "pvb-tag-love"
       : vote.verdict === "MAYBE" ? "pvb-tag-maybe" : "pvb-tag-pass";
     const tagText = vote.verdict === "LOVE" ? "Loved"
@@ -757,9 +745,7 @@
     // Piece list (waiting for votes)
     let itemsHtml = `<div class="pvb-section"><h2 class="pvb-section-title">On The Board</h2><div class="pvb-items">`;
     for (const it of items) {
-      const img = it.image
-        ? `<div class="pvb-item-thumb"><img src="${esc(it.image)}" alt=""></div>`
-        : `<div class="pvb-item-thumb"></div>`;
+      const img = thumb(it.image);
       itemsHtml += `<div class="pvb-item waiting" data-id="${it.variantId}">
         ${img}
         <div class="pvb-item-info">

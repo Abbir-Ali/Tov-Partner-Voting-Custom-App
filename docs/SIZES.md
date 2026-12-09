@@ -7,7 +7,7 @@ Report only; nothing was refactored. Sizes are built bytes. "Since T70" compares
 
 | Bundle | Bytes | Limit | Limit since T70 | Biggest parts that could shrink |
 |---|---|---|---|---|
-| pvb-core.js | 9,534 | 10,000 | unchanged | `ageOutOldShares` (~3.1 KB, legacy board code), `tapHeart` (1.4 KB), `sep` helper (1 KB) |
+| pvb-core.js | 9,209 | 9,300 | 10,000 → 9,300 (T75a) | `tapHeart` (1.4 KB), `sep` helper (1 KB); `ageOutOldShares` removed in T75a (-325 B) |
 | pvb-server.js | 7,312 | 10,000 | unchanged | `processQueue` (2.4 KB), `init` (2.3 KB), `removeItem` (1.9 KB, overlaps `addItem`) |
 | pvb-button.js | 3,009 | 10,000 | unchanged | `updateState` (3.4 KB source), `initSaveButton`, `verify` |
 | pvb-drawer.js | 1,997 | 10,000 | unchanged | `openPanel`, `loadPanel`, `preloadPanel` (loading logic duplicated) |
@@ -25,9 +25,9 @@ Report only; nothing was refactored. Sizes are built bytes. "Since T70" compares
 |---|---|---|---|---|
 | vote (JS+CSS) | 39,939 | 40,000 | unchanged (40,000) | CSS 15 KB (group voting, chips), JS 25 KB; near the limit already |
 | results (JS+CSS) | 30,253 | 32,000 | unchanged | `renderVotedGroup` (5.6 KB), `renderVotedSingle` (3.5 KB), `itemRowGroup` (3.1 KB): three near-duplicate renderers |
-| wishlist page JS | 18,933 | 19,000 | 15,000 → 15,300 → 15,900 → 16,000 → 17,300 → 17,500 → 19,000 (T74d: card loader, retry, session cache) | `html` card/list markup (3.7 KB), `mine`/`sync` merge logic (3.7 KB), sort listbox (~2.5 KB, T74), `fillCard` (1.9 KB) |
-| wishlist page JS + CSS | 31,649 | 31,700 | 24,000 → 25,800 → 26,150 → 27,200 → 29,200 → 30,200 → 31,700 | CSS 11.9 KB (tabs, cards, modal, banner share rules), JS above |
-| wishlist extra chunk | 16,013 | 16,100 | 12,000 → 12,600 → 15,900 → 16,000 → 16,100 | `view` product page (6.4 KB), injected `CSS` string (3.6 KB, could move to wishlist.css), `select` modal (3.5 KB) |
+| wishlist page JS | 18,812 | 18,900 | 15,000 → 15,300 → 15,900 → 16,000 → 17,300 → 17,500 → 19,000 → 18,900 (T74d card loader, retry, session cache; T75a: product fetch moved to extra chunk, page seeds its first cards) | `html` card/list markup (3.7 KB), `mine`/`sync` merge logic (3.7 KB), sort listbox (~2.5 KB, T74), `fillCard` (1.9 KB) |
+| wishlist page JS + CSS | 31,528 | 31,600 | 24,000 → 25,800 → 26,150 → 27,200 → 29,200 → 30,200 → 31,700 → 31,600 | CSS 11.9 KB (tabs, cards, modal, banner share rules), JS above |
+| wishlist extra chunk | 16,193 | 16,200 | 12,000 → 12,600 → 15,900 → 16,000 → 16,100 → 16,200 (T75a: now holds `fetchProduct`; CSS lives in wishlist-extra.css) | `view` product page (6.4 KB), injected `CSS` string (3.6 KB, could move to wishlist.css), `select` modal (3.5 KB) |
 | wishlist share chunk | 5,720 | 5,800 | 5,000 → 5,700 → 5,800 | `body` markup (1.5 KB), `pick` (1.4 KB), `opinion` (1 KB) |
 | my boards (JS+CSS) | 10,410 | 14,000 | unchanged | `head` (1.8 KB), `create` (1.4 KB), `card` (0.9 KB) |
 
@@ -43,3 +43,5 @@ Report only; nothing was refactored. Sizes are built bytes. "Since T70" compares
 1. Move the extra chunk's CSS into `wishlist.css` and drop duplicated modal rules (about 1 KB).
 2. Merge the three results renderers and the two share email-step functions (about 3 KB).
 3. Remove `ageOutOldShares` legacy code from pvb-core.js if no stored boards use it any more (up to 3 KB).
+
+- Results page (T75a): 30,253 → 29,462 B (JS 22,080 → 21,289); limit 32,000 → 29,500. Shared `thumb()` and `addBtn()` replace duplicated row markup.

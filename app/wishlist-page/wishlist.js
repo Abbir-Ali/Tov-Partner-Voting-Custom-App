@@ -22,8 +22,6 @@
   var shopRoot = (window.Shopify && window.Shopify.routes && window.Shopify.routes.root) || "/";
   var loggedIn = !!data.loggedIn;
   var lists = loggedIn ? data.lists || [] : [guestList()];
-  var products = {};
-  var pending = {};
   // Variants confirmed via Select Variant this visit; scroll of View B before View C
   var CHOSEN_KEY = "pvb:wl-chosen";
   var chosen = {};
@@ -94,17 +92,6 @@
     }
   }
 
-  function fetchProduct(handle) {
-    if (!handle) return Promise.resolve(null);
-    if (handle in products) return Promise.resolve(products[handle]);
-    if (pending[handle]) return pending[handle];
-    pending[handle] = fetch(shopRoot + "products/" + encodeURIComponent(handle) + ".js")
-      .then(function (r) { return r.ok ? r.json() : null; })
-      .catch(function () { return null; })
-      .then(function (p) { products[handle] = p; delete pending[handle]; return p; });
-    return pending[handle];
-  }
-
   // Card data comes from the server in one request per chunk (title, variant, image, shopper price)
   // Shared with the drawer (sessionStorage, 10 min) so a second visit paints at once
   var cardData = {}, cardsTs = Date.now();
@@ -113,6 +100,10 @@
     var stored = JSON.parse(sessionStorage.getItem("pvb:cards:v1") || "{}");
     if (stored.ts && Date.now() - stored.ts < 600000) { cardData = stored.cards || {}; cardsTs = stored.ts; }
   } catch (e) { /* ignore */ }
+  // First page of the open list comes in the page payload (no request)
+  var shopCountry = root.getAttribute("data-country") || "";
+  var multi = !!root.getAttribute("data-multi") && !!shopCountry;
+  (data.cards || []).forEach(function (c) { if (!cardData[c.v]) { if (multi) c.s = 1; cardData[c.v] = c; } });
 
   function lite(c) {
     if (liteCache[c.v]) return liteCache[c.v];
@@ -126,15 +117,14 @@
   // Product for a card: the server card first, else the full product loaded on demand
   function pOf(handle, vid) {
     var c = cardData[vid];
-    return c ? (c.gone ? null : lite(c)) : products[handle];
+    return c && !c.gone ? lite(c) : null;
   }
 
   function loadCards(list) {
     root.querySelectorAll(".pvb-wl-item.is-loading").forEach(function (c) {
       if (cardData[c.getAttribute("data-vid")]) fillCard(c);
     });
-    var ids = list.items.map(function (it) { return String(it.variantId); }).filter(function (id) { return !cardData[id]; });
-    if (!ids.length) return Promise.resolve();
+    var ids = list.items.map(function (it) { return String(it.variantId); }).filter(function (id) { return !cardData[id] || cardData[id].s; });
     // First page (newest) goes alone, then the rest, so the visible cards paint first
     var first = list.items.slice(-lim).map(function (it) { return String(it.variantId); });
     var chunks = [ids.filter(function (id) { return first.indexOf(id) > -1; })];
@@ -142,8 +132,11 @@
     while (rest.length) chunks.push(rest.splice(0, 120));
     var country = (window.Shopify && window.Shopify.country) || "";
     var done = function () {
-      try { sessionStorage.setItem("pvb:cards:v1", JSON.stringify({ ts: cardsTs, cards: cardData })); } catch (e) { /* ignore */ }
+      var keep = {};
+      for (var k in cardData) if (!cardData[k].s) keep[k] = cardData[k];
+      try { sessionStorage.setItem("pvb:cards:v1", JSON.stringify({ ts: cardsTs, cards: keep })); } catch (e) { /* ignore */ }
     };
+    if (!ids.length) { done(); return Promise.resolve(); }
     return Promise.all(chunks.filter(function (c) { return c.length; }).map(function (c) {
       return api("wishlist/cards?v=" + c.join(",") + (country ? "&country=" + encodeURIComponent(country) : "")).then(function (d) {
         var ok = d && d.ok;
@@ -152,7 +145,7 @@
           var card = root.querySelector('.pvb-wl-item[data-vid="' + id + '"]');
           if (!card) return;
           if (ok) fillCard(card);
-          else cardFailed(card);
+          else if (!cardData[id]) cardFailed(card);
         });
         done();
       });
@@ -598,8 +591,8 @@
 
   // Internals for wishlist-extra.js
   window.__pvbWl = {
-    root: root, loggedIn: loggedIn, shopRoot: shopRoot, products: products, pOf: pOf,
-    esc: esc, api: api, money: money, fetchProduct: fetchProduct, variantOf: variantOf, imgUrl: imgUrl, imgSrc: imgSrc,
+    root: root, loggedIn: loggedIn, shopRoot: shopRoot,
+    esc: esc, api: api, money: money, variantOf: variantOf, imgUrl: imgUrl, imgSrc: imgSrc,
     addToCart: addToCart, findList: findList, currentListId: currentListId, fillCard: fillCard,
     total: total, note: note, guestKey: GUEST_KEY, lists: function () { return lists; }, max: function () { return data.maxLists; },
     pieces: pieces, share: share, renderList: renderList, go: go, extra: extra,
