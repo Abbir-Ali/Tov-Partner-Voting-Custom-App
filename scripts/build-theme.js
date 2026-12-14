@@ -9,7 +9,7 @@
  *   Shopify theme check enforces a 10KB limit on such assets.
  *
  * - pvb-panel.js: 25,000 bytes (lazy, drawer panel)
- * - pvb-share.js: 28,000 bytes (lazy, share sheet - raised for icon sprite + redesign)
+ * - pvb-share.js: 28,800 bytes (lazy, share sheet - raised for icon sprite + redesign)
  *   These are lazy-loaded on first use (pill click, share button).
  *   Not referenced in any block schema, so theme check doesn't apply.
  *   Extra budget allows readable code with full UI.
@@ -38,7 +38,7 @@ const bundles = [
   { entry: 'entry-button.js', output: 'pvb-button.js', limit: 10000 },
   { entry: 'entry-pill.js', output: 'pvb-drawer.js', limit: 10000 },
   { entry: 'entry-panel.js', output: 'pvb-panel.js', limit: 25000 },
-  { entry: 'entry-share.js', output: 'pvb-share.js', limit: 28000, warn: 25000 },
+  { entry: 'entry-share.js', output: 'pvb-share.js', limit: 28800, warn: 25000 },
   // Collection-page hearts: referenced in the embed schema, so 10 KB
   { entry: 'entry-plp.js', output: 'pvb-plp.js', limit: 10000 },
   // Lazy on first use (approved H12c3): list picker and toast

@@ -31,13 +31,13 @@
 .pvb-pdp-row > :first-child { flex: 1 1 0; }
 .pvb-pdp-row > .pvb-pdp-heart { flex: none; }
 
-.pvb-pdp-heart { display: flex; align-items: center; --pvb-heart-size: 54px; }
+.pvb-pdp-heart { display: flex; align-items: center; }
 .pvb-pdp-btn {
   position: relative;
   box-sizing: border-box;
   flex: none;
-  width: var(--pvb-heart-size);
-  height: var(--pvb-heart-size);
+  width: var(--pvb-heart-size, 54px);
+  height: var(--pvb-heart-size, 54px);
   padding: 0;
   border: 1px solid var(--pvb-text);
   border-radius: var(--pvb-radius-pill);
@@ -1094,6 +1094,15 @@
 .pvb-ineligible-remove:hover {
   opacity: 0.85;
 }
+
+/* Piece being shared (product page) */
+.pvb-share-piece { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; padding: 10px 12px; border-radius: var(--pvb-radius); background: var(--pvb-surface-high); box-shadow: var(--pvb-shadow-subtle); }
+.pvb-sp-img { flex: none; width: 48px; height: 48px; border-radius: var(--pvb-radius-sm); background: var(--pvb-divider); overflow: hidden; }
+.pvb-sp-img img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.pvb-sp-t { flex: 1; min-width: 0; display: flex; flex-direction: column; font-family: var(--pvb-font-body); font-size: var(--pvb-fs-caption); line-height: var(--pvb-lh-caption); color: var(--pvb-text-2); }
+.pvb-sp-t b { color: var(--pvb-text); font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pvb-sp-t i { font-style: normal; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pvb-share-piece em { flex: none; font-style: normal; font-weight: 700; font-size: var(--pvb-fs-caption); color: var(--pvb-text); }
 
 /* ─── Share Sheet Footer ──────────────────────────────────────────────────── */
 
