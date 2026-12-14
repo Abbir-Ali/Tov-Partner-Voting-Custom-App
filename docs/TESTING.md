@@ -56,7 +56,7 @@ Run in Chrome on `abbir-official-dev-store.myshopify.com` with `shopify app dev`
 8. **Notifications**
    1. Klaviyo connected (Settings → Notifications). Finish voting on a board shared by a test profile. Expected: "PVB Voting Completed" event on that Klaviyo profile; `notify_sent`.
    2. Settings → Notifications "Voting done emails" / Email Health counts go up by one.
-9. **Events**: run `npm run events` after each block above. Expected lines: `button_impression`, `button_save`/`button_unsave`, `wishlist_add`/`wishlist_remove`, `drawer_open`, `drawer_add_all`, `share_open`, `share_channel`, `board_shared`, `list_to_board`, `list_share_public`, `partner_opened`, `vote_completed`, `results_opened`, `results_add_loved`, `results_add_maybe`, `smart_save_undo`, `notify_sent`, `order_from_board`. No tokens, emails or customer ids in any line.
+9. **Events**: run `npm run events` after each block above. Expected lines: `button_impression`, `button_save`/`button_unsave`, `wishlist_add`/`wishlist_remove`, `drawer_open`, `drawer_add_all`, `share_open`, `ask_someone_click`, `share_channel`, `board_shared`, `list_to_board`, `list_share_public`, `partner_opened`, `vote_completed`, `results_opened`, `results_add_loved`, `results_add_maybe`, `smart_save_undo`, `notify_sent`, `order_from_board`. No tokens, emails or customer ids in any line.
 10. **Clean up**: `npm run data:clear-boards` (dry run), then `npm run data:clear-boards -- --yes`; remove test saves; reset any Settings you changed.
 
 ## Test Customer Setup
@@ -1601,3 +1601,11 @@ Account: abbirali113@gmail.com (dev store). Undo every change; clear the cart at
 
 ## T77b no-visual-change check
 Compare computed styles before/after on the wishlist home, list, variant modal, product view, drawer (open via `window.dispatchEvent(new Event('pvb:open-drawer'))`), My Boards and results at 1440 and 390. Expected: 0 diffs except pill radius 999px vs 9999px (same look). `npm run test:vote` must pass (42/0).
+
+## T78 PDP heart (theme extension)
+Docs: `docs/THEME-SETUP.md`. Needs `shopify app dev` for the real store; the fixture below needs nothing.
+- Fixture (Node static server serving `extensions/pvb-theme/assets` plus a generated page with the real `pvb-core.js`/`pvb-button.js`; params `login=0|1`, `saved=none|one|two|other`, `mount=0|1`, `style=tov|dawn`, `fail=1`, `delay=ms`): heart beside Add to Cart, same height (54 / 46px), 1440 and 390.
+- States: guest unsaved/saved; logged in unsaved / 1 list / 2 lists ("2 Lists · View") / long list name (truncated, no sideways scroll); loading (neutral heart, hidden line until the read ends); variant change; full list (message, no save); offline save (rolled back, error toast).
+- Ask Someone: unsaved piece is saved to My Wishlist, then the share sheet opens with that piece only; saved piece opens directly; events `pvb_ask_someone_click`, `pvb_share_open`.
+- Mount point present vs absent (fallback inside the app block).
+- On the dev store: place the mount div (Custom Liquid next to Add to Cart), check the same on a real PDP.

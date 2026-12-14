@@ -173,6 +173,7 @@
           var has = {};
           d.data.lists.forEach(function (l) { has[l.id] = !!l.has; });
           commitState(item, has);
+          return d.data.lists;
         }).catch(function () { /* keep the page data */ });
     }
 

@@ -9,7 +9,7 @@ Report only; nothing was refactored. Sizes are built bytes. "Since T70" compares
 |---|---|---|---|---|
 | pvb-core.js | 9,440 | 9,500 | 10,000 → 9,300 (T75a) → 9,500 (T75b) | `tapHeart` (1.4 KB), `sep` helper (1 KB); guest share age-out restored in T75b as a compact inline block (~230 B; the old function was ~325 B, not 3 KB) |
 | pvb-server.js | 7,312 | 10,000 | unchanged | `processQueue` (2.4 KB), `init` (2.3 KB), `removeItem` (1.9 KB, overlaps `addItem`) |
-| pvb-button.js | 3,009 | 10,000 | unchanged | `updateState` (3.4 KB source), `initSaveButton`, `verify` |
+| pvb-button.js | 6,068 | 10,000 | unchanged | `initHeart` (heart, saved line, Ask Someone) |
 | pvb-drawer.js | 1,997 | 10,000 | unchanged | `openPanel`, `loadPanel`, `preloadPanel` (loading logic duplicated) |
 | pvb-panel.js | 7,947 | 25,000 | unchanged (T74d: +1.0 KB for the one-request card loader and Try Again) | `renderItems` (3.9 KB, now incl. gone card), `handleShareClick` (2 KB), `addAllToCart` (1.9 KB) |
 | pvb-share.js | 27,986 | 28,000 | unchanged | `buildSheet` (8.7 KB markup), icon sprite `ensureSprite` (2.9 KB), `showSendScreen` + `showEmailStepForPerson` (4.5 KB, near duplicates) |
@@ -47,3 +47,4 @@ Report only; nothing was refactored. Sizes are built bytes. "Since T70" compares
 
 - T77: wishlist page CSS 13,235 → 13,222 B (JS+CSS 34,480 → 34,415, limits unchanged: 21,300 / 34,500); My Boards 10,413 → 10,410. Page CSS tokens now come from pvb-tokens.css (see docs/TOKENS.md). The 32,000 B wishlist target was not reached: the page CSS has no unused selectors left (checked against the JS markup) and JS dedupe across bundles needs a shared module build.
 - T77b: vote and results `:root` blocks now come from pvb-tokens.css via `/*@root ...*/` (light + dark). vote 39,939 → 39,798 (limit 40,000 → 39,800); results 29,462 → 29,336 (limit 29,500 → 29,400); wishlist JS 21,245 → 21,179 (21,300 → 21,200); wishlist JS+CSS 34,415 → 34,349 (34,500 → 34,400); My Boards 10,410 → 10,343 (limit unchanged). Shared `esc` in `app/shared/esc.js`. pvb-board.css 67,573 B: radii moved to tokens, admin token copy removed. The 32,000 B wishlist target was not reached: page CSS has no dead selectors left, and the remaining size is page logic, not duplicated helpers.
+- T78: pvb-button.js 3,009 → 6,068 B (limit 10,000 unchanged): heart, saved line and Ask Someone; old pill code removed. pvb-board.css 67,573 → 65,782 B (PDP section rewritten, old pill, chip and helper rules deleted).

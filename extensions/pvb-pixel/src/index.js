@@ -44,6 +44,7 @@ register(({ analytics, init, settings }) => {
     pvb_button_unsave: "button_unsave",
     pvb_drawer_open: "drawer_open",
     pvb_share_open: "share_open",
+    pvb_ask_someone_click: "ask_someone_click",
     pvb_share_channel: "share_channel",
     pvb_drawer_add_all: "drawer_add_all",
     pvb_wishlist_add: "wishlist_add",
