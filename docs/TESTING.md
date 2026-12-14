@@ -1593,3 +1593,8 @@ Account: abbirali113@gmail.com (dev store). Undo every change; clear the cart at
 - `/apps/board/wishlist?list=<id>`: breadcrumb "Your Wishlist / <List>", no tab row. A bad `?list=` goes to the home with "That list no longer exists."
 - The home page response carries `img` (collage images) in `#pvb-wl-data`; no `wishlist/cards` call on first paint.
 - Card menu: Rename, Share, Make Public / Private, Delete (not on My Wishlist). Browser Back / Forward between home and list.
+
+## Task 77 checks (tokens, no visual change)
+
+- `npm run build:vote`: the generated `.pvb-wl` and `.pvb-mb` variable blocks equal the old values (only `#FFFFFF` written as `#fff`). An unknown token in a `/*@tok ...*/` marker fails the build.
+- Wishlist home, list page, modals and My Boards look unchanged.

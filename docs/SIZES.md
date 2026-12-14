@@ -44,3 +44,5 @@ Report only; nothing was refactored. Sizes are built bytes. "Since T70" compares
 2. Merge the three results renderers and the two share email-step functions (about 3 KB).
 
 - Results page (T75a): 30,253 → 29,462 B (JS 22,080 → 21,289); limit 32,000 → 29,500. Shared `thumb()` and `addBtn()` replace duplicated row markup.
+
+- T77: wishlist page CSS 13,235 → 13,222 B (JS+CSS 34,480 → 34,415, limits unchanged: 21,300 / 34,500); My Boards 10,413 → 10,410. Page CSS tokens now come from pvb-tokens.css (see docs/TOKENS.md). The 32,000 B wishlist target was not reached: the page CSS has no unused selectors left (checked against the JS markup) and JS dedupe across bundles needs a shared module build.
