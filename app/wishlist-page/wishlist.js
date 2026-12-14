@@ -191,9 +191,10 @@
 
   // ---------- routing ----------
 
+  // The open list; none means the home (2+ lists and no valid ?list=)
   function currentListId() {
     var id = new URLSearchParams(location.search).get("list");
-    return findList(id) ? id : lists[0] && lists[0].id;
+    return findList(id) ? id : lists.length === 1 ? lists[0].id : null;
   }
 
   function go(listId, handle) {
@@ -201,6 +202,7 @@
       (handle ? "&item=" + encodeURIComponent(handle) : "");
     scrollB = handle ? window.scrollY : 0;
     lim = PAGE;
+    homeTried = false;
     history.pushState({ list: listId || null }, "", url);
     render();
     window.scrollTo(0, 0);
@@ -239,6 +241,12 @@
 
   function render() {
     var list = findList(currentListId());
+    // A list that is gone (deleted in another tab): back to the home
+    if (!list && new URLSearchParams(location.search).get("list")) {
+      history.replaceState({ list: null }, "", location.pathname);
+      renderHome();
+      return note("That list no longer exists.");
+    }
     var handle = new URLSearchParams(location.search).get("item");
     if (list && handle) {
       root.innerHTML = '<p class="pvb-wl-muted">Loading…</p>';
@@ -247,6 +255,56 @@
         renderList(list);
       });
     } else if (list) renderList(list);
+    else renderHome();
+  }
+
+  // ---------- Home: one card per list ----------
+
+  var homeTried = false;
+  function imgOf(it) {
+    var c = cardData[it.variantId];
+    return c ? (c.gone ? 0 : c.i || 0) : (data.img || {})[it.variantId];
+  }
+  // Collage: the newest 4 pieces that still exist (a gone piece is skipped, the next one is taken)
+  function collage(l) {
+    var out = [], miss = false;
+    l.items.slice(-6).reverse().forEach(function (it) {
+      var u = imgOf(it);
+      if (u === undefined) miss = true;
+      else if (u && out.length < 4) out.push(u);
+    });
+    return { imgs: out, miss: miss };
+  }
+
+  function renderHome() {
+    var miss = [];
+    var cards = lists.map(function (l) {
+      var c = collage(l);
+      if (c.miss) miss = miss.concat(l.items.slice(-6));
+      var n = l.items.length;
+      var cells = !n ? '<span class="wl-cc wl-ce">' + ic("h") + "</span>" : "";
+      for (var i = 0; i < 4 && n; i++) {
+        var u = c.imgs[i];
+        if (u) u = u.indexOf("//") === 0 ? "https:" + u : u;
+        cells += '<span class="wl-cc">' + (u ? '<img src="' + esc(u + (u.indexOf("?") > -1 ? "&" : "?") + "width=300") + '" alt="" loading="lazy">' : "") + "</span>";
+      }
+      var label = esc(l.name) + ", " + pieces(n);
+      return '<div class="wl-lc" data-lid="' + esc(l.id) + '"><a class="wl-lc-a" href="' + location.pathname + "?list=" + encodeURIComponent(l.id) + '" data-go="' + esc(l.id) + '" aria-label="' + label + '">' +
+        '<span class="wl-co' + (n ? "" : " wl-e1") + '">' + cells + '</span><span class="wl-ln">' + esc(l.name) + '</span><span class="wl-lm">' + (n ? n + (n === 1 ? " Piece" : " Pieces") : "Empty") +
+        (l.pub ? '<i class="wl-chip">Public</i>' : "") + "</span></a>" +
+        '<button class="wl-mn" data-menu aria-expanded="false" aria-label="List Options for ' + esc(l.name) + '">&hellip;</button>' +
+        '<ul class="wl-ml" hidden><li><button data-rename>Rename</button></li><li><button data-share="opinion">Share</button></li>' +
+        '<li><button data-share="' + (l.pub ? "priv" : "pub") + '">' + (l.pub ? "Make Private" : "Make Public") + "</button></li>" +
+        (l.id === "default" ? "" : '<li><button data-delete class="wl-del">Delete</button></li>') + "</ul></div>";
+    }).join("");
+    root.innerHTML = '<p class="wl-eye">Saved Collections</p><div class="pvb-wl-head"><h1 class="pvb-wl-title">Your Wishlist</h1>' +
+      '<div class="wl-acts"><button class="wl-mb" data-new' + (full() ? ' aria-disabled="true"' : "") + '>+ New List</button><a class="wl-mb" href="' + shopRoot + 'apps/board/my-boards">My Boards</a></div></div>' +
+      '<p class="wl-count">' + lists.length + " of " + (data.maxLists || 10) + ' Lists</p><p class="wl-note" role="status" data-note></p><div class="wl-lg">' + cards +
+      '<button class="wl-lc wl-lnew" data-new' + (full() ? ' aria-disabled="true"' : "") + '><span>+</span>New List</button></div>';
+    if (miss.length && !homeTried) {
+      homeTried = true;
+      loadCards({ items: miss }).then(function () { if (!currentListId()) renderHome(); }, function () {});
+    }
   }
 
   // ---------- View B ----------
@@ -265,12 +323,6 @@
   var SORTS = { i: "Recently Added", p: "Price, Low to High", P: "Price, High to Low", n: "Name, A to Z" };
 
   function renderList(list) {
-    var many = lists.length > 6;
-    var tabs = (many ? '<button class="wl-ar" data-ar="-1" aria-label="Scroll Left">&lsaquo;</button>' : "") + '<div class="wl-tabs" data-tabs>' + lists.map(function (l) {
-      return '<button class="wl-tab" data-open="' + esc(l.id) + '"' + (l.id === list.id ? ' aria-current="true"' : "") + ">" +
-        '<span>' + esc(l.name) + "</span><b>" + l.items.length + "</b></button>";
-    }).join("") + "</div>" + (many ? '<button class="wl-ar" data-ar="1" aria-label="Scroll Right">&rsaquo;</button><button class="wl-tab" data-pick>All Lists</button>' : "") +
-      (loggedIn ? '<button class="wl-tab wl-new" data-new' + (full() ? ' aria-disabled="true">' + lists.length + " of " + data.maxLists + " Lists" : ">+ New List") + "</button>" : "");
     function pill(attr, icon, label, cls) {
       return "<button" + (cls ? ' class="' + cls + '"' : "") + " " + attr + ' title="' + label + '" aria-label="' + label + '">' + (icon ? ic(icon) : "") + "<i>" + label + "</i></button>";
     }
@@ -278,10 +330,13 @@
       (list.pub ? pill('data-share="sheet"', "s", "Share List") + pill('data-share="priv"', "l", "Make Private") + pill('data-share="rotate"', "", "New Link", "wl-nl") :
         pill('data-share="pub"', "l", "Make Public")) +
       (list.id === "default" ? "" : pill("data-delete", "t", "Delete", "wl-del")) +
+      (lists.length === 1 ? '<button class="wl-mb" data-new' + (full() ? ' aria-disabled="true"' : "") + '>+ New List</button>' : "") +
       '<a class="wl-mb" href="' + shopRoot + 'apps/board/my-boards">My Boards</a></div>' : "";
     var opinion = '<button class="pvb-wl-btn" data-share="opinion">' + ic("s") + "Get a Second Opinion</button>";
-    var html = '<p class="wl-eye">Saved Collections</p><div class="pvb-wl-head"><h1 class="pvb-wl-title">Your Wishlist</h1>' + acts + "</div>" +
-      '<div class="wl-tw">' + tabs + "</div>" + '<p class="wl-note" role="status" data-note></p>';
+    var crumbs = loggedIn && lists.length > 1;
+    var html = (crumbs ? '<nav class="wl-bc" aria-label="Breadcrumb"><a href="' + location.pathname + '" data-go="">Your Wishlist</a><span aria-hidden="true">/</span><span aria-current="page">' + esc(list.name) + "</span></nav>" : '<p class="wl-eye">Saved Collections</p>') +
+      '<div class="pvb-wl-head"><h1 class="pvb-wl-title">' + (crumbs ? esc(list.name) : "Your Wishlist") + "</h1>" + acts + "</div>" +
+      '<p class="wl-note" role="status" data-note></p>';
     if (!list.items.length) {
       html += '<div class="pvb-wl-empty"><p>This list is empty. Browse pieces you love.</p>' +
         '<a class="pvb-wl-btn" href="' + esc(data.browse || "/collections/all") + '">Browse Pieces</a></div>';
@@ -311,8 +366,6 @@
         '<a class="pvb-wl-btn" href="' + shopRoot + 'account/login?return_url=' + encodeURIComponent(location.pathname) + '">Log In</a></div>';
     }
     root.innerHTML = html;
-    var cur = root.querySelector(".wl-tab[aria-current]");
-    if (cur) cur.scrollIntoView({ inline: "center", block: "nearest" });
     loadCards(list).then(function () { total(list); applyView(); });
     applyView();
   }
@@ -499,6 +552,12 @@
 
   root.addEventListener("click", function (e) {
     // Card image/title: in-page product view (new tab still opens the PDP)
+    var g = e.target.closest("a[data-go]");
+    if (g && !e.metaKey && !e.ctrlKey) {
+      e.preventDefault();
+      go(g.getAttribute("data-go") || null);
+      return;
+    }
     var a = e.target.closest("a[data-view]");
     if (a && !e.metaKey && !e.ctrlKey) {
       e.preventDefault();
@@ -507,12 +566,12 @@
     }
     var t = e.target.closest("button");
     if (!t) return;
-    var list = findList(currentListId());
-    if (t.hasAttribute("data-open")) { if (t.getAttribute("data-open") !== currentListId()) go(t.getAttribute("data-open")); }
+    var lc = t.closest("[data-lid]");
+    var list = findList(lc ? lc.getAttribute("data-lid") : currentListId());
+    if (!t.hasAttribute("data-menu")) shut();
+    if (t.hasAttribute("data-menu")) menu(t);
     else if (t.hasAttribute("data-more")) { lim += PAGE; applyView(); }
     else if (t.hasAttribute("data-retry")) renderList(findList(currentListId()));
-    else if (t.hasAttribute("data-ar")) root.querySelector("[data-tabs]").scrollBy({ left: 260 * t.getAttribute("data-ar"), behavior: "smooth" });
-    else if (t.hasAttribute("data-pick")) use(share, function (S) { S.pick(); });
     else if (t.hasAttribute("data-new")) { if (full()) use(share, function (S) { S.limit(); }); else use(extra, function (X) { X.edit(); }); }
     else if (t.hasAttribute("data-q")) {
       var n = t.parentNode.querySelector("span");
@@ -538,6 +597,23 @@
         t.disabled = ok;
       });
     }
+  });
+
+  // List card menu (home): button + popover, closes on outside click or Escape
+  function menu(b) {
+    var l = b.nextSibling;
+    var open = l.hidden;
+    shut();
+    l.hidden = !open;
+    b.setAttribute("aria-expanded", open);
+    if (open) l.querySelector("button").focus();
+  }
+  function shut() {
+    root.querySelectorAll(".wl-ml").forEach(function (l) { l.hidden = true; l.previousSibling.setAttribute("aria-expanded", "false"); });
+  }
+  document.addEventListener("click", function (e) { if (!e.target.closest || !e.target.closest(".wl-lc")) shut(); });
+  root.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && e.target.closest && e.target.closest(".wl-lc")) { var b = e.target.closest(".wl-lc").querySelector("[data-menu]"); shut(); if (b) b.focus(); }
   });
 
   // Warm the lazy chunk on intent (hover/focus/touch on its triggers)
@@ -595,7 +671,9 @@
     esc: esc, api: api, money: money, variantOf: variantOf, imgUrl: imgUrl, imgSrc: imgSrc,
     addToCart: addToCart, findList: findList, currentListId: currentListId, fillCard: fillCard,
     total: total, note: note, guestKey: GUEST_KEY, lists: function () { return lists; }, max: function () { return data.maxLists; },
-    pieces: pieces, share: share, renderList: renderList, go: go, extra: extra,
+    pieces: pieces, share: share, go: go, extra: extra,
+    // Redraw whichever view is open (home or the list page)
+    renderList: function (l) { if (currentListId()) renderList(l); else renderHome(); },
     // Remember a confirmed variant (key "listId:variantId") for this browser session
     choose: function (key) {
       chosen[key] = true;

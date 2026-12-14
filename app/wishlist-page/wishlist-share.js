@@ -175,33 +175,9 @@
   // At the list limit: say so before any typing
   function limit() {
     W.extra().then(function (X) {
-      X.modal("New List", '<p>You have ' + W.max() + ' lists, the maximum. Delete a list to make a new one.</p>', "Manage Lists", function (w, close) { close(); pick(); }, { eyebrow: "List Limit", single: true });
+      X.modal("New List", '<p>You have ' + W.max() + ' lists, the maximum. Delete a list to make a new one.</p>', "Close", function (w, close) { close(); }, { eyebrow: "List Limit", single: true });
     });
   }
 
-  // All Lists: search and open
-  function pick() {
-    W.extra().then(function (X) {
-      var w = X.modal("All Lists", '<input class="wl-input" type="search" data-q placeholder="Search Lists" aria-label="Search lists" maxlength="40"><ul class="wl-pl"></ul>',
-        "Close", function (m, close) { close(); }, { eyebrow: "Your Lists", single: true });
-      var ul = w.querySelector(".wl-pl");
-      var draw = function (q) {
-        var low = q.toLowerCase().replace(/\s/g, "");
-        var rows = W.lists().filter(function (l) { return l.name.toLowerCase().replace(/\s/g, "").indexOf(low) > -1; });
-        ul.innerHTML = rows.length ? rows.map(function (l) {
-          return '<li><button data-go="' + esc(l.id) + '"><span>' + esc(l.name) + "</span><b>" + l.items.length + "</b></button></li>";
-        }).join("") : '<li class="wl-none">No lists match "' + esc(q.trim()) + '".</li>';
-      };
-      draw("");
-      w.addEventListener("input", function (e) { if (e.target.hasAttribute("data-q")) draw(e.target.value); });
-      w.addEventListener("click", function (e) {
-        var b = e.target.closest("[data-go]");
-        if (!b) return;
-        w.querySelector("[data-cancel]").click();
-        W.go(b.getAttribute("data-go"));
-      });
-    });
-  }
-
-  window.__pvbWlShare = { pub: makePublic, priv: makePrivate, rotate: rotate, sheet: sheet, opinion: opinion, remove: remove, all: all, limit: limit, pick: pick };
+  window.__pvbWlShare = { pub: makePublic, priv: makePrivate, rotate: rotate, sheet: sheet, opinion: opinion, remove: remove, all: all, limit: limit };
 })();
