@@ -26,7 +26,7 @@
 .pvb-save-button { display: block; }
 
 /* Heart row: the theme adds pvb-pdp-row to the Add to Cart wrapper (docs/THEME-SETUP.md) */
-.pvb-pdp-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.pvb-pdp-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px; }
 .pvb-pdp-row > * { flex: 1 1 100%; min-width: 0; }
 .pvb-pdp-row > :first-child { flex: 1 1 0; }
 .pvb-pdp-row > .pvb-pdp-heart { flex: none; }
@@ -614,7 +614,9 @@
   .pvb-share-btn,
   .pvb-cart-btn {
     padding: 0 8px;
-    font-size: 12px;
+    font-size: 11px;
+    letter-spacing: 0.2px;
+    gap: 6px;
     white-space: nowrap;
   }
 
@@ -2495,6 +2497,16 @@
 .pvb-drawer-meta{align-items:center;gap:8px 10px}
 .pvb-drawer-subline{margin-right:4px}
 .pvb-drawer-wl{display:inline-flex;align-items:center;min-height:32px;padding:0 14px;border:1px solid var(--d-line);border-radius:var(--pvb-radius-pill);background:var(--d-s);text-decoration:none;font-size:12px}
-.pvb-drawer-wl:hover{background:var(--d-bg)}
+.pvb-item-link{display:block;width:100%;height:100%}
+.pvb-item-title a{color:inherit;text-decoration:none}
+.pvb-item-title a:hover,.pvb-item-title a:focus-visible{text-decoration:underline;text-underline-offset:3px}
+.pvb-item-image{transition:transform .2s}.pvb-item-link:hover .pvb-item-image{transform:scale(1.03)}
+.pvb-drawer-wl{transition:background .15s,border-color .15s,color .15s}
+.pvb-drawer-wl:hover{background:var(--pvb-accent-tint);border-color:var(--pvb-accent)}
+.pvb-drawer-wl:first-of-type{background:var(--pvb-accent-tint);border-color:var(--pvb-accent-tint);color:var(--pvb-on-accent-tint)}
+.pvb-drawer-wl:first-of-type:hover{background:var(--pvb-brand-pink);border-color:var(--pvb-brand-pink)}
+.pvb-share-btn,.pvb-cart-btn{transition:background .15s,border-color .15s,opacity .15s}
+.pvb-share-btn:hover:not(:disabled){background:var(--pvb-accent)}
+.pvb-cart-btn:hover:not(:disabled){border-color:var(--pvb-text);background:var(--pvb-surface-low)}
 
 .pvb-drawer-footer[hidden],.pvb-drawer-subline[hidden]{display:none}

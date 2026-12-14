@@ -351,7 +351,7 @@ import { esc } from "../shared/esc.js";
             '<div class="wl-buy"><div class="wl-qty"><button aria-label="Fewer" data-q="-1">&minus;</button><span aria-live="polite">1</span>' +
             '<button aria-label="More" data-q="1">+</button></div><button class="pvb-wl-btn wl-add" disabled>Add to Cart</button></div>' +
             '<div class="wl-foot">' + (loggedIn ? '<button class="wl-lists" data-lists>Move to List</button>' : "<span></span>") +
-            '<button class="wl-rm" data-remove>Remove</button></div></div>';
+            '<button class="wl-rm" data-remove aria-label="Remove"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button></div></div>';
         }).join("") + "</div>" +
         '<div class="wl-more" data-morebox' + (list.items.length > lim ? "" : " hidden") + '><p class="pvb-wl-muted" role="status" data-showing></p><button class="pvb-wl-btn wl-ghost" data-more>Load More</button></div>' +
         '<div class="wl-sticky"><span data-total>' + pieces(list.items.length) + '</span>' + opinion + "</div>";
@@ -426,7 +426,9 @@ import { esc } from "../shared/esc.js";
       (multi ? ' <button class="wl-change" data-select>Change</button>' : "");
     var price = v ? v.price : p.price;
     var cmp = v ? v.compare_at_price : p.compare_at_price;
-    card.querySelector(".pvb-wl-price").innerHTML = esc(money(price)) + (cmp > price ? " <s>" + esc(money(cmp)) + "</s>" : "");
+    var pe = card.querySelector(".pvb-wl-price");
+    pe.classList.toggle("is-sale", cmp > price);
+    pe.innerHTML = esc(money(price)) + (cmp > price ? " <s>" + esc(money(cmp)) + "</s>" : "");
     var ok = !!(v && v.available);
     // Several variants: only a variant saved from a collection heart (default pick, this device) asks to choose
     var pick = multi && unpicked[card.getAttribute("data-vid")] && !chosen[currentListId() + ":" + card.getAttribute("data-vid")];

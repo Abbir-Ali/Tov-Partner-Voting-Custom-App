@@ -110,6 +110,10 @@
       var px = (h >= 36 ? h : DEFAULT_SIZE) + 'px';
       w.style.setProperty('--pvb-heart-size', px);
       mount.style.setProperty('--pvb-heart-size', px);
+      // Level with the button when the form has rows above it (variants, quantity)
+      mount.style.marginTop = '0';
+      var off = atc ? Math.round(atc.getBoundingClientRect().top - mount.getBoundingClientRect().top) : 0;
+      mount.style.marginTop = off > 0 && off < 200 ? off + 'px' : '';
       // Follow the button when the theme changes its height or swaps the node
       if (ro && atc && atc !== watched) { if (watched) ro.unobserve(watched); ro.observe(atc); watched = atc; }
     }
