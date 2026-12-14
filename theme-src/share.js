@@ -400,11 +400,47 @@
   }
 
   // Open / close
+  // Product page: which piece is being shared (not for the drawer board or a list)
+  function showPiece() {
+    var body = sheetOverlay.querySelector('.pvb-share-body');
+    var old = body.querySelector('.pvb-share-piece');
+    if (old) old.remove();
+    if (!src || src.source || !src.items.length) return;
+    var it = src.items[0];
+    var row = el('div', 'pvb-share-piece');
+    var img = el('span', 'pvb-sp-img');
+    var txt = el('span', 'pvb-sp-t');
+    var t = el('b');
+    var v = el('i');
+    txt.appendChild(t);
+    txt.appendChild(v);
+    var n = el('em');
+    n.textContent = src.items.length === 1 ? '1 Piece' : src.items.length + ' Pieces';
+    row.appendChild(img);
+    row.appendChild(txt);
+    row.appendChild(n);
+    body.insertBefore(row, body.firstChild);
+    pvb.fetchProduct(it.handle).then(function (p) {
+      if (!p) return;
+      t.textContent = p.title || '';
+      var variant = pvb.findVariant(p, it.variantId);
+      v.textContent = variant && variant.title && variant.title !== 'Default Title' ? variant.title : '';
+      var url = pvb.safeImageUrl((variant && variant.featured_image && variant.featured_image.src) || p.featured_image);
+      if (url) {
+        var im = el('img');
+        im.src = url;
+        im.alt = '';
+        img.appendChild(im);
+      }
+    });
+  }
+
   function openSheet(e) {
     if (sheetIsOpen) return;
     src = e && e.detail && e.detail.items ? e.detail : null;
     loadConfig();
     buildSheet();
+    showPiece();
     sheetOverlay.dataset.open = 'true';
     sheetIsOpen = true;
     resetToForm();

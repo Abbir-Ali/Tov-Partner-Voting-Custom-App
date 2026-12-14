@@ -105,7 +105,7 @@ await test("3 visits (30 min apart) -> 1 save with saveType smart", async () => 
   await t.flush();
   assert(t.pvb.calls.add.length === 1, `expected 1 add, got ${t.pvb.calls.add.length}`);
   assert(t.pvb.calls.add[0].saveType === "smart", "saveType must be smart");
-  assert(t.toasts.length === 1 && t.toasts[0].text === "Saved to your wishlist", "toast missing");
+  assert(t.toasts.length === 1 && t.toasts[0].text === "Saved automatically because you keep coming back", "toast missing");
   assert(t.toasts[0].action && t.toasts[0].action.label === "Undo", "Undo action missing");
   const ev = t.pvb.calls.events.find((e) => e[0] === "wishlist_add");
   assert(ev && ev[1].source === "smart", "wishlist_add with source smart missing");

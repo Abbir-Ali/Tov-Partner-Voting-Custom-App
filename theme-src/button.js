@@ -92,16 +92,31 @@
     }
 
     // Same height as the theme's Add to Cart (read at runtime)
-    function size() {
+    // Submit buttons tied to the cart form (also those outside it via the form attribute)
+    function findAtc() {
       var form = getForm();
-      var atc = form && (form.querySelector('[type="submit"]') || form.querySelector('button'));
+      var c = [].slice.call(form && form.elements ? form.elements : []);
+      c = c.concat([].slice.call(document.querySelectorAll('button[name="add"]')));
+      for (var i = 0; i < c.length; i++) {
+        if (c[i].type === 'submit' && c[i].getBoundingClientRect().height >= 36) return c[i];
+      }
+      return null;
+    }
+    var watched = null;
+    var ro = 'ResizeObserver' in window ? new ResizeObserver(function () { size(); }) : null;
+    function size() {
+      var atc = findAtc();
       var h = atc ? Math.round(atc.getBoundingClientRect().height) : 0;
-      w.style.setProperty('--pvb-heart-size', (h >= 36 ? h : DEFAULT_SIZE) + 'px');
-      mount.style.setProperty('--pvb-heart-size', (h >= 36 ? h : DEFAULT_SIZE) + 'px');
+      var px = (h >= 36 ? h : DEFAULT_SIZE) + 'px';
+      w.style.setProperty('--pvb-heart-size', px);
+      mount.style.setProperty('--pvb-heart-size', px);
+      // Follow the button when the theme changes its height or swaps the node
+      if (ro && atc && atc !== watched) { if (watched) ro.unobserve(watched); ro.observe(atc); watched = atc; }
     }
     size();
     window.addEventListener('resize', size);
     window.addEventListener('load', size);
+    setTimeout(size, 600);
 
     // Lists holding each variant (logged in): {variantId: [{id, name, count, has}]}
     var byVid = {};
@@ -215,7 +230,7 @@
     var form = getForm();
     if (form && !form.dataset.pvbBound) {
       form.dataset.pvbBound = 'true';
-      form.addEventListener('change', function () { size(); updateState(); verify(); if (checked[getVid()]) refresh(); });
+      form.addEventListener('change', function () { size(); setTimeout(size, 300); updateState(); verify(); if (checked[getVid()]) refresh(); });
     }
     window.addEventListener('popstate', function () { updateState(); verify(); });
     window.addEventListener('pvb:removed', function () { updateState(); refresh(); });
