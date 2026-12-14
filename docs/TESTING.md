@@ -1609,3 +1609,9 @@ Docs: `docs/THEME-SETUP.md`. Needs `shopify app dev` for the real store; the fix
 - Ask Someone: unsaved piece is saved to My Wishlist, then the share sheet opens with that piece only; saved piece opens directly; events `pvb_ask_someone_click`, `pvb_share_open`.
 - Mount point present vs absent (fallback inside the app block).
 - On the dev store: place the mount div (Custom Liquid next to Add to Cart), check the same on a real PDP.
+
+## T79 Stitch v2 restyle
+- `/apps/board/wishlist`: cream page, bordered 12px cards, charcoal pill buttons, SALE badge on pieces with a compare-at price. `?list=default`: toolbar, Second Opinion banner, 3-column grid (desktop).
+- Open the drawer (Your Board pill): charcoal Get A Second Opinion, outlined Add All To Cart. Picker and toast: Save a piece from a collection or PDP heart.
+- Vote, results and My Boards pages: same layout, new accent colour.
+- Theme CSS needs `shopify app dev` (or a deploy) to show on the store.
