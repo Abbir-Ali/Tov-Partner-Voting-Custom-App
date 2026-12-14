@@ -177,7 +177,8 @@
         setBusy(false);
         return;
       }
-      var results = items.map(function (item) { return { item: item, product: cards[item.variantId] }; });
+      // Newest first: the list keeps oldest first
+      var results = items.slice().reverse().map(function (item) { return { item: item, product: cards[item.variantId] }; });
 
       var fragment = document.createDocumentFragment();
       currentPrices = {};
@@ -205,16 +206,20 @@
         var li = document.createElement('li');
         li.className = 'pvb-item';
         li.dataset.variantId = item.variantId;
+        var root = (window.Shopify && window.Shopify.routes && window.Shopify.routes.root) || '/';
+        var href = item.handle ? pvb.escapeHtml(root + 'products/' + encodeURIComponent(item.handle) + '?variant=' + encodeURIComponent(item.variantId)) : '';
 
         li.innerHTML =
           '<div class="pvb-item-image-wrap">' +
+            (href ? '<a class="pvb-item-link" href="' + href + '" tabindex="-1" aria-hidden="true">' : '') +
             '<img class="pvb-item-image" src="' + pvb.escapeHtml(pvb.safeImageUrl(imgUrl)) + '" alt="" loading="lazy">' +
+            (href ? '</a>' : '') +
             '<button type="button" class="pvb-item-heart" data-variant-id="' + pvb.escapeHtml(item.variantId) + '" data-title="' + pvb.escapeHtml(product.title) + '" title="Remove" aria-label="Remove ' + pvb.escapeHtml(product.title) + '">' +
               '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>' +
             '</button>' +
           '</div>' +
           '<div class="pvb-item-details">' +
-            '<p class="pvb-item-title">' + pvb.escapeHtml(product.title) + '</p>' +
+            '<p class="pvb-item-title">' + (href ? '<a href="' + href + '">' : '') + pvb.escapeHtml(product.title) + (href ? '</a>' : '') + '</p>' +
             (variant.title && variant.title !== 'Default Title'
               ? '<p class="pvb-item-variant">' + pvb.escapeHtml(variant.title) + '</p>'
               : '') +

@@ -15,7 +15,7 @@
 .pvb-wl-btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 24px;border-radius:999px;border:1px solid var(--n);background:var(--n);color:var(--s);gap:8px;font-weight:700;font-size:13px;letter-spacing:.56px;text-transform:uppercase;cursor:pointer;text-decoration:none}
 .pvb-wl-btn:disabled{background:var(--d);border-color:var(--d);color:var(--n);cursor:default}
 .pvb-wl-ghost{background:var(--s);color:var(--n);border-color:var(--b)}.pvb-wl-ghost:hover{border-color:var(--n)}
-.pvb-wl-btn:hover{opacity:.9}
+.pvb-wl-btn{transition:background .15s,border-color .15s}.pvb-wl-btn:hover:not(:disabled){background:var(--a);border-color:var(--a);opacity:1}.wl-acts button:hover,.wl-mb:hover{background:var(--f)}.wl-qty button:hover{background:var(--f)}
 .pvb-wl button:focus-visible,.pvb-wl select:focus-visible,.wl-modal :focus-visible,.pvb-wl-btn:focus-visible{outline:2px solid var(--a);outline-offset:2px}
 .wl-input{width:100%;min-height:48px;border:1px solid var(--b);border-radius:var(--r);padding:0 16px;font-size:14px;background:var(--s);color:var(--n);font-weight:400}
 
@@ -24,7 +24,7 @@
 .wl-lg{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
 .wl-lc{position:relative;background:var(--s);border:1px solid var(--d);border-radius:var(--r);padding:12px}
 .wl-lc-a{display:flex;flex-direction:column;gap:6px;color:var(--n);text-decoration:none}
-.wl-co{display:grid;grid-template-columns:1fr 1fr;gap:6px;aspect-ratio:1/1}
+.wl-co{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:6px;aspect-ratio:1/1}
 .wl-cc{display:flex;align-items:center;justify-content:center;background:var(--f);color:var(--a);min-height:0;overflow:hidden;border-radius:var(--rs)}.wl-cc{padding:8%}.wl-cc img{width:100%;height:100%;object-fit:contain;display:block;mix-blend-mode:multiply}.wl-cc svg{width:40px;height:40px}
 .wl-acts button.wl-mb{color:var(--a)}.wl-e1{display:block}.wl-ce{width:100%;height:100%;border-radius:var(--r)}.wl-count{margin:-4px 0 12px;text-align:right;font-size:13px;color:var(--t)}
 .wl-ln{font-weight:700;font-size:14px;line-height:1.25;padding-right:36px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
@@ -63,12 +63,13 @@
 .pvb-wl-item{background:var(--s);border:1px solid var(--d);border-radius:var(--r);padding:10px;display:flex;flex-direction:column;gap:6px}
 .pvb-wl-item[hidden]{display:none}
 .pvb-wl-img{position:relative;aspect-ratio:1/1;background:var(--f);border-radius:var(--rs);overflow:hidden;margin-bottom:4px}
-.wl-badge{position:absolute;top:10px;left:10px;padding:4px 10px;border-radius:999px;background:var(--sl);color:var(--s);font-size:11px;font-weight:700;letter-spacing:.4px;text-transform:uppercase}
+.wl-badge{position:absolute;top:10px;left:10px;padding:4px 10px;border-radius:999px;background:#B15A63;color:var(--s);font-size:11px;font-weight:700;letter-spacing:.4px;text-transform:uppercase}
 .pvb-wl-img img{width:100%;height:100%;object-fit:cover;display:block;mix-blend-mode:multiply}
 .pvb-wl-ptitle{font-size:14px;font-weight:500;margin:0;min-height:20px}
 .pvb-wl-ptitle a{color:inherit;text-decoration:none}
 .pvb-wl-price{font-size:15px;font-weight:700;margin:0;min-height:20px}
-.pvb-wl-price s{display:block;color:var(--t);font-weight:400;font-size:12px}
+.pvb-wl-price.is-sale{color:#BB7A7E}
+.pvb-wl-price s{display:block;color:var(--n);text-decoration-color:var(--n);font-weight:400;font-size:12px}
 .wl-change{background:none;border:0;padding:0;margin-left:4px;font-weight:600;font-size:12px;color:var(--n);text-decoration:underline;cursor:pointer}
 .wl-buy{display:flex;flex-direction:column;gap:8px;margin-top:auto;padding-top:6px}
 .wl-qty{align-self:flex-start;display:inline-flex;align-items:center;border:1px solid var(--b);border-radius:999px}
@@ -77,7 +78,7 @@
 .wl-add{width:100%;padding:0 10px}
 .wl-foot{display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--d);margin-top:4px}
 .wl-lists,.wl-rm{background:none;border:0;padding:0;min-height:44px;font-weight:700;font-size:13px;color:var(--n);cursor:pointer}
-.wl-lists::after{content:" \25BE"}.wl-rm{color:var(--sl)}
+.wl-lists::after{content:" \25BE"}.wl-rm{position:relative;display:flex;align-items:center;justify-content:center;width:44px;color:var(--sl)}.wl-rm::after{content:"Remove";position:absolute;right:0;bottom:100%;padding:4px 10px;border-radius:999px;background:var(--n);color:var(--s);font-weight:600;font-size:11px;line-height:14px;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .12s}.wl-rm:hover::after,.wl-rm:focus-visible::after{opacity:1}
 .is-loading :is(.pvb-wl-img,.pvb-wl-ptitle,.pvb-wl-price,.pvb-wl-var){background:var(--d) linear-gradient(90deg,var(--d) 0,var(--l) 50%,var(--d) 100%) 0 0/200% 100%;animation:wl-sk 1.4s ease-in-out infinite;border-radius:var(--rs);color:transparent;overflow:hidden;display:block}
 .is-loading .pvb-wl-img{border-radius:var(--rs)}.is-loading .pvb-wl-ptitle{width:70%;min-height:0;height:14px;margin:3px 0}.is-loading .pvb-wl-price{width:30%;min-height:0;height:14px;margin:3px 0}.is-loading .pvb-wl-var{width:45%;height:12px;margin-bottom:6px}.is-loading .wl-row{min-height:70px;align-items:flex-start}@media(min-width:750px){.is-loading .wl-row{min-height:42px}}
 .is-loading :is(.wl-buy,.wl-foot){visibility:hidden}
@@ -113,7 +114,7 @@ input.wl-s{appearance:none;-webkit-appearance:none;position:relative;flex:none;w
 @media (max-width:749px){
 .pvb-pill{display:none!important}
 .pvb-wl{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
-.wl-acts button{width:44px;padding:0;justify-content:center}.wl-acts i,.wl-nl{display:none}
+.wl-acts button{width:44px;padding:0;justify-content:center}.wl-acts button.wl-mb{width:auto;padding:0 16px}.wl-acts i,.wl-nl{display:none}
 .wl-ban{display:none}
 .wl-tool{padding:12px 14px}.wl-so{flex:1 0 100%}.wl-dd{flex:1}.wl-ddb{width:100%}.wl-sw{padding:0;border:0}.wl-tool .pvb-wl-btn{margin-left:auto}
 .pvb-wl-ptitle,.pvb-wl-var{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
