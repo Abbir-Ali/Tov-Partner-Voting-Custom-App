@@ -25,10 +25,10 @@ Report only; nothing was refactored. Sizes are built bytes. "Since T70" compares
 |---|---|---|---|---|
 | vote (JS+CSS) | 39,939 | 40,000 | unchanged (40,000) | CSS 15 KB (group voting, chips), JS 25 KB; near the limit already |
 | results (JS+CSS) | 30,253 | 32,000 | unchanged | `renderVotedGroup` (5.6 KB), `renderVotedSingle` (3.5 KB), `itemRowGroup` (3.1 KB): three near-duplicate renderers |
-| wishlist page JS | 18,812 | 18,900 | 15,000 → 15,300 → 15,900 → 16,000 → 17,300 → 17,500 → 19,000 → 18,900 (T74d card loader, retry, session cache; T75a: product fetch moved to extra chunk, page seeds its first cards) | `html` card/list markup (3.7 KB), `mine`/`sync` merge logic (3.7 KB), sort listbox (~2.5 KB, T74), `fillCard` (1.9 KB) |
-| wishlist page JS + CSS | 31,528 | 31,600 | 24,000 → 25,800 → 26,150 → 27,200 → 29,200 → 30,200 → 31,700 → 31,600 | CSS 11.9 KB (tabs, cards, modal, banner share rules), JS above |
+| wishlist page JS | 21,245 | 21,300 | 15,000 → 15,300 → 15,900 → 16,000 → 17,300 → 17,500 → 19,000 → 18,900 → 21,300 (T75c: list-card home, breadcrumb; T74d card loader, retry, session cache; T75a: product fetch moved to extra chunk, page seeds its first cards) | `html` card/list markup (3.7 KB), `mine`/`sync` merge logic (3.7 KB), sort listbox (~2.5 KB, T74), `fillCard` (1.9 KB) |
+| wishlist page JS + CSS | 34,438 | 34,500 | 24,000 → 25,800 → 26,150 → 27,200 → 29,200 → 30,200 → 31,700 → 31,600 → 34,500 | CSS 11.9 KB (tabs, cards, modal, banner share rules), JS above |
 | wishlist extra chunk | 16,193 | 16,200 | 12,000 → 12,600 → 15,900 → 16,000 → 16,100 → 16,200 (T75a: now holds `fetchProduct`; CSS lives in wishlist-extra.css) | `view` product page (6.4 KB), injected `CSS` string (3.6 KB, could move to wishlist.css), `select` modal (3.5 KB) |
-| wishlist share chunk | 5,720 | 5,800 | 5,000 → 5,700 → 5,800 | `body` markup (1.5 KB), `pick` (1.4 KB), `opinion` (1 KB) |
+| wishlist share chunk | 4,828 | 4,900 | 5,000 → 5,700 → 5,800 → 4,900 (T75c: All Lists sheet removed) | `body` markup (1.5 KB), `pick` (1.4 KB), `opinion` (1 KB) |
 | my boards (JS+CSS) | 10,410 | 14,000 | unchanged | `head` (1.8 KB), `create` (1.4 KB), `card` (0.9 KB) |
 
 ## Why they keep creeping

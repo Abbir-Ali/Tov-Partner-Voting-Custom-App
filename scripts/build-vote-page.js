@@ -32,12 +32,12 @@ const RESULTS_SIZE_LIMIT = 29500; // lowered from 32,000 in T75a (measured 29,46
 
 const WISHLIST_PAGE_DIR = join(ROOT, "app", "wishlist-page");
 const WISHLIST_DIST_DIR = join(WISHLIST_PAGE_DIR, "dist");
-const WISHLIST_JS_LIMIT = 18900; // page JS budget (H12c2)
-const WISHLIST_SIZE_LIMIT = 31600; // JS + CSS
+const WISHLIST_JS_LIMIT = 21300; // page JS budget (H12c2)
+const WISHLIST_SIZE_LIMIT = 34500; // JS + CSS
 // Lazy chunk (Select Variant popup + product view), served from /apps/board/wishlist/extra.js
 const WISHLIST_EXTRA_LIMIT = 16200;
 // Lazy chunk (public lists + share sheet), served from /apps/board/wishlist/share.js
-const WISHLIST_SHARE_LIMIT = 5800;
+const WISHLIST_SHARE_LIMIT = 4900;
 
 const MY_BOARDS_PAGE_DIR = join(ROOT, "app", "my-boards-page");
 const MY_BOARDS_DIST_DIR = join(MY_BOARDS_PAGE_DIR, "dist");

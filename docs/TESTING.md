@@ -1586,3 +1586,10 @@ Account: abbirali113@gmail.com (dev store). Undo every change; clear the cart at
 - Warm reload, Load More, list tab switch and drawer open: 0 card calls.
 - Select Variant modal and product view still load `/products/<handle>.js` on demand (now from the extra chunk).
 - Results page, single and group board: `npm run test:vote` passes (7) and rows look as before.
+
+## Task 75c checks (wishlist home with list cards)
+
+- `/apps/board/wishlist` with 2+ lists: home with one card per list (2x2 collage of the 4 newest pieces, name, count, Public chip, "..." menu), dashed New List card, "N of 10 Lists". 4 per row at 1440, 2 at 390. With one list the page opens that list directly (no breadcrumb).
+- `/apps/board/wishlist?list=<id>`: breadcrumb "Your Wishlist / <List>", no tab row. A bad `?list=` goes to the home with "That list no longer exists."
+- The home page response carries `img` (collage images) in `#pvb-wl-data`; no `wishlist/cards` call on first paint.
+- Card menu: Rename, Share, Make Public / Private, Delete (not on My Wishlist). Browser Back / Forward between home and list.

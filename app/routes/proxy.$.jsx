@@ -477,20 +477,27 @@ async function buildWishlistPage({ url, admin, shopName, maxLists, browse }) {
     lists = [{ id: "default", name: "My Wishlist", items: [] }];
   }
 
-  // Cards for the newest 24 pieces of the open list ride in the page (no extra round trip).
+  // Cards for the newest 24 pieces of the open list (or collage images for the home) ride in the page (no extra round trip).
   // Priced without a country (shop base price); the page refreshes only when the shopper currency differs from the shop currency.
+  // The home (2+ lists, no ?list=) needs only the collage images: newest 6 pieces per list, one query.
   let cards = [];
-  const open = lists.find((l) => l.id === url.searchParams.get("list")) || lists[0];
-  if (admin && open && open.items.length) {
+  const img = {};
+  const param = url.searchParams.get("list");
+  const open = lists.find((l) => l.id === param) || (lists.length === 1 ? lists[0] : null);
+  const want = new Set();
+  if (open) open.items.slice(-24).forEach((i) => want.add(String(i.variantId)));
+  else if (lists.length > 1) lists.forEach((l) => l.items.slice(-6).forEach((i) => want.add(String(i.variantId))));
+  if (admin && want.size) {
     try {
-      const ids = open.items.slice(-24).map((i) => String(i.variantId));
-      cards = (await fetchCards(admin, ids, "")).filter((c) => c && c.v);
+      const got = (await fetchCards(admin, [...want], "")).filter((c) => c && c.v);
+      if (open) cards = got;
+      else got.forEach((c) => { img[c.v] = c.gone ? 0 : c.i || 0; });
     } catch {
       log.warn("proxy.wishlist_cards", { code: "UPSTREAM" });
     }
   }
 
-  const dataBase64 = encodeDataAsBase64({ loggedIn: !!customerId, shopName, lists, cards, maxLists, browse, extraV: WISHLIST_EXTRA_VERSION, shareV: WISHLIST_SHARE_VERSION });
+  const dataBase64 = encodeDataAsBase64({ loggedIn: !!customerId, shopName, lists, cards, img, maxLists, browse, extraV: WISHLIST_EXTRA_VERSION, shareV: WISHLIST_SHARE_VERSION });
 
   return `<meta name="robots" content="noindex,nofollow">
 {% raw %}<style>${WISHLIST_CSS}</style>{% endraw %}
