@@ -418,7 +418,8 @@ import { esc } from "../shared/esc.js";
     }
     var src = imgUrl(p, v);
     var url = shopRoot + "products/" + p.handle + (v ? "?variant=" + v.id : "");
-    card.querySelector(".pvb-wl-img").innerHTML = src ? '<a data-view href="' + esc(url) + '"><img src="' + esc(src) + '" alt="' + esc(p.title) + '" loading="lazy"></a>' : "";
+    var sale = (v ? v.compare_at_price : p.compare_at_price) > (v ? v.price : p.price);
+    card.querySelector(".pvb-wl-img").innerHTML = (src ? '<a data-view href="' + esc(url) + '"><img src="' + esc(src) + '" alt="' + esc(p.title) + '" loading="lazy"></a>' : "") + (sale ? '<span class="wl-badge">Sale</span>' : "");
     card.querySelector(".pvb-wl-ptitle").innerHTML = '<a data-view href="' + esc(url) + '">' + esc(p.title) + "</a>";
     var multi = p.variants.length > 1;
     card.querySelector(".pvb-wl-var").innerHTML = esc(v && v.title !== "Default Title" ? v.title.split(" / ").join(" · ") : "") +

@@ -4,10 +4,11 @@
    The admin imports this same file (app/routes/app.jsx). */
 
 :root{
-  --pvb-accent:#7C341F;--pvb-on-accent:#FFFFFF;--pvb-accent-hover:#662816;--pvb-accent-pressed:#521E0F;
-  --pvb-accent-tint:#F5E3DC;--pvb-on-accent-tint:#5A1B08;
-  --pvb-bg:#F5F1ED;--pvb-surface:#F9F6F3;--pvb-surface-low:#F4F0EC;--pvb-surface-high:#FFFFFF;
-  --pvb-text:#221A18;--pvb-text-2:#54433E;--pvb-text-muted:#7A6A65;--pvb-divider:#DED5D0;
+  --pvb-accent:#A5505A;--pvb-on-accent:#FFFFFF;--pvb-accent-hover:#8E434C;--pvb-accent-pressed:#79373F;
+  --pvb-accent-tint:#F9E1E1;--pvb-on-accent-tint:#62222D;
+  --pvb-bg:#FEFBF6;--pvb-surface:#FAFAFA;--pvb-surface-low:#F6F6F6;--pvb-surface-high:#FFFFFF;
+  --pvb-text:#3F3D3E;--pvb-text-2:#5A5758;--pvb-text-muted:#767374;--pvb-divider:#E8E8E8;
+  --pvb-border-strong:#BBBBBB;--pvb-brand-pink:#F9D2D2;--pvb-sale:#CC3A00;
   --pvb-love:#1F6B4E;--pvb-love-tint:#E3F2EC;--pvb-love-on-tint:#134733;
   --pvb-maybe:#8A611C;--pvb-maybe-tint:#F7EEDB;--pvb-maybe-on-tint:#5E400E;
   --pvb-not-for-us:#8C4A4A;--pvb-not-for-us-tint:#F5E4E4;--pvb-not-for-us-on-tint:#612E2E;
@@ -18,20 +19,20 @@
   --pvb-glass-regular-bg:rgba(255,255,255,.65);--pvb-glass-regular-blur:blur(20px);--pvb-glass-regular-fallback:#F9F6F3;
   --pvb-glass-strong-bg:rgba(255,255,255,.78);--pvb-glass-strong-blur:blur(24px);--pvb-glass-strong-fallback:#FFFFFF;
   --pvb-glass-subtle-border:rgba(255,255,255,.40);--pvb-glass-regular-border:rgba(255,255,255,.40);--pvb-glass-strong-border:rgba(255,255,255,.50);
-  --pvb-hairline:rgba(34,26,24,.06);
-  --pvb-ghost-hover:rgba(0,0,0,.05);--pvb-input-bg:rgba(255,255,255,.7);--pvb-backdrop:rgba(34,26,24,.35);
-  --pvb-shadow-subtle:0 8px 24px -6px rgba(34,26,24,.06);
-  --pvb-shadow-card:0 12px 36px -8px rgba(34,26,24,.08);
-  --pvb-shadow-modal:0 24px 56px -12px rgba(34,26,24,.14);
+  --pvb-hairline:rgba(63,61,62,.06);
+  --pvb-ghost-hover:rgba(0,0,0,.05);--pvb-input-bg:#FFFFFF;--pvb-backdrop:rgba(63,61,62,.4);
+  --pvb-shadow-subtle:0 8px 24px -6px rgba(63,61,62,.06);
+  --pvb-shadow-card:0 12px 36px -8px rgba(63,61,62,.08);
+  --pvb-shadow-modal:0 24px 56px -12px rgba(63,61,62,.16);
   /* Type */
-  --pvb-font-heading:Gelasio,Georgia,serif;
-  --pvb-font-body:"PT Sans",Helvetica,Arial,sans-serif;
-  --pvb-fs-display:48px;--pvb-lh-display:54px;--pvb-fw-display:600;--pvb-ls-display:-.5px;
-  --pvb-fs-h1:36px;--pvb-lh-h1:44px;--pvb-fw-h1:600;--pvb-ls-h1:-.35px;
-  --pvb-fs-h2:28px;--pvb-lh-h2:34px;--pvb-fw-h2:500;--pvb-ls-h2:-.2px;
+  --pvb-font-heading:'GT Ultra Fine','Cormorant Garamond',Georgia,serif;
+  --pvb-font-body:Montserrat,Helvetica,Arial,sans-serif;
+  --pvb-fs-display:46px;--pvb-lh-display:52px;--pvb-fw-display:400;--pvb-ls-display:.6px;
+  --pvb-fs-h1:34px;--pvb-lh-h1:40px;--pvb-fw-h1:400;--pvb-ls-h1:.6px;
+  --pvb-fs-h2:26px;--pvb-lh-h2:32px;--pvb-fw-h2:400;--pvb-ls-h2:.6px;
   --pvb-fs-h3:22px;--pvb-lh-h3:28px;--pvb-fw-h3:700;--pvb-ls-h3:-.1px;
   --pvb-fs-h4:18px;--pvb-lh-h4:24px;--pvb-fw-h4:700;--pvb-ls-h4:0;
-  --pvb-fs-body-lg:17px;--pvb-lh-body-lg:26px;--pvb-fw-body-lg:400;--pvb-ls-body-lg:0;
+  --pvb-fs-body-lg:16px;--pvb-lh-body-lg:24px;--pvb-fw-body-lg:400;--pvb-ls-body-lg:0;
   --pvb-fs-body-md:15px;--pvb-lh-body-md:22px;--pvb-fw-body-md:400;--pvb-ls-body-md:0;
   --pvb-fs-body-sm:13px;--pvb-lh-body-sm:19px;--pvb-fw-body-sm:400;--pvb-ls-body-sm:0;
   --pvb-fs-label:13px;--pvb-lh-label:18px;--pvb-fw-label:700;--pvb-ls-label:.1px;
@@ -40,7 +41,7 @@
   --pvb-fs-price:16px;--pvb-lh-price:20px;--pvb-fw-price:700;--pvb-ls-price:0;
   --pvb-fs-kpi:32px;--pvb-lh-kpi:36px;--pvb-fw-kpi:600;--pvb-ls-kpi:-.3px;
   /* Radius */
-  --pvb-radius-sm:8px;--pvb-radius:14px;--pvb-radius-lg:20px;--pvb-radius-pill:9999px;
+  --pvb-radius-sm:8px;--pvb-radius:12px;--pvb-radius-lg:20px;--pvb-radius-pill:9999px;
   /* Spacing (4px base) */
   --pvb-space-1:4px;--pvb-space-2:8px;--pvb-space-3:12px;--pvb-space-4:16px;--pvb-space-5:20px;
   --pvb-space-6:24px;--pvb-space-8:32px;--pvb-space-10:40px;--pvb-space-12:48px;--pvb-space-16:64px;
@@ -65,6 +66,7 @@
   --pvb-accent-tint:#5A2414;--pvb-on-accent-tint:#FFDBD1;
   --pvb-bg:#161312;--pvb-surface:#221D1C;--pvb-surface-low:#1D1918;--pvb-surface-high:#302A28;
   --pvb-text:#F2ECE9;--pvb-text-2:#CBBFB9;--pvb-text-muted:#9C8E89;--pvb-divider:#3D3532;
+  --pvb-border-strong:#5C5350;--pvb-brand-pink:#5A2F33;--pvb-sale:#FF8A5C;
   --pvb-love-tint:#19382C;--pvb-love-on-tint:#9CE0C4;
   --pvb-maybe-tint:#3B2E17;--pvb-maybe-on-tint:#F2CFA0;
   --pvb-not-for-us-tint:#3D2424;--pvb-not-for-us-on-tint:#F0B6B6;
@@ -88,6 +90,7 @@
   --pvb-accent-tint:#5A2414;--pvb-on-accent-tint:#FFDBD1;
   --pvb-bg:#161312;--pvb-surface:#221D1C;--pvb-surface-low:#1D1918;--pvb-surface-high:#302A28;
   --pvb-text:#F2ECE9;--pvb-text-2:#CBBFB9;--pvb-text-muted:#9C8E89;--pvb-divider:#3D3532;
+  --pvb-border-strong:#5C5350;--pvb-brand-pink:#5A2F33;--pvb-sale:#FF8A5C;
   --pvb-love-tint:#19382C;--pvb-love-on-tint:#9CE0C4;
   --pvb-maybe-tint:#3B2E17;--pvb-maybe-on-tint:#F2CFA0;
   --pvb-not-for-us-tint:#3D2424;--pvb-not-for-us-on-tint:#F0B6B6;
