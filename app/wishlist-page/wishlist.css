@@ -1,5 +1,5 @@
 /* Wishlist page. Light only. Tokens from extensions/pvb-theme/assets/pvb-tokens.css (slim set). Scoped to .pvb-wl, .wl-modal, .pvb-wx. */
-.pvb-wl,.wl-modal,.pvb-wx{--a:#7C341F;--c:#F5F1ED;--s:#FFF;--n:#221A18;--t:#54433E;--d:#DED5D0;--e:#A63333;--r:14px;--rl:20px;--sh:0 8px 24px -6px rgba(34,26,24,.06);--sm:0 24px 56px -12px rgba(34,26,24,.14);--bd:rgba(34,26,24,.35);--ph:#FFF;--h:'GT Ultra Fine',Georgia,serif;font-family:Montserrat,Helvetica,Arial,sans-serif;letter-spacing:0;line-height:1.4;color:var(--n)}
+.pvb-wl,.wl-modal,.pvb-wx{/*@tok a=accent c=bg s=surface-high n=text t=text-2 d=divider e=error r=radius rl=radius-lg sh=shadow-subtle sm=shadow-modal bd=backdrop*/--h:'GT Ultra Fine',Georgia,serif;font-family:Montserrat,Helvetica,Arial,sans-serif;letter-spacing:0;line-height:1.4;color:var(--n)}
 .pvb-wl{background:var(--c);box-shadow:0 0 0 100vmax var(--c);clip-path:inset(0 -100vmax);max-width:1100px;margin:0 auto;padding:32px 16px 96px;min-height:60vh}
 .pvb-wl *,.wl-modal *{box-sizing:border-box}
 .wl-eye{margin:0 0 6px;font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--a)}
@@ -17,7 +17,6 @@
 .pvb-wl-ghost{background:transparent;color:var(--n);border-color:var(--d)}
 .pvb-wl-btn:hover{opacity:.9}
 .pvb-wl button:focus-visible,.pvb-wl select:focus-visible,.wl-modal :focus-visible,.pvb-wl-btn:focus-visible{outline:2px solid var(--a);outline-offset:2px}
-.wl-link{font-size:13px;font-weight:700;color:var(--a)}
 .wl-input{width:100%;min-height:48px;border:1px solid var(--d);border-radius:12px;padding:0 16px;font-size:14px;background:var(--s);color:var(--n);font-weight:400}
 
 /* List cards (home) and breadcrumb */

@@ -47,6 +47,23 @@ const MY_BOARDS_SIZE_LIMIT = 14000; // JS + CSS (Abbir, 7 Dec)
 const escapeForTemplate = (str) =>
   str.replace(/\\/g, "\\\\").replace(/`/g, "\\`").replace(/\$\{/g, "\\${");
 
+// One token source: `/*@tok a=accent ...*/` in a page CSS becomes `--a:<value of --pvb-accent>;...`
+// from the light :root block of extensions/pvb-theme/assets/pvb-tokens.css (values live only there).
+const TOKENS = (() => {
+  const css = readFileSync(join(ROOT, "extensions", "pvb-theme", "assets", "pvb-tokens.css"), "utf8");
+  const root = css.slice(css.indexOf(":root{") + 6, css.indexOf("\n}"));
+  const map = {};
+  for (const m of root.matchAll(/--pvb-([\w-]+):((?:[^;(]|\([^)]*\))+);/g)) map[m[1]] = m[2].trim();
+  return map;
+})();
+const tokenCss = (text) => text.replace(/\/\*@tok ([^*]*)\*\//g, (_, pairs) =>
+  pairs.trim().split(/\s+/).map((p) => {
+    const [short, name] = p.split("=");
+    if (!Object.hasOwn(TOKENS, name)) throw new Error(`Unknown token ${name}`);
+    return `--${short}:${TOKENS[name].replace(/#([0-9a-f])\1([0-9a-f])\2([0-9a-f])\3\b/gi, "#$1$2$3")};`;
+  }).join(""));
+const tokenPlugin = { name: "tokens", setup(b) { b.onLoad({ filter: /\.css$/ }, (a) => ({ contents: tokenCss(readFileSync(a.path, "utf8")), loader: "css" })); } };
+
 async function buildPage(name, srcDir, distDir, sizeLimit, sizeWarn = null, jsLimit = null) {
   mkdirSync(distDir, { recursive: true });
 
@@ -67,7 +84,7 @@ async function buildPage(name, srcDir, distDir, sizeLimit, sizeWarn = null, jsLi
     bundle: true,
     minify: true,
     write: false,
-    loader: { ".css": "css" },
+    plugins: [tokenPlugin],
   });
   const cssCode = cssResult.outputFiles[0].text;
 
