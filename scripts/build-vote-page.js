@@ -23,17 +23,17 @@ const ROOT = join(__dirname, "..");
 const VOTE_PAGE_DIR = join(ROOT, "app", "vote-page");
 const VOTE_DIST_DIR = join(VOTE_PAGE_DIR, "dist");
 // Raised 2026-11-16 (Abbir) for reason chips + v2 vote-page features. Warn at 27 KB.
-const VOTE_SIZE_LIMIT = 40000; // 40 KB (Abbir 2026-11-16 for group voting)
+const VOTE_SIZE_LIMIT = 39800; // 40 KB before; lowered to measured size (Abbir 2026-11-16 for group voting)
 const VOTE_SIZE_WARN = 36000; // 36 KB
 
 const RESULTS_PAGE_DIR = join(ROOT, "app", "results-page");
 const RESULTS_DIST_DIR = join(RESULTS_PAGE_DIR, "dist");
-const RESULTS_SIZE_LIMIT = 29500; // lowered from 32,000 in T75a (measured 29,462)
+const RESULTS_SIZE_LIMIT = 29400; // lowered from 29,500
 
 const WISHLIST_PAGE_DIR = join(ROOT, "app", "wishlist-page");
 const WISHLIST_DIST_DIR = join(WISHLIST_PAGE_DIR, "dist");
-const WISHLIST_JS_LIMIT = 21300; // page JS budget (H12c2)
-const WISHLIST_SIZE_LIMIT = 34500; // JS + CSS
+const WISHLIST_JS_LIMIT = 21200; // page JS budget (H12c2)
+const WISHLIST_SIZE_LIMIT = 34400; // JS + CSS
 // Lazy chunk (Select Variant popup + product view), served from /apps/board/wishlist/extra.js
 const WISHLIST_EXTRA_LIMIT = 16200;
 // Lazy chunk (public lists + share sheet), served from /apps/board/wishlist/share.js
@@ -51,16 +51,28 @@ const escapeForTemplate = (str) =>
 // from the light :root block of extensions/pvb-theme/assets/pvb-tokens.css (values live only there).
 const TOKENS = (() => {
   const css = readFileSync(join(ROOT, "extensions", "pvb-theme", "assets", "pvb-tokens.css"), "utf8");
-  const root = css.slice(css.indexOf(":root{") + 6, css.indexOf("\n}"));
-  const map = {};
-  for (const m of root.matchAll(/--pvb-([\w-]+):((?:[^;(]|\([^)]*\))+);/g)) map[m[1]] = m[2].trim();
-  return map;
+  const parse = (block) => {
+    const map = {};
+    for (const m of block.matchAll(/--pvb-([\w-]+):((?:[^;(]|\([^)]*\))+);/g)) map[m[1]] = m[2].trim();
+    return map;
+  };
+  const darkAt = css.indexOf("@media (prefers-color-scheme:dark){");
+  const dark = css.slice(darkAt, css.indexOf("\n  }", darkAt));
+  return Object.assign(parse(css.slice(css.indexOf(":root{") + 6, css.indexOf("\n}"))), { __dark: parse(dark) });
 })();
-const tokenCss = (text) => text.replace(/\/\*@tok ([^*]*)\*\//g, (_, pairs) =>
+const shortHex = (v) => v.replace(/#([0-9a-f])\1([0-9a-f])\2([0-9a-f])\3\b/gi, "#$1$2$3");
+// `/*@root accent bg ...*/` becomes the light :root block plus the dark-mode override of the same tokens (vote and results pages)
+const rootCss = (names) => {
+  const pick = (map) => names.filter((n) => Object.hasOwn(map, n)).map((n) => `--pvb-${n}:${shortHex(map[n])};`).join("");
+  const miss = names.filter((n) => !Object.hasOwn(TOKENS, n));
+  if (miss.length) throw new Error(`Unknown token ${miss[0]}`);
+  return `:root{${pick(TOKENS)}}@media (prefers-color-scheme:dark){:root{${pick(TOKENS.__dark)}}}`;
+};
+const tokenCss = (text) => text.replace(/\/\*@root ([^*]*)\*\//g, (_, names) => rootCss(names.trim().split(/\s+/))).replace(/\/\*@tok ([^*]*)\*\//g, (_, pairs) =>
   pairs.trim().split(/\s+/).map((p) => {
     const [short, name] = p.split("=");
     if (!Object.hasOwn(TOKENS, name)) throw new Error(`Unknown token ${name}`);
-    return `--${short}:${TOKENS[name].replace(/#([0-9a-f])\1([0-9a-f])\2([0-9a-f])\3\b/gi, "#$1$2$3")};`;
+    return `--${short}:${shortHex(TOKENS[name])};`;
   }).join(""));
 const tokenPlugin = { name: "tokens", setup(b) { b.onLoad({ filter: /\.css$/ }, (a) => ({ contents: tokenCss(readFileSync(a.path, "utf8")), loader: "css" })); } };
 

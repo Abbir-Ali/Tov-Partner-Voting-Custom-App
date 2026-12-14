@@ -1,0 +1,179 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Create / Rename &amp; Delete List Modals — TOV Furniture</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'white': '#FFFFFF',
+        'soft-bg': '#FAFAFA',
+        'surface-muted': '#F6F6F6',
+        'cream': '#FEFBF6',
+        'ink': '#121212',
+        'charcoal': '#3F3D3E',
+        'burgundy': '#62222D',
+        'rouge': '#B15A63',
+        'mauve': '#BB7A7E',
+        'brand-pink': '#F9D2D2',
+        'pale-pink': '#F9E1E1',
+        'border-strong': '#BBBBBB',
+        'border-subtle': '#E8E8E8',
+        'success': '#1FC16B',
+        'sale': '#FF4500',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'md': '12px',
+        'lg': '20px',
+        'pill': '999px',
+      },
+      spacing: {
+        '1': '4px',
+        '2': '8px',
+        '3': '12px',
+        '4': '16px',
+        '5': '20px',
+        '6': '24px',
+        '8': '32px',
+        '10': '40px',
+        '12': '48px',
+        '16': '64px',
+      },
+      fontFamily: {
+        'title': ['"Cormorant Garamond"', 'sans-serif'],
+        'section': ['"Cormorant Garamond"', 'sans-serif'],
+        'body': ['"Montserrat"', 'sans-serif'],
+        'small': ['"Montserrat"', 'sans-serif'],
+        'announcement': ['"Montserrat"', 'sans-serif'],
+        'utility': ['"Montserrat"', 'sans-serif'],
+        'category': ['"Montserrat"', 'sans-serif'],
+        'card': ['"Montserrat"', 'sans-serif'],
+        'pdp': ['"Montserrat"', 'sans-serif'],
+        'button': ['"Montserrat"', 'sans-serif'],
+        'badge': ['"Montserrat"', 'sans-serif'],
+      },
+      fontSize: {
+        'page-title': ['46px', { lineHeight: '52px', letterSpacing: '0.6px', fontWeight: '400' }],
+        'page-title-mobile': ['32px', { lineHeight: '38px', letterSpacing: '0.6px', fontWeight: '400' }],
+        'product-title': ['34px', { lineHeight: '40px', letterSpacing: '0.6px', fontWeight: '400' }],
+        'product-title-mobile': ['28px', { lineHeight: '34px', letterSpacing: '0.6px', fontWeight: '400' }],
+        'section-heading': ['26px', { lineHeight: '32px', letterSpacing: '0.6px', fontWeight: '400' }],
+        'body': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'small': ['13px', { lineHeight: '19px', letterSpacing: '0px', fontWeight: '400' }],
+        'announcement': ['13px', { lineHeight: '18px', letterSpacing: '0.4px', fontWeight: '700' }],
+        'utility-nav': ['12px', { lineHeight: '16px', letterSpacing: '0.4px', fontWeight: '700' }],
+        'category-nav': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '700' }],
+        'card-title': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'card-price': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '700' }],
+        'pdp-price': ['18px', { lineHeight: '24px', letterSpacing: '1.3px', fontWeight: '700' }],
+        'button': ['14px', { lineHeight: '18px', letterSpacing: '0.56px', fontWeight: '700' }],
+        'badge': ['11px', { lineHeight: '14px', letterSpacing: '0.4px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'hover': '150ms',
+        'drawer-slide': '250ms',
+      },
+      transitionDelay: {
+        'hover': '0ms',
+        'drawer-slide': '0ms',
+      },
+      transitionTimingFunction: {
+        'hover': 'ease',
+        'drawer-slide': 'ease-out',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400&amp;family=Montserrat:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <style>
+    html, body { background-color: #FFFFFF; color: rgba(18, 18, 18, 0.75); font-family: 'Montserrat', sans-serif; }
+    .font-editorial { font-family: 'GT Ultra Fine', 'Cormorant Garamond', Georgia, serif; font-weight: 400; letter-spacing: 0.6px; color: #3F3D3E; }
+    .btn-tov { font-family: 'Montserrat', sans-serif; font-weight: 700; text-transform: uppercase; letter-spacing: 0.56px; font-size: 13px; }
+  </style>
+</head>
+<body class="bg-white text-ink/75 font-body min-h-[1024px] antialiased" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <!-- Underlying Live TOV Wishlist Context -->
+  <div aria-hidden="true" class="pointer-events-none select-none">
+    <div class="h-9 bg-burgundy text-white flex items-center justify-center gap-6 text-[13px] font-bold tracking-[0.4px]">
+      <span>SHOP OUR <span class="underline underline-offset-2">BEST SELLERS</span></span>
+      <span class="h-3.5 w-px bg-white/35"></span>
+      <span>FREE SHIPPING ON ORDERS OVER $299*</span>
+    </div>
+    <header class="border-b border-border-subtle bg-white px-6 py-3">
+      <div class="max-w-[1392px] mx-auto flex items-center justify-between">
+        <span class="text-[24px] font-bold tracking-[0.22em] text-ink">TOV</span>
+        <span class="text-[13px] font-bold text-charcoal">Cart (2)</span>
+      </div>
+    </header>
+    <main class="max-w-[1392px] mx-auto px-6 pt-8 grid grid-cols-3 gap-6">
+      <div class="aspect-square rounded-md bg-soft-bg overflow-hidden"><img src="https://lh3.googleusercontent.com/aida/ALJJyrAu3lUPb9MM3zcldFT0QNDyrkXQKxFMS_ZjgXTakSCgJxTdq5QOLS798d3QS1FVBmjNwaQNABCqsTyCgJA7uvN4olr8tgdmsEPsiGM2nrmbRoaCI0WUsHfLyeS1XxVKw-Z8nWRxVMCAMBb7tJBf55AlEb49xYcMjoKU0gq8vIwjqkDQStgy_LclfAlIpFj5JoHCbXyrIDZCzvSrZg2sGNU6LI0HlJr9FEp-vqBZvqcVLpsOxbukcZBH-a0u" alt="Sofa" class="w-full h-full object-cover"></div>
+      <div class="aspect-square rounded-md bg-soft-bg overflow-hidden"><img src="https://lh3.googleusercontent.com/aida/ALJJyrCEXa6dxEdIZc4d--gMr-R2WXpStEaPWjP7aE1FL5x31aBBfzN24VUQDu2V9MqVU-frsk8yUpa1bs_8sf6MpIZYMNL13hBDGLQyf7XAhAT2D21q1C1X0tHL6ahhlFoaRak7BhV_IiH2d9Zb_Ux5mdSYG36ffqGqmm8v1e4gHlSo31zSsUZOsFk20K-3xJ4iNq3OrJ4IxGfuxepsSQVhRmKmB4qFw3qRI2Tntm9QXSQKuBHV_x3wB32i55ENHX0" alt="Chair" class="w-full h-full object-cover"></div>
+      <div class="aspect-square rounded-md bg-soft-bg overflow-hidden"><img src="https://lh3.googleusercontent.com/aida/ALJJyrACsCf5jO6_XmYsSO-FI1a5rB2W8a0sOa9PqL3X9IZF68jvCo0Nu0Su8P4fIl9JIuvti8K1ux1CEoq12x6AeVOtDmEoK9WmsamE3B6K-uFwmMIPhU7IfOXOG-VGpp9p3bzdXeSe0YKmN1_0BvlosX2GL99BYtIqYZbdKsJQErEaRuLmP2sVig514GX885Du3OkNu3Ph3x-IFs0sTzcuQi72kMAKSCNXs1wY9E7rhxAZfN-U-_GXX2662HM" alt="Table" class="w-full h-full object-cover"></div>
+    </main>
+  </div>
+
+  <!-- Scrim & Side-by-Side Solid White Modals -->
+  <div class="fixed inset-0 z-40 flex items-center justify-center bg-ink/40 p-8">
+    <div class="w-full max-w-4xl grid grid-cols-2 gap-8 items-start">
+
+      <!-- 1. Create / Rename List Modal -->
+      <section role="dialog" aria-modal="true" aria-labelledby="rename-title" class="bg-white rounded-md border border-border-subtle p-6 space-y-5">
+        <div class="flex items-start justify-between gap-4 pb-3 border-b border-border-subtle">
+          <div>
+            <p class="text-[11px] font-bold uppercase tracking-wider text-rouge">CREATE OR RENAME</p>
+            <h1 id="rename-title" class="font-editorial text-[26px] leading-[32px] text-charcoal">Rename List</h1>
+          </div>
+          <button type="button" aria-label="Close modal" class="w-9 h-9 rounded-pill border border-border-subtle inline-flex items-center justify-center text-charcoal">×</button>
+        </div>
+
+        <label class="block space-y-1.5">
+          <span class="block text-[12px] font-bold uppercase tracking-wider text-charcoal">List name</span>
+          <input type="text" value="Living Room Edit" placeholder="e.g. Living Room Refresh" class="w-full h-[42px] px-4 rounded-pill bg-surface-muted border border-border-subtle text-[13px] text-ink focus:outline-none focus:border-charcoal focus:ring-0">
+        </label>
+
+        <div class="bg-surface-muted border border-border-subtle rounded-md p-3.5 flex items-center justify-between gap-3">
+          <div>
+            <p class="text-[13px] font-bold text-charcoal">Private list</p>
+            <p class="text-[12px] text-ink/70">Only visible to you and people you invite</p>
+          </div>
+          <label class="inline-flex items-center cursor-pointer">
+            <input type="checkbox" checked class="w-4 h-4 rounded-sm text-charcoal border-border-pill focus:ring-charcoal">
+          </label>
+        </div>
+
+        <div class="flex items-center justify-end gap-3 pt-2 border-t border-border-subtle">
+          <button type="button" class="h-[42px] px-5 rounded-pill bg-white border border-border-pill text-charcoal btn-tov hover:border-charcoal">CANCEL</button>
+          <button type="button" class="h-[42px] px-6 rounded-pill bg-charcoal text-white btn-tov hover:bg-ink">SAVE LIST</button>
+        </div>
+      </section>
+
+      <!-- 2. Delete List Confirm Dialog -->
+      <section role="alertdialog" aria-modal="true" aria-labelledby="delete-title" class="bg-white rounded-md border border-border-subtle p-6 space-y-5">
+        <div class="space-y-1.5">
+          <p class="text-[11px] font-bold uppercase tracking-wider text-sale">DELETE LIST</p>
+          <h2 id="delete-title" class="font-editorial text-[26px] leading-[32px] text-charcoal">Delete Living Room Edit?</h2>
+          <p class="text-[14px] leading-[20px] text-ink/75">
+            The 4 pieces in it will be removed. This can&#39;t be undone.
+          </p>
+        </div>
+
+        <div class="flex items-center justify-end gap-3 pt-2 border-t border-border-subtle">
+          <button type="button" class="h-[42px] px-5 rounded-pill bg-white border border-border-pill text-charcoal btn-tov hover:border-charcoal">CANCEL</button>
+          <button type="button" class="h-[42px] px-6 rounded-pill bg-sale text-white btn-tov hover:opacity-90">DELETE LIST</button>
+        </div>
+      </section>
+
+    </div>
+  </div>
+
+
+
+</body></html>

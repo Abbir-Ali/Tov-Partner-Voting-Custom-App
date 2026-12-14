@@ -1,3 +1,4 @@
+import { esc } from "../shared/esc.js";
 /**
  * My Boards page (app proxy, theme layout). Light only.
  * Data: #pvb-mb-data (base64 JSON from the server): loggedIn, boards, failed, avatarBg.
@@ -31,12 +32,6 @@
   };
 
   document.title = "My Boards | " + (root.getAttribute("data-shop") || "");
-
-  function esc(s) {
-    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
-      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
-    });
-  }
 
   function ic(k) {
     return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + ICONS[k] + '"/></svg>';

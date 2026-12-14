@@ -1,8 +1,7 @@
 /* PVB design tokens, slim set (Stitch). Used by the legacy variables below. Full set: extensions/pvb-theme/assets/pvb-tokens.css */
-:root{--pvb-accent:#7C341F;--pvb-on-accent:#FFF;--pvb-accent-tint:#F5E3DC;--pvb-bg:#F5F1ED;--pvb-surface:#F9F6F3;--pvb-text:#221A18;--pvb-text-2:#54433E;--pvb-divider:#DED5D0;--pvb-love:#1F6B4E;--pvb-love-tint:#E3F2EC;--pvb-maybe:#8A611C;--pvb-maybe-tint:#F7EEDB;--pvb-not-for-us:#8C4A4A;--pvb-not-for-us-tint:#F5E4E4;--pvb-error:#A63333;--pvb-surface-high:#FFF;--pvb-radius:14px;--pvb-radius-lg:20px;--pvb-ease-state:cubic-bezier(.2,0,0,1)}
-@media (prefers-color-scheme:dark){:root{--pvb-accent:#FFB5A0;--pvb-on-accent:#4A1506;--pvb-accent-tint:#5A2414;--pvb-bg:#161312;--pvb-surface:#221D1C;--pvb-text:#F2ECE9;--pvb-text-2:#CBBFB9;--pvb-divider:#3D3532;--pvb-love-tint:#19382C;--pvb-maybe-tint:#3B2E17;--pvb-not-for-us-tint:#3D2424;--pvb-error:#F29999;--pvb-love:#7FD1AE;--pvb-surface-high:#302A28}}
-:root{--c:var(--pvb-surface);--s:var(--pvb-bg);--b:var(--pvb-not-for-us-tint);--t:var(--pvb-text-2);--n:var(--pvb-text);--f:var(--pvb-love);--r:var(--pvb-error);--w:var(--pvb-surface-high);--bd:var(--pvb-divider);--bc:var(--pvb-divider);--ph:#FFF;--pvb-shadow-subtle:0 8px 24px -6px rgba(34,26,24,.06);--pvb-shadow-card:0 12px 36px -8px rgba(34,26,24,.08);--pvb-shadow-modal:0 24px 56px -12px rgba(34,26,24,.14);--pvb-backdrop:rgba(34,26,24,.35)}
-@media (prefers-color-scheme:dark){:root{--pvb-shadow-subtle:0 8px 24px -6px rgba(0,0,0,.35);--pvb-shadow-card:0 16px 40px -8px rgba(0,0,0,.45);--pvb-shadow-modal:0 24px 56px -12px rgba(0,0,0,.55);--pvb-backdrop:rgba(0,0,0,.55)}}
+/*@root accent on-accent accent-tint bg surface text text-2 divider love love-tint maybe maybe-tint not-for-us not-for-us-tint error surface-high radius radius-lg ease-state shadow-subtle shadow-card shadow-modal backdrop*/
+@media (prefers-color-scheme:dark){:root{--pvb-love:#7FD1AE}}
+:root{--c:var(--pvb-surface);--s:var(--pvb-bg);--b:var(--pvb-not-for-us-tint);--t:var(--pvb-text-2);--n:var(--pvb-text);--f:var(--pvb-love);--r:var(--pvb-error);--w:var(--pvb-surface-high);--bd:var(--pvb-divider);--bc:var(--pvb-divider);--ph:#FFF}
 *,*::before,*::after{box-sizing:border-box}
 html,body{margin:0;padding:0;background:var(--s);min-height:100dvh;font-family:Montserrat,Helvetica,Arial,sans-serif;color:var(--n);-webkit-font-smoothing:antialiased}
 .pvb-vote-page{display:flex;flex-direction:column;height:100dvh;max-width:440px;margin:0 auto;padding:28px 24px 26px;overflow:hidden}
@@ -82,7 +81,6 @@ html,body{margin:0;padding:0;background:var(--s);min-height:100dvh;font-family:M
 .pvb-done{display:flex;flex-direction:column;align-items:center;flex:1;padding:16px 0 0;min-height:0}
 .pvb-done-av{margin-bottom:12px}
 .pvb-done-headline{font-family:'GT Ultra Fine',Georgia,serif;font-size:34px;line-height:38px;font-weight:400;margin:0 0 8px;text-align:center}
-.pvb-done-body{font-size:14px;line-height:21px;color:var(--t);margin:0 0 16px;text-align:center}
 .pvb-done-count{font-size:14px;line-height:21px;color:var(--t);margin:0 0 12px;text-align:center}
 .pvb-done-first{font-size:14px;color:var(--t);margin:0 0 16px;text-align:center}
 .pvb-recap-list{width:100%;display:flex;flex-direction:column;gap:8px;margin-bottom:16px}

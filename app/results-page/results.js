@@ -1,3 +1,4 @@
+import { esc } from "../shared/esc.js";
 /**
  * Results page client-side logic.
  * Supports single-voter (legacy) and multi-voter (group) boards.
@@ -38,13 +39,6 @@
   if (!items) return;
   const page = document.querySelector(".pvb-results-page");
   if (!page) return;
-
-  // Escape HTML
-  function esc(s) {
-    if (!s) return "";
-    return s.replace(/&/g, "&amp;").replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-  }
 
   // Completed voters
   const doneVoters = (voters || []).filter((v) => v.done);

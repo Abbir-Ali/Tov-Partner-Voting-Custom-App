@@ -1,0 +1,337 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Board Results — TOV Furniture</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'white': '#FFFFFF',
+        'soft-bg': '#FAFAFA',
+        'surface-muted': '#F6F6F6',
+        'cream': '#FEFBF6',
+        'ink': '#121212',
+        'charcoal': '#3F3D3E',
+        'burgundy': '#62222D',
+        'rouge': '#B15A63',
+        'mauve': '#BB7A7E',
+        'brand-pink': '#F9D2D2',
+        'pale-pink': '#F9E1E1',
+        'border-strong': '#BBBBBB',
+        'border-subtle': '#E8E8E8',
+        'success': '#1FC16B',
+        'sale': '#FF4500',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'md': '12px',
+        'lg': '20px',
+        'pill': '999px',
+      },
+      spacing: {
+        '1': '4px',
+        '2': '8px',
+        '3': '12px',
+        '4': '16px',
+        '5': '20px',
+        '6': '24px',
+        '8': '32px',
+        '10': '40px',
+        '12': '48px',
+        '16': '64px',
+      },
+      fontFamily: {
+        'title': ['"Cormorant Garamond"', 'sans-serif'],
+        'section': ['"Cormorant Garamond"', 'sans-serif'],
+        'body': ['"Montserrat"', 'sans-serif'],
+        'small': ['"Montserrat"', 'sans-serif'],
+        'announcement': ['"Montserrat"', 'sans-serif'],
+        'utility': ['"Montserrat"', 'sans-serif'],
+        'category': ['"Montserrat"', 'sans-serif'],
+        'card': ['"Montserrat"', 'sans-serif'],
+        'pdp': ['"Montserrat"', 'sans-serif'],
+        'button': ['"Montserrat"', 'sans-serif'],
+        'badge': ['"Montserrat"', 'sans-serif'],
+      },
+      fontSize: {
+        'page-title': ['46px', { lineHeight: '52px', letterSpacing: '0.6px', fontWeight: '400' }],
+        'page-title-mobile': ['32px', { lineHeight: '38px', letterSpacing: '0.6px', fontWeight: '400' }],
+        'product-title': ['34px', { lineHeight: '40px', letterSpacing: '0.6px', fontWeight: '400' }],
+        'product-title-mobile': ['28px', { lineHeight: '34px', letterSpacing: '0.6px', fontWeight: '400' }],
+        'section-heading': ['26px', { lineHeight: '32px', letterSpacing: '0.6px', fontWeight: '400' }],
+        'body': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'small': ['13px', { lineHeight: '19px', letterSpacing: '0px', fontWeight: '400' }],
+        'announcement': ['13px', { lineHeight: '18px', letterSpacing: '0.4px', fontWeight: '700' }],
+        'utility-nav': ['12px', { lineHeight: '16px', letterSpacing: '0.4px', fontWeight: '700' }],
+        'category-nav': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '700' }],
+        'card-title': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'card-price': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '700' }],
+        'pdp-price': ['18px', { lineHeight: '24px', letterSpacing: '1.3px', fontWeight: '700' }],
+        'button': ['14px', { lineHeight: '18px', letterSpacing: '0.56px', fontWeight: '700' }],
+        'badge': ['11px', { lineHeight: '14px', letterSpacing: '0.4px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'hover': '150ms',
+        'drawer-slide': '250ms',
+      },
+      transitionDelay: {
+        'hover': '0ms',
+        'drawer-slide': '0ms',
+      },
+      transitionTimingFunction: {
+        'hover': 'ease',
+        'drawer-slide': 'ease-out',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400&amp;family=Montserrat:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <style>
+    html, body { background-color: #FFFFFF; color: rgba(18, 18, 18, 0.75); font-family: 'Montserrat', sans-serif; }
+    .font-editorial { font-family: 'GT Ultra Fine', 'Cormorant Garamond', Georgia, serif; font-weight: 400; letter-spacing: 0.6px; color: #3F3D3E; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .btn-tov { font-family: 'Montserrat', sans-serif; font-weight: 700; text-transform: uppercase; letter-spacing: 0.56px; font-size: 13px; }
+    .icon-glass-heart-light {
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.90), rgba(236, 232, 228, 0.62));
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(63, 61, 62, 0.18);
+      box-shadow: inset 0 1.5px 2px rgba(255, 255, 255, 0.95), inset 0 -1px 2px rgba(63, 61, 62, 0.08), 0 2px 8px rgba(63, 61, 62, 0.10);
+      color: #3F3D3E;
+    }
+  </style>
+</head>
+<body class="bg-white text-ink/75 font-body min-h-[1024px] antialiased" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <!-- Announcement Bar -->
+  <div class="h-9 bg-burgundy text-white flex items-center justify-center gap-6 text-[13px] font-bold tracking-[0.4px]">
+    <span>SHOP OUR <a href="../collection-page/CollectionPage.html" class="underline underline-offset-2">BEST SELLERS</a></span>
+    <span class="h-3.5 w-px bg-white/35"></span>
+    <span>FREE SHIPPING ON ORDERS OVER $299*</span>
+    <span class="h-3.5 w-px bg-white/35"></span>
+    <span>UP TO 60% OFF ON <a href="../collection-page/CollectionPage.html" class="underline underline-offset-2">CLEARANCE</a></span>
+  </div>
+
+  <!-- Live TOV Storefront Header -->
+  <header class="border-b border-border-subtle bg-white">
+    <div class="max-w-[1392px] mx-auto px-6 pt-3 pb-3 space-y-3">
+      <div class="flex items-center justify-between gap-6">
+        <a href="../collection-page/CollectionPage.html" class="text-[24px] font-bold tracking-[0.22em] text-ink">TOV</a>
+        <div class="w-[500px] h-[39px] rounded-pill bg-surface-muted border border-border-subtle px-4 flex items-center gap-2.5">
+          <svg class="w-4 h-4 text-charcoal/70" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+          <input type="text" placeholder="Search" class="w-full bg-transparent border-0 p-0 text-[13px] text-ink placeholder:text-ink/50 focus:ring-0">
+        </div>
+        <div class="flex items-center gap-5 text-charcoal">
+          <button type="button" aria-label="Account" class="hover:text-rouge transition-colors"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg></button>
+          <a href="../wishlist-desktop/WishlistDesktop.html" aria-label="Wishlist" class="w-9 h-9 rounded-pill icon-glass-heart-light inline-flex items-center justify-center hover:text-rouge transition-colors"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg></a>
+          <button type="button" aria-label="Cart" class="relative hover:text-rouge transition-colors">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg>
+            <span class="absolute -top-1.5 -right-2 w-4 h-4 rounded-pill bg-rouge text-white text-[10px] font-bold flex items-center justify-center tabular-nums">2</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-5xl mx-auto px-6 pt-8 pb-32 space-y-8">
+
+    <!-- Nora Avatar + Headline -->
+    <section class="flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-4">
+        <span class="w-14 h-14 rounded-pill bg-rouge text-white font-editorial text-[26px] inline-flex items-center justify-center shrink-0">N</span>
+        <div class="space-y-1">
+          <p class="text-[11px] font-bold uppercase tracking-wider text-rouge">LIVING ROOM REFRESH · VOTED NOV 24</p>
+          <h1 class="font-editorial text-[42px] leading-[48px] text-charcoal">Nora loved 3 of 5.</h1>
+        </div>
+      </div>
+      <a href="../my-boards/MyBoards.html" class="h-[40px] px-5 rounded-pill bg-white border border-border-strong text-[12px] font-bold uppercase text-charcoal inline-flex items-center hover:border-charcoal">
+        ← All Boards
+      </a>
+    </section>
+
+    <!-- LOVED Section -->
+    <section class="space-y-3">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <h2 class="text-[12px] font-bold uppercase tracking-wider text-rouge">LOVED</h2>
+          <span class="px-2.5 py-0.5 rounded-pill bg-brand-pink text-rouge text-[11px] font-bold tabular-nums">3</span>
+        </div>
+        <span class="text-[14px] font-bold text-charcoal tabular-nums">Total $2,279</span>
+      </div>
+
+      <div class="bg-white border border-border-subtle rounded-md divide-y divide-border-subtle">
+        <div class="p-4 flex items-center justify-between gap-4">
+          <div class="flex items-center gap-4 min-w-0">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrAu3lUPb9MM3zcldFT0QNDyrkXQKxFMS_ZjgXTakSCgJxTdq5QOLS798d3QS1FVBmjNwaQNABCqsTyCgJA7uvN4olr8tgdmsEPsiGM2nrmbRoaCI0WUsHfLyeS1XxVKw-Z8nWRxVMCAMBb7tJBf55AlEb49xYcMjoKU0gq8vIwjqkDQStgy_LclfAlIpFj5JoHCbXyrIDZCzvSrZg2sGNU6LI0HlJr9FEp-vqBZvqcVLpsOxbukcZBH-a0u" alt="Sorrento Bouclé Sofa" class="w-16 h-16 rounded-sm bg-soft-bg object-cover shrink-0">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <h3 class="text-[14px] font-medium text-ink truncate">Sorrento Bouclé Sofa</h3>
+                <span class="px-2.5 py-0.5 rounded-pill bg-brand-pink text-rouge text-[11px] font-bold">Loved</span>
+              </div>
+              <p class="text-[12px] text-ink/60">Cream Bouclé · 88 in</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-4 shrink-0">
+            <span class="text-[14px] font-bold text-mauve tabular-nums">$1,299</span>
+            <button type="button" class="h-9 px-5 rounded-pill bg-charcoal text-white btn-tov hover:bg-ink">ADD TO CART</button>
+          </div>
+        </div>
+
+        <div class="p-4 flex items-center justify-between gap-4">
+          <div class="flex items-center gap-4 min-w-0">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrCBhakSthJc5sQrCU-cCb597O10O6EQBCoFDc3sxzs-bONkTIn1yxhYku0cu13h6CkYp57z22ctCwLUrQeUyLuoMOqmPIHxeM6TR-fGPKuCLWLt-HmzVUT8_8jBMD-IBZALpFMwJQnql0aA_S_1iz0_TjhVkOg1OYaAvTujwXQ5e1JvU-jw7flGPmZYYZNTmy7JS3UMg9F_5ILFGWvuEBX-MudgWxCobwWaCRta__N-4KyUBUJr-otrzDSDlVdKH_Q" alt="Orin Table Lamp" class="w-16 h-16 rounded-sm bg-soft-bg object-cover shrink-0">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <h3 class="text-[14px] font-medium text-ink truncate">Orin Beige Table Lamp</h3>
+                <span class="px-2.5 py-0.5 rounded-pill bg-brand-pink text-rouge text-[11px] font-bold">Loved</span>
+              </div>
+              <p class="text-[12px] text-ink/60">Alabaster &amp; Brass</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-4 shrink-0">
+            <span class="text-[14px] font-bold text-mauve tabular-nums">$199</span>
+            <button type="button" class="h-9 px-5 rounded-pill bg-charcoal text-white btn-tov hover:bg-ink">ADD TO CART</button>
+          </div>
+        </div>
+
+        <div class="p-4 flex items-center justify-between gap-4">
+          <div class="flex items-center gap-4 min-w-0">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrD1yVsXfCymFYpmVSQ4vVDMJbhDikumu57Rhd5yCp-Suk1i9AFfHpKxqbr3NiLRCwqxJqsmh-TRu-pRXcauC8o1EhxxaQTmhwUIJKznkbSt6yCxtpe0NOhMnp4F73881le7nkFka4agsqJ240Hni1zmVSJSSeb7XrfEWb9-agaUgcCogG8xHIDI__URF8fYx-d5GRK3Eu5OCjxV4RraNKB28IX43H0h3y96NhCZuc9Qcy5agY0aLvNtuWj2CyeI9g" alt="Minimal Oak Side Table" class="w-16 h-16 rounded-sm bg-soft-bg object-cover shrink-0">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <h3 class="text-[14px] font-medium text-ink truncate">Minimal Oak Bookshelf</h3>
+                <span class="px-2.5 py-0.5 rounded-pill bg-brand-pink text-rouge text-[11px] font-bold">Loved</span>
+              </div>
+              <p class="text-[12px] text-ink/60">White Oak · 20 in</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-4 shrink-0">
+            <span class="text-[14px] font-bold text-mauve tabular-nums">$781</span>
+            <button type="button" class="h-9 px-5 rounded-pill bg-charcoal text-white btn-tov hover:bg-ink">ADD TO CART</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MAYBE Section + Try Instead -->
+    <section class="space-y-3">
+      <div class="flex items-center gap-2.5">
+        <h2 class="text-[12px] font-bold uppercase tracking-wider text-charcoal">MAYBE</h2>
+        <span class="px-2.5 py-0.5 rounded-pill bg-cream border border-border-subtle text-charcoal text-[11px] font-bold tabular-nums">1</span>
+      </div>
+
+      <div class="bg-white border border-border-subtle rounded-md p-5 space-y-5">
+        <div class="flex items-center justify-between gap-4">
+          <div class="flex items-center gap-4 min-w-0">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrCEXa6dxEdIZc4d--gMr-R2WXpStEaPWjP7aE1FL5x31aBBfzN24VUQDu2V9MqVU-frsk8yUpa1bs_8sf6MpIZYMNL13hBDGLQyf7XAhAT2D21q1C1X0tHL6ahhlFoaRak7BhV_IiH2d9Zb_Ux5mdSYG36ffqGqmm8v1e4gHlSo31zSsUZOsFk20K-3xJ4iNq3OrJ4IxGfuxepsSQVhRmKmB4qFw3qRI2Tntm9QXSQKuBHV_x3wB32i55ENHX0" alt="Clara Walnut Chair" class="w-16 h-16 rounded-sm bg-soft-bg object-cover shrink-0">
+            <div class="space-y-1">
+              <div class="flex items-center gap-2">
+                <h3 class="text-[14px] font-medium text-ink">Clara Walnut Lounge Chair</h3>
+                <span class="px-2.5 py-0.5 rounded-pill bg-cream border border-border-subtle text-charcoal text-[11px] font-bold">Maybe</span>
+              </div>
+              <p class="text-[13px] text-ink/70">Would be a yes with: <strong class="text-charcoal">Different Size</strong></p>
+            </div>
+          </div>
+          <div class="flex items-center gap-4 shrink-0">
+            <span class="text-[14px] font-bold text-mauve tabular-nums">$1,180</span>
+            <button type="button" class="h-9 px-5 rounded-pill bg-white border border-charcoal text-charcoal btn-tov hover:bg-surface-muted">ADD TO CART</button>
+          </div>
+        </div>
+
+        <!-- Try Instead Strip -->
+        <div class="pt-4 border-t border-border-subtle space-y-3">
+          <p class="text-[12px] font-bold uppercase tracking-wider text-rouge">TRY INSTEAD</p>
+          <div class="grid grid-cols-3 gap-4">
+            <article class="bg-surface-muted border border-border-subtle rounded-md p-3.5 space-y-3">
+              <div class="flex items-center gap-3">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrCEXa6dxEdIZc4d--gMr-R2WXpStEaPWjP7aE1FL5x31aBBfzN24VUQDu2V9MqVU-frsk8yUpa1bs_8sf6MpIZYMNL13hBDGLQyf7XAhAT2D21q1C1X0tHL6ahhlFoaRak7BhV_IiH2d9Zb_Ux5mdSYG36ffqGqmm8v1e4gHlSo31zSsUZOsFk20K-3xJ4iNq3OrJ4IxGfuxepsSQVhRmKmB4qFw3qRI2Tntm9QXSQKuBHV_x3wB32i55ENHX0" alt="Clara Compact Chair" class="w-14 h-14 rounded-sm bg-soft-bg object-cover shrink-0">
+                <div class="min-w-0">
+                  <span class="px-2 py-0.5 rounded-pill bg-brand-pink text-charcoal text-[10px] font-bold uppercase">Smaller Size</span>
+                  <p class="text-[13px] font-medium text-ink truncate mt-1">Clara Compact Chair</p>
+                  <p class="text-[12px] font-bold text-mauve tabular-nums">$980</p>
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <button type="button" class="h-8 rounded-pill bg-charcoal text-white text-[11px] font-bold uppercase">Add to Cart</button>
+                <button type="button" class="h-8 rounded-pill bg-white border border-border-strong text-charcoal text-[11px] font-bold uppercase">Add to Board</button>
+              </div>
+            </article>
+
+            <article class="bg-surface-muted border border-border-subtle rounded-md p-3.5 space-y-3">
+              <div class="flex items-center gap-3">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrAu3lUPb9MM3zcldFT0QNDyrkXQKxFMS_ZjgXTakSCgJxTdq5QOLS798d3QS1FVBmjNwaQNABCqsTyCgJA7uvN4olr8tgdmsEPsiGM2nrmbRoaCI0WUsHfLyeS1XxVKw-Z8nWRxVMCAMBb7tJBf55AlEb49xYcMjoKU0gq8vIwjqkDQStgy_LclfAlIpFj5JoHCbXyrIDZCzvSrZg2sGNU6LI0HlJr9FEp-vqBZvqcVLpsOxbukcZBH-a0u" alt="Sorrento Accent Chair" class="w-14 h-14 rounded-sm bg-soft-bg object-cover shrink-0">
+                <div class="min-w-0">
+                  <span class="px-2 py-0.5 rounded-pill bg-brand-pink text-charcoal text-[10px] font-bold uppercase">Other Colors</span>
+                  <p class="text-[13px] font-medium text-ink truncate mt-1">Sorrento Accent Chair</p>
+                  <p class="text-[12px] font-bold text-mauve tabular-nums">$1,040</p>
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <button type="button" class="h-8 rounded-pill bg-charcoal text-white text-[11px] font-bold uppercase">Add to Cart</button>
+                <button type="button" class="h-8 rounded-pill bg-white border border-border-strong text-charcoal text-[11px] font-bold uppercase">Add to Board</button>
+              </div>
+            </article>
+
+            <article class="bg-surface-muted border border-border-subtle rounded-md p-3.5 space-y-3">
+              <div class="flex items-center gap-3">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrACsCf5jO6_XmYsSO-FI1a5rB2W8a0sOa9PqL3X9IZF68jvCo0Nu0Su8P4fIl9JIuvti8K1ux1CEoq12x6AeVOtDmEoK9WmsamE3B6K-uFwmMIPhU7IfOXOG-VGpp9p3bzdXeSe0YKmN1_0BvlosX2GL99BYtIqYZbdKsJQErEaRuLmP2sVig514GX885Du3OkNu3Ph3x-IFs0sTzcuQi72kMAKSCNXs1wY9E7rhxAZfN-U-_GXX2662HM" alt="Bari Lounge Chair" class="w-14 h-14 rounded-sm bg-soft-bg object-cover shrink-0">
+                <div class="min-w-0">
+                  <span class="px-2 py-0.5 rounded-pill bg-brand-pink text-charcoal text-[10px] font-bold uppercase">Lower Price</span>
+                  <p class="text-[13px] font-medium text-ink truncate mt-1">Bari Lounge Chair</p>
+                  <p class="text-[12px] font-bold text-mauve tabular-nums">$760</p>
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <button type="button" class="h-8 rounded-pill bg-charcoal text-white text-[11px] font-bold uppercase">Add to Cart</button>
+                <button type="button" class="h-8 rounded-pill bg-white border border-border-strong text-charcoal text-[11px] font-bold uppercase">Add to Board</button>
+              </div>
+            </article>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- NOT FOR US Section -->
+    <section class="bg-surface-muted border border-border-subtle rounded-md p-4 space-y-3">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <h2 class="text-[12px] font-bold uppercase tracking-wider text-charcoal">NOT FOR US</h2>
+          <span class="px-2.5 py-0.5 rounded-pill bg-white border border-border-subtle text-ink/75 text-[11px] font-bold tabular-nums">1</span>
+        </div>
+        <button type="button" onclick="document.getElementById(&#39;not-for-us-row&#39;).classList.toggle(&#39;hidden&#39;)" class="h-8 px-4 rounded-pill bg-white border border-border-strong text-[11px] font-bold uppercase text-charcoal">
+          Show
+        </button>
+      </div>
+      <div id="not-for-us-row" class="hidden pt-3 border-t border-border-subtle flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrBbbhjkPLidv5s2W6GhAv2Qga1rJRRtg9DvLsS-aeNRosYyoFCj0uhE8Q_IvA1o-Ep1eV9xnSvD-EgWLjBMQFp1bM4znaDpjb21hbRoA8xj0CMR-dOnvV1NU2L67Wg8BPfwe6By7p_urHpU0f3wkSCNIub5qqjLEQSlY4ZxJdu5C3fUaAZWajYz-jA0co5aoX-asPv4dCpk7kXtbficVuwVHu7cm4hTh1LGIZwm9lpFrIs-CkH9Tql_BQ_iNpin4Z0" alt="Pillar Table" class="w-14 h-14 rounded-sm bg-soft-bg object-cover">
+          <div>
+            <p class="text-[13px] font-medium text-ink">Pillar Travertine Coffee Table</p>
+            <p class="text-[12px] text-ink/60">Too heavy for the room</p>
+          </div>
+        </div>
+        <button type="button" class="h-8 px-4 rounded-pill bg-white border border-border-strong text-[11px] font-bold uppercase text-charcoal">Add to Cart</button>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Sticky Solid White Bottom Bar -->
+  <footer class="fixed bottom-5 inset-x-0 z-40 px-6 pointer-events-none">
+    <div class="max-w-5xl mx-auto bg-white border border-charcoal rounded-pill px-6 py-3 flex items-center justify-between gap-6 pointer-events-auto">
+      <p class="text-[13px] text-ink/75">Opens your cart with 3 pieces. Nothing is charged yet.</p>
+      <button type="button" class="h-[44px] px-7 rounded-pill bg-charcoal text-white btn-tov tabular-nums hover:bg-ink shrink-0">
+        ADD LOVED TO CART · $2,279
+      </button>
+    </div>
+  </footer>
+
+
+
+</body></html>
