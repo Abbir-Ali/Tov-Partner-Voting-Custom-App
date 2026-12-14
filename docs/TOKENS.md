@@ -19,3 +19,6 @@ becomes `--a:#7C341F;--c:#F5F1ED;...` (6-digit hex shortened to 3 where possible
 
 ## Not yet on the shared source
 Vote and results pages keep a hand-copied `:root` block (with dark mode); the theme extension CSS (`pvb-board.css`) and the admin copy (`app/styles/pvb-admin-tokens.css`) are unchanged. Those are the next steps.
+
+## Vote and results pages (T77b)
+`/*@root accent bg ...*/` at the top of `vote.css` / `results.css` expands to the light `:root` block plus a dark-mode override of the same tokens, read from `pvb-tokens.css`. An unknown name fails the build. The admin imports `pvb-tokens.css` directly (the old copy is gone).

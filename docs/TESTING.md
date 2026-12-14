@@ -1598,3 +1598,6 @@ Account: abbirali113@gmail.com (dev store). Undo every change; clear the cart at
 
 - `npm run build:vote`: the generated `.pvb-wl` and `.pvb-mb` variable blocks equal the old values (only `#FFFFFF` written as `#fff`). An unknown token in a `/*@tok ...*/` marker fails the build.
 - Wishlist home, list page, modals and My Boards look unchanged.
+
+## T77b no-visual-change check
+Compare computed styles before/after on the wishlist home, list, variant modal, product view, drawer (open via `window.dispatchEvent(new Event('pvb:open-drawer'))`), My Boards and results at 1440 and 390. Expected: 0 diffs except pill radius 999px vs 9999px (same look). `npm run test:vote` must pass (42/0).

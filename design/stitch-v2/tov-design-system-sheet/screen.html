@@ -1,0 +1,394 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TOV — Design System Sheet</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'white': '#FFFFFF',
+        'soft-bg': '#FAFAFA',
+        'surface-muted': '#F6F6F6',
+        'cream': '#FEFBF6',
+        'ink': '#121212',
+        'charcoal': '#3F3D3E',
+        'burgundy': '#62222D',
+        'rouge': '#B15A63',
+        'mauve': '#BB7A7E',
+        'brand-pink': '#F9D2D2',
+        'pale-pink': '#F9E1E1',
+        'border-strong': '#BBBBBB',
+        'border-subtle': '#E8E8E8',
+        'success': '#1FC16B',
+        'sale': '#FF4500',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'md': '12px',
+        'lg': '20px',
+        'pill': '999px',
+      },
+      spacing: {
+        '1': '4px',
+        '2': '8px',
+        '3': '12px',
+        '4': '16px',
+        '5': '20px',
+        '6': '24px',
+        '8': '32px',
+        '10': '40px',
+        '12': '48px',
+        '16': '64px',
+      },
+      fontFamily: {
+        'title': ['"Cormorant Garamond"', 'sans-serif'],
+        'section': ['"Cormorant Garamond"', 'sans-serif'],
+        'body': ['"Montserrat"', 'sans-serif'],
+        'small': ['"Montserrat"', 'sans-serif'],
+        'announcement': ['"Montserrat"', 'sans-serif'],
+        'utility': ['"Montserrat"', 'sans-serif'],
+        'category': ['"Montserrat"', 'sans-serif'],
+        'card': ['"Montserrat"', 'sans-serif'],
+        'pdp': ['"Montserrat"', 'sans-serif'],
+        'button': ['"Montserrat"', 'sans-serif'],
+        'badge': ['"Montserrat"', 'sans-serif'],
+      },
+      fontSize: {
+        'page-title': ['46px', { lineHeight: '52px', letterSpacing: '0.6px', fontWeight: '400' }],
+        'page-title-mobile': ['32px', { lineHeight: '38px', letterSpacing: '0.6px', fontWeight: '400' }],
+        'product-title': ['34px', { lineHeight: '40px', letterSpacing: '0.6px', fontWeight: '400' }],
+        'product-title-mobile': ['28px', { lineHeight: '34px', letterSpacing: '0.6px', fontWeight: '400' }],
+        'section-heading': ['26px', { lineHeight: '32px', letterSpacing: '0.6px', fontWeight: '400' }],
+        'body': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'small': ['13px', { lineHeight: '19px', letterSpacing: '0px', fontWeight: '400' }],
+        'announcement': ['13px', { lineHeight: '18px', letterSpacing: '0.4px', fontWeight: '700' }],
+        'utility-nav': ['12px', { lineHeight: '16px', letterSpacing: '0.4px', fontWeight: '700' }],
+        'category-nav': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '700' }],
+        'card-title': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'card-price': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '700' }],
+        'pdp-price': ['18px', { lineHeight: '24px', letterSpacing: '1.3px', fontWeight: '700' }],
+        'button': ['14px', { lineHeight: '18px', letterSpacing: '0.56px', fontWeight: '700' }],
+        'badge': ['11px', { lineHeight: '14px', letterSpacing: '0.4px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'hover': '150ms',
+        'drawer-slide': '250ms',
+      },
+      transitionDelay: {
+        'hover': '0ms',
+        'drawer-slide': '0ms',
+      },
+      transitionTimingFunction: {
+        'hover': 'ease',
+        'drawer-slide': 'ease-out',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400&amp;family=Montserrat:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <style>
+    html, body {
+      background-color: #FFFFFF;
+      color: rgba(18, 18, 18, 0.75);
+      font-family: 'Montserrat', sans-serif;
+    }
+    .font-editorial {
+      font-family: 'GT Ultra Fine', 'Cormorant Garamond', Georgia, serif;
+      font-weight: 400;
+      letter-spacing: 0.6px;
+      color: #3F3D3E;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .icon-glass-circle {
+      background: rgba(255, 255, 255, 0.72);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(0, 0, 0, 0.10);
+      color: #3F3D3E;
+      transition: background-color 150ms ease;
+    }
+    .icon-glass-circle:hover {
+      background: rgba(255, 255, 255, 0.88);
+    }
+  </style>
+</head>
+<body class="bg-white text-ink/75 font-body antialiased">
+
+  <!-- Top Live-Site Bar -->
+  <div class="h-9 bg-burgundy text-white flex items-center justify-center gap-6 text-[13px] font-bold tracking-[0.4px]">
+    <span>SHOP OUR <span class="underline underline-offset-2">BEST SELLERS</span></span>
+    <span class="h-3.5 w-px bg-white/35"></span>
+    <span>FREE SHIPPING ON ORDERS OVER $299*</span>
+    <span class="h-3.5 w-px bg-white/35"></span>
+    <span>UP TO 60% OFF ON <span class="underline underline-offset-2">CLEARANCE</span></span>
+  </div>
+
+  <!-- Masthead -->
+  <header class="border-b border-border-subtle px-6 py-10">
+    <div class="max-w-[1392px] mx-auto flex flex-wrap items-end justify-between gap-6">
+      <div class="space-y-2 max-w-2xl">
+        <p class="text-[12px] font-bold uppercase tracking-[0.4px] text-rouge">TOV FURNITURE · TOVFURNITURE.COM · DON&#39;T BE BORING</p>
+        <h1 class="font-editorial text-[46px] leading-[52px] text-charcoal">TOV Design System</h1>
+        <p class="text-[16px] leading-[24px] text-ink/75">
+          Native storefront foundations for the TOV Wishlist and Partner Voting Board. Crisp white surfaces, Charcoal #3F3D3E, Burgundy #62222D, Rouge #B15A63, Mauve #BB7A7E, and Brand Pink #F9D2D2. Light mode only—frosted glass is reserved strictly for standalone icon buttons.
+        </p>
+      </div>
+      <div class="grid grid-cols-3 border border-border-subtle rounded-md bg-surface-muted">
+        <div class="px-5 py-3.5 border-r border-border-subtle">
+          <p class="text-[11px] font-medium uppercase text-ink/60">Headings (400 Only)</p>
+          <p class="text-[14px] font-medium text-charcoal mt-0.5">GT Ultra Fine</p>
+          <p class="text-[12px] text-ink/60">Fallback: Cormorant Garamond</p>
+        </div>
+        <div class="px-5 py-3.5 border-r border-border-subtle">
+          <p class="text-[11px] font-medium uppercase text-ink/60">UI &amp; Body</p>
+          <p class="text-[14px] font-medium text-charcoal mt-0.5">Montserrat</p>
+          <p class="text-[12px] text-ink/60">400 · 500 · 700</p>
+        </div>
+        <div class="px-5 py-3.5">
+          <p class="text-[11px] font-medium uppercase text-ink/60">Layout</p>
+          <p class="text-[14px] font-medium text-charcoal mt-0.5">1440px Desktop</p>
+          <p class="text-[12px] text-ink/60">4 cols · 20–24px margin</p>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-[1392px] mx-auto px-6 py-12 space-y-14">
+
+    <!-- 1. COLORS -->
+    <section class="space-y-6">
+      <div class="flex items-baseline justify-between border-b border-border-subtle pb-3">
+        <h2 class="font-editorial text-[26px] leading-[32px] text-charcoal">1. Color Tokens</h2>
+        <span class="text-[13px] text-ink/60">Light mode only · Exact live-site hex values</span>
+      </div>
+
+      <!-- Surfaces & Text -->
+      <div class="grid grid-cols-6 gap-4">
+        <div class="border border-border-subtle rounded-md p-3.5 bg-white">
+          <div class="h-14 bg-white border border-border-subtle rounded-sm mb-2.5"></div>
+          <p class="text-[13px] font-bold text-charcoal">White</p>
+          <p class="text-[12px] text-ink/75 tabular-nums">#FFFFFF</p>
+          <p class="text-[12px] text-ink/60 mt-0.5">Page background</p>
+        </div>
+        <div class="border border-border-subtle rounded-md p-3.5 bg-white">
+          <div class="h-14 bg-soft-bg border border-border-subtle rounded-sm mb-2.5"></div>
+          <p class="text-[13px] font-bold text-charcoal">Soft Surface</p>
+          <p class="text-[12px] text-ink/75 tabular-nums">#FAFAFA</p>
+          <p class="text-[12px] text-ink/60 mt-0.5">Product image bg</p>
+        </div>
+        <div class="border border-border-subtle rounded-md p-3.5 bg-white">
+          <div class="h-14 bg-surface-muted border border-border-subtle rounded-sm mb-2.5"></div>
+          <p class="text-[13px] font-bold text-charcoal">Muted Surface</p>
+          <p class="text-[12px] text-ink/75 tabular-nums">#F6F6F6</p>
+          <p class="text-[12px] text-ink/60 mt-0.5">Search, info cards</p>
+        </div>
+        <div class="border border-border-subtle rounded-md p-3.5 bg-white">
+          <div class="h-14 bg-cream border border-border-subtle rounded-sm mb-2.5"></div>
+          <p class="text-[13px] font-bold text-charcoal">Cream</p>
+          <p class="text-[12px] text-ink/75 tabular-nums">#FEFBF6</p>
+          <p class="text-[12px] text-ink/60 mt-0.5">Promo &amp; empty panels</p>
+        </div>
+        <div class="border border-border-subtle rounded-md p-3.5 bg-white">
+          <div class="h-14 bg-ink/75 rounded-sm mb-2.5"></div>
+          <p class="text-[13px] font-bold text-charcoal">Body Text</p>
+          <p class="text-[12px] text-ink/75 tabular-nums">#121212 · 75%</p>
+          <p class="text-[12px] text-ink/60 mt-0.5">Copy &amp; descriptions</p>
+        </div>
+        <div class="border border-border-subtle rounded-md p-3.5 bg-white">
+          <div class="h-14 bg-charcoal rounded-sm mb-2.5"></div>
+          <p class="text-[13px] font-bold text-charcoal">Charcoal</p>
+          <p class="text-[12px] text-ink/75 tabular-nums">#3F3D3E</p>
+          <p class="text-[12px] text-ink/60 mt-0.5">Headings, buttons, icons</p>
+        </div>
+      </div>
+
+      <!-- Brand, Accents, Borders & Status -->
+      <div class="grid grid-cols-8 gap-4">
+        <div class="border border-border-subtle rounded-md p-3 bg-white">
+          <div class="h-12 bg-burgundy rounded-sm mb-2"></div>
+          <p class="text-[12px] font-bold text-charcoal">Burgundy</p>
+          <p class="text-[12px] text-ink/75 tabular-nums">#62222D</p>
+          <p class="text-[11px] text-ink/60">Announcement</p>
+        </div>
+        <div class="border border-border-subtle rounded-md p-3 bg-white">
+          <div class="h-12 bg-rouge rounded-sm mb-2"></div>
+          <p class="text-[12px] font-bold text-charcoal">Rouge</p>
+          <p class="text-[12px] text-ink/75 tabular-nums">#B15A63</p>
+          <p class="text-[11px] text-ink/60">Sale nav, hearts</p>
+        </div>
+        <div class="border border-border-subtle rounded-md p-3 bg-white">
+          <div class="h-12 bg-mauve rounded-sm mb-2"></div>
+          <p class="text-[12px] font-bold text-charcoal">Mauve</p>
+          <p class="text-[12px] text-ink/75 tabular-nums">#BB7A7E</p>
+          <p class="text-[11px] text-ink/60">Card prices</p>
+        </div>
+        <div class="border border-border-subtle rounded-md p-3 bg-white">
+          <div class="h-12 bg-brand-pink rounded-sm mb-2"></div>
+          <p class="text-[12px] font-bold text-charcoal">Brand Pink</p>
+          <p class="text-[12px] text-ink/75 tabular-nums">#F9D2D2</p>
+          <p class="text-[11px] text-ink/60">New Arrival badge</p>
+        </div>
+        <div class="border border-border-subtle rounded-md p-3 bg-white">
+          <div class="h-12 bg-pale-pink rounded-sm mb-2"></div>
+          <p class="text-[12px] font-bold text-charcoal">Pale Pink</p>
+          <p class="text-[12px] text-ink/75 tabular-nums">#F9E1E1</p>
+          <p class="text-[11px] text-ink/60">PDP heart fill</p>
+        </div>
+        <div class="border border-border-subtle rounded-md p-3 bg-white">
+          <div class="h-12 border-2 border-border-strong bg-white rounded-sm mb-2"></div>
+          <p class="text-[12px] font-bold text-charcoal">Borders</p>
+          <p class="text-[11px] text-ink/75 tabular-nums">#BBBBBB / #E8E8E8</p>
+          <p class="text-[11px] text-ink/60">10% black on photos</p>
+        </div>
+        <div class="border border-border-subtle rounded-md p-3 bg-white">
+          <div class="h-12 bg-success rounded-sm mb-2"></div>
+          <p class="text-[12px] font-bold text-charcoal">Success</p>
+          <p class="text-[12px] text-ink/75 tabular-nums">#1FC16B</p>
+          <p class="text-[11px] text-ink/60">In stock / saved</p>
+        </div>
+        <div class="border border-border-subtle rounded-md p-3 bg-white">
+          <div class="h-12 bg-sale rounded-sm mb-2"></div>
+          <p class="text-[12px] font-bold text-charcoal">Sale Price</p>
+          <p class="text-[12px] text-ink/75 tabular-nums">#FF4500</p>
+          <p class="text-[11px] text-ink/60">Sale prices only</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. TYPOGRAPHY -->
+    <section class="space-y-6">
+      <div class="flex items-baseline justify-between border-b border-border-subtle pb-3">
+        <h2 class="font-editorial text-[26px] leading-[32px] text-charcoal">2. Typography</h2>
+        <span class="text-[13px] text-ink/60">GT Ultra Fine 400 (Cormorant Garamond 400 fallback) + Montserrat</span>
+      </div>
+
+      <div class="grid grid-cols-12 gap-6">
+        <!-- Headings -->
+        <div class="col-span-6 border border-border-subtle rounded-md divide-y divide-border-subtle bg-white">
+          <div class="p-5">
+            <p class="text-[12px] text-ink/60 mb-1">Page Title · 46px Desktop / 32px Mobile · 400 · LS 0.6px</p>
+            <p class="font-editorial text-[46px] leading-[52px] text-charcoal">New Arrivals</p>
+          </div>
+          <div class="p-5">
+            <p class="text-[12px] text-ink/60 mb-1">Product Title · 34px · 400 · LS 0.6px</p>
+            <p class="font-editorial text-[34px] leading-[40px] text-charcoal">Moon Twin Trundle Bed</p>
+          </div>
+          <div class="p-5">
+            <p class="text-[12px] text-ink/60 mb-1">Section Heading · 26px · 400 · LS 0.6px</p>
+            <p class="font-editorial text-[26px] leading-[32px] text-charcoal">Complete the room</p>
+          </div>
+        </div>
+
+        <!-- Montserrat Scale -->
+        <div class="col-span-6 border border-border-subtle rounded-md divide-y divide-border-subtle bg-white">
+          <div class="p-4 flex items-center justify-between">
+            <span class="text-[12px] font-bold uppercase tracking-[0.4px] text-charcoal">BEST SELLERS · GET INSPIRED!</span>
+            <span class="text-[12px] text-ink/60">Utility Nav · 12px Bold Uppercase</span>
+          </div>
+          <div class="p-4 flex items-center justify-between">
+            <span class="text-[13px] font-bold text-charcoal">New   Furniture   Rugs   <span class="text-rouge">Sale</span></span>
+            <span class="text-[12px] text-ink/60">Category Nav · 13px Bold</span>
+          </div>
+          <div class="p-4 flex items-center justify-between">
+            <div>
+              <p class="text-[14px] font-medium text-ink">Orin Beige Table Lamp</p>
+              <p class="text-[13px] font-bold text-mauve tabular-nums">$199</p>
+            </div>
+            <span class="text-[12px] text-ink/60">Card Title 14px 500 · Price 13px Bold Mauve</span>
+          </div>
+          <div class="p-4 flex items-center justify-between">
+            <span class="text-[18px] font-bold text-charcoal tracking-[1.3px] tabular-nums">$999</span>
+            <span class="text-[12px] text-ink/60">Product Page Price · 18px Bold · 1.3px LS</span>
+          </div>
+          <div class="p-4 flex items-center justify-between">
+            <span class="text-[14px] font-bold uppercase tracking-[0.56px] text-charcoal">ADD TO CART</span>
+            <span class="text-[12px] text-ink/60">Button · 14px Bold Uppercase · 0.56px LS</span>
+          </div>
+          <div class="p-4 flex items-center justify-between">
+            <span class="px-2.5 py-1 rounded-pill bg-brand-pink text-charcoal text-[11px] font-medium uppercase">NEW ARRIVAL</span>
+            <span class="text-[12px] text-ink/60">Badge · 11px Medium Uppercase</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. SHAPE, LAYOUT & ICONS -->
+    <section class="space-y-6">
+      <div class="flex items-baseline justify-between border-b border-border-subtle pb-3">
+        <h2 class="font-editorial text-[26px] leading-[32px] text-charcoal">3. Shape, Layout &amp; Frosted-Glass Icons</h2>
+        <span class="text-[13px] text-ink/60">No drop shadows except a very soft one under drawers</span>
+      </div>
+
+      <div class="grid grid-cols-12 gap-6">
+        <!-- Shapes -->
+        <div class="col-span-7 border border-border-subtle rounded-md p-6 bg-white space-y-4">
+          <p class="text-[12px] font-bold uppercase text-charcoal tracking-wider">Corner Radii &amp; Swatches</p>
+          <div class="grid grid-cols-4 gap-4">
+            <div class="bg-soft-bg border border-border-subtle rounded-md p-3">
+              <p class="text-[13px] font-bold text-charcoal">12px</p>
+              <p class="text-[12px] text-ink/75">Card images, info cards, modals</p>
+            </div>
+            <div class="bg-soft-bg border border-border-subtle rounded-lg p-3">
+              <p class="text-[13px] font-bold text-charcoal">20px</p>
+              <p class="text-[12px] text-ink/75">Product page main image</p>
+            </div>
+            <div class="bg-soft-bg border border-border-subtle rounded-pill p-3 text-center">
+              <p class="text-[13px] font-bold text-charcoal">Full Pill</p>
+              <p class="text-[12px] text-ink/75">Buttons, badges, search, stepper</p>
+            </div>
+            <div class="bg-soft-bg border border-border-subtle rounded-sm p-3">
+              <p class="text-[13px] font-bold text-charcoal">8px Swatch</p>
+              <div class="flex items-center gap-2 mt-1.5">
+                <span class="w-7 h-7 rounded-sm bg-[#D8CFC4] border border-charcoal"></span>
+                <span class="w-11 h-11 rounded-sm bg-[#8B6B56] border border-border-subtle"></span>
+              </div>
+            </div>
+          </div>
+          <div class="pt-3 border-t border-border-subtle flex items-center justify-between text-[13px]">
+            <span><strong class="text-charcoal">Desktop Grid:</strong> 1440px · 4 cards/row · 20–24px side margin</span>
+            <span><strong class="text-charcoal">Mobile Grid:</strong> 2 cards/row · 16px side margin</span>
+          </div>
+        </div>
+
+        <!-- Icons (Only place glass is allowed) -->
+        <div class="col-span-5 border border-border-subtle rounded-md p-6 bg-white space-y-4">
+          <p class="text-[12px] font-bold uppercase text-charcoal tracking-wider">Thin Outline Icons &amp; Frosted Circles (Only Glass)</p>
+          <div class="flex items-center gap-5">
+            <!-- Header icons -->
+            <div class="flex items-center gap-4 pr-5 border-r border-border-subtle text-charcoal">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
+              <div class="relative">
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg>
+                <span class="absolute -top-1.5 -right-2 w-4 h-4 rounded-pill bg-rouge text-white text-[10px] font-bold flex items-center justify-center">1</span>
+              </div>
+            </div>
+            <!-- Frosted icon circles over photo -->
+            <div class="relative flex-1 h-16 rounded-md overflow-hidden flex items-center justify-around px-3 bg-soft-bg">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrAu3lUPb9MM3zcldFT0QNDyrkXQKxFMS_ZjgXTakSCgJxTdq5QOLS798d3QS1FVBmjNwaQNABCqsTyCgJA7uvN4olr8tgdmsEPsiGM2nrmbRoaCI0WUsHfLyeS1XxVKw-Z8nWRxVMCAMBb7tJBf55AlEb49xYcMjoKU0gq8vIwjqkDQStgy_LclfAlIpFj5JoHCbXyrIDZCzvSrZg2sGNU6LI0HlJr9FEp-vqBZvqcVLpsOxbukcZBH-a0u" alt="Preview" class="absolute inset-0 w-full h-full object-cover">
+              <button type="button" aria-label="Previous" class="relative w-11 h-11 rounded-pill icon-glass-circle inline-flex items-center justify-center">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polyline points="15 18 9 12 15 6"></polyline></svg>
+              </button>
+              <button type="button" aria-label="Save" class="relative w-7 h-7 rounded-pill bg-white border border-black/10 inline-flex items-center justify-center text-charcoal">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
+              </button>
+              <button type="button" aria-label="Next" class="relative w-11 h-11 rounded-pill icon-glass-circle inline-flex items-center justify-center">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
+              </button>
+            </div>
+          </div>
+          <p class="text-[12px] text-ink/75">Standalone icon buttons sit in a frosted circle (white 55–85% + light blur + thin edge).</p>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+
+</body></html>

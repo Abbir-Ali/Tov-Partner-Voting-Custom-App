@@ -1,3 +1,4 @@
+import { esc } from "../shared/esc.js";
 /**
  * Wishlist page (app proxy, theme layout).
  * View A: lists + projects. View B: one list (?list=<id>).
@@ -38,12 +39,6 @@
   document.title = "My Wishlist | " + (root.getAttribute("data-shop") || data.shopName || "");
 
   // ---------- helpers ----------
-
-  function esc(s) {
-    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
-      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
-    });
-  }
 
   function api(path, method, body) {
     var opts = { method: method || "GET", headers: { Accept: "application/json" } };

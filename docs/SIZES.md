@@ -23,8 +23,8 @@ Report only; nothing was refactored. Sizes are built bytes. "Since T70" compares
 
 | Bundle | Bytes | Limit | Limit since T70 | Biggest parts that could shrink |
 |---|---|---|---|---|
-| vote (JS+CSS) | 39,939 | 40,000 | unchanged (40,000) | CSS 15 KB (group voting, chips), JS 25 KB; near the limit already |
-| results (JS+CSS) | 30,253 | 32,000 | unchanged | `renderVotedGroup` (5.6 KB), `renderVotedSingle` (3.5 KB), `itemRowGroup` (3.1 KB): three near-duplicate renderers |
+| vote (JS+CSS) | 39,798 | 39,800 | 40,000 → 39,800 (T77b) | CSS 15 KB (group voting, chips), JS 25 KB; near the limit already |
+| results (JS+CSS) | 29,336 | 29,400 | 32,000 → 29,500 → 29,400 | `renderVotedGroup` (5.6 KB), `renderVotedSingle` (3.5 KB), `itemRowGroup` (3.1 KB): three near-duplicate renderers |
 | wishlist page JS | 21,245 | 21,300 | 15,000 → 15,300 → 15,900 → 16,000 → 17,300 → 17,500 → 19,000 → 18,900 → 21,300 (T75c: list-card home, breadcrumb; T74d card loader, retry, session cache; T75a: product fetch moved to extra chunk, page seeds its first cards) | `html` card/list markup (3.7 KB), `mine`/`sync` merge logic (3.7 KB), sort listbox (~2.5 KB, T74), `fillCard` (1.9 KB) |
 | wishlist page JS + CSS | 34,480 | 34,500 | 24,000 → 25,800 → 26,150 → 27,200 → 29,200 → 30,200 → 31,700 → 31,600 → 34,500 | CSS 11.9 KB (tabs, cards, modal, banner share rules), JS above |
 | wishlist extra chunk | 16,193 | 16,200 | 12,000 → 12,600 → 15,900 → 16,000 → 16,100 → 16,200 (T75a: now holds `fetchProduct`; CSS lives in wishlist-extra.css) | `view` product page (6.4 KB), injected `CSS` string (3.6 KB, could move to wishlist.css), `select` modal (3.5 KB) |
@@ -46,3 +46,4 @@ Report only; nothing was refactored. Sizes are built bytes. "Since T70" compares
 - Results page (T75a): 30,253 → 29,462 B (JS 22,080 → 21,289); limit 32,000 → 29,500. Shared `thumb()` and `addBtn()` replace duplicated row markup.
 
 - T77: wishlist page CSS 13,235 → 13,222 B (JS+CSS 34,480 → 34,415, limits unchanged: 21,300 / 34,500); My Boards 10,413 → 10,410. Page CSS tokens now come from pvb-tokens.css (see docs/TOKENS.md). The 32,000 B wishlist target was not reached: the page CSS has no unused selectors left (checked against the JS markup) and JS dedupe across bundles needs a shared module build.
+- T77b: vote and results `:root` blocks now come from pvb-tokens.css via `/*@root ...*/` (light + dark). vote 39,939 → 39,798 (limit 40,000 → 39,800); results 29,462 → 29,336 (limit 29,500 → 29,400); wishlist JS 21,245 → 21,179 (21,300 → 21,200); wishlist JS+CSS 34,415 → 34,349 (34,500 → 34,400); My Boards 10,410 → 10,343 (limit unchanged). Shared `esc` in `app/shared/esc.js`. pvb-board.css 67,573 B: radii moved to tokens, admin token copy removed. The 32,000 B wishlist target was not reached: page CSS has no dead selectors left, and the remaining size is page logic, not duplicated helpers.

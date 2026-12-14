@@ -1,7 +1,7 @@
 /* PVB design tokens (Stitch). Tokens only: no rule here styles an element.
    Light is the default. Dark follows the OS, or class "dark" / data-theme="dark" on the page.
    Same file is bundled into the vote, results and wishlist pages.
-   Copy for the admin: app/styles/pvb-admin-tokens.css (keep both in sync). */
+   The admin imports this same file (app/routes/app.jsx). */
 
 :root{
   --pvb-accent:#7C341F;--pvb-on-accent:#FFFFFF;--pvb-accent-hover:#662816;--pvb-accent-pressed:#521E0F;

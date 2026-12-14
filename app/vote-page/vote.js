@@ -1,3 +1,4 @@
+import { esc } from "../shared/esc.js";
 (function(){
 "use strict";
 const dataEl=document.getElementById("pvb-data");
@@ -33,7 +34,6 @@ function loadVT(){if(!vtk)return null;try{return localStorage.getItem(vtk);}catc
 function saveVT(t){if(!vtk)return;try{localStorage.setItem(vtk,t);}catch(e){/* localStorage unavailable */}}
 function initSrv(){if(votes&&Array.isArray(votes))for(const v of votes)if(v.boardItemId&&v.verdict)lv[v.boardItemId]=v.verdict;save();}
 function findUv(){for(let i=0;i<items.length;i++)if(!lv[items[i].id])return i;return items.length;}
-function esc(s){return s?s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"):"";}
 function buildGroupJoin(){
 const o=board.ownerFirstName||"Someone",i=o.charAt(0).toUpperCase();
 let th="";const mx=6,sh=Math.min(items.length,mx);
