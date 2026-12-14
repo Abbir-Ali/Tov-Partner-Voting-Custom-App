@@ -7,7 +7,7 @@ Report only; nothing was refactored. Sizes are built bytes. "Since T70" compares
 
 | Bundle | Bytes | Limit | Limit since T70 | Biggest parts that could shrink |
 |---|---|---|---|---|
-| pvb-core.js | 9,209 | 9,300 | 10,000 → 9,300 (T75a) | `tapHeart` (1.4 KB), `sep` helper (1 KB); `ageOutOldShares` removed in T75a (-325 B) |
+| pvb-core.js | 9,440 | 9,500 | 10,000 → 9,300 (T75a) → 9,500 (T75b) | `tapHeart` (1.4 KB), `sep` helper (1 KB); guest share age-out restored in T75b as a compact inline block (~230 B; the old function was ~325 B, not 3 KB) |
 | pvb-server.js | 7,312 | 10,000 | unchanged | `processQueue` (2.4 KB), `init` (2.3 KB), `removeItem` (1.9 KB, overlaps `addItem`) |
 | pvb-button.js | 3,009 | 10,000 | unchanged | `updateState` (3.4 KB source), `initSaveButton`, `verify` |
 | pvb-drawer.js | 1,997 | 10,000 | unchanged | `openPanel`, `loadPanel`, `preloadPanel` (loading logic duplicated) |
@@ -42,6 +42,5 @@ Report only; nothing was refactored. Sizes are built bytes. "Since T70" compares
 
 1. Move the extra chunk's CSS into `wishlist.css` and drop duplicated modal rules (about 1 KB).
 2. Merge the three results renderers and the two share email-step functions (about 3 KB).
-3. Remove `ageOutOldShares` legacy code from pvb-core.js if no stored boards use it any more (up to 3 KB).
 
 - Results page (T75a): 30,253 → 29,462 B (JS 22,080 → 21,289); limit 32,000 → 29,500. Shared `thumb()` and `addBtn()` replace duplicated row markup.
