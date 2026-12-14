@@ -36,9 +36,9 @@
     var originalLabel = pillLabel ? pillLabel.textContent : '';
 
     function updatePill() {
-      var count = pvb.getCount();
+      var count = pvb.getShownItems().length;
       if (pillBadge) pillBadge.textContent = count;
-      pill.hidden = count === 0;
+      pill.hidden = count === 0 && pvb.getCount() === 0;
       pill.setAttribute('aria-expanded', 'false');
     }
 

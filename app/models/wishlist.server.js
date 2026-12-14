@@ -13,13 +13,52 @@ import { fetchVariants } from "../services/products.server.js";
 import { acquireLock } from "../lib/keyed-lock.server.js";
 import { recordCall } from "../lib/timing.server.js";
 import { log } from "../utils/log.server.js";
-import { HANDLE_PATTERN, REAL_ID_PATTERN } from "../lib/validation.shared.js";
+import { HANDLE_PATTERN, REAL_ID_PATTERN, SAVED_FOR_YOU_ID, SAVED_FOR_YOU_NAME } from "../lib/validation.shared.js";
 import { scheduleMirrors, removeMirror } from "./list-mirror.server.js";
 import { dropWishlistPages } from "../lib/public-page-cache.server.js";
 
 const MAX_RETRIES = 3;
 const DEFAULT_MAX_ITEMS = 200;
 const DEFAULT_MAX_LISTS = 10;
+
+/**
+ * Smart Save pieces live only in the system list "Saved for You". Moves any
+ * `smart` item found in another list into it (idempotent) and drops the system
+ * list when it is empty. Returns true when something moved (caller may persist).
+ */
+function normalizeSaved(wl) {
+  if (!wl || !Array.isArray(wl.lists)) return false;
+  let sfy = wl.lists.find((l) => l.id === SAVED_FOR_YOU_ID);
+  let moved = false;
+  for (const l of wl.lists) {
+    if (l.id === SAVED_FOR_YOU_ID) continue;
+    const keep = [];
+    for (const i of l.items || []) {
+      if (i.saveType !== "smart") { keep.push(i); continue; }
+      moved = true;
+      if (!sfy) {
+        const now = new Date().toISOString();
+        sfy = { id: SAVED_FOR_YOU_ID, name: SAVED_FOR_YOU_NAME, system: true, visibility: "private", createdAt: now, updatedAt: now, items: [] };
+        wl.lists.push(sfy);
+      }
+      if (!sfy.items.some((x) => x.variantId === i.variantId)) sfy.items.push(i);
+    }
+    l.items = keep;
+  }
+  if (sfy && !sfy.items.length) wl.lists = wl.lists.filter((l) => l.id !== SAVED_FOR_YOU_ID);
+  return moved;
+}
+
+// Find the system list, creating it when missing
+function savedList(wl) {
+  let sfy = wl.lists.find((l) => l.id === SAVED_FOR_YOU_ID);
+  if (!sfy) {
+    const now = new Date().toISOString();
+    sfy = { id: SAVED_FOR_YOU_ID, name: SAVED_FOR_YOU_NAME, system: true, visibility: "private", createdAt: now, updatedAt: now, items: [] };
+    wl.lists.push(sfy);
+  }
+  return sfy;
+}
 
 // Digest races are retryable (409); any other write error is a hard failure (503)
 function failCode(lastError) {
@@ -129,10 +168,9 @@ async function getWishlistWithDigest(admin, customerId) {
   }
 
   try {
-    return {
-      data: JSON.parse(mf.value),
-      compareDigest: mf.compareDigest,
-    };
+    const data = JSON.parse(mf.value);
+    const migrated = isValidWishlistShape(data) && normalizeSaved(data);
+    return { data, compareDigest: mf.compareDigest, migrated };
   } catch {
     return { data: null, compareDigest: null };
   }
@@ -303,10 +341,12 @@ async function fillMissingHandles(admin, customerId, wishlist) {
  * @returns {Promise<Object>} - Wishlist data
  */
 export async function getWishlist(admin, customerId) {
-  const { data } = await getWishlistWithDigest(admin, customerId);
+  const { data, migrated } = await getWishlistWithDigest(admin, customerId);
 
   // Return existing data only if it has valid v=1 shape
   if (isValidWishlistShape(data)) {
+    // Old Smart Save pieces moved into Saved for You: save that once, in the background
+    if (migrated) editWishlist(admin, customerId, () => ({ write: true, result: { ok: true } })).catch(() => {});
     await fillMissingHandles(admin, customerId, data);
     return data;
   }
@@ -376,25 +416,32 @@ export async function addItem(admin, customerId, item, listId = "default", maxIt
         return { ok: false, error: "LIST_NOT_FOUND" };
       }
 
-      // A manual save clears the Smart Save mark ("Saved for you") on every copy of this piece
       const vid = String(item.variantId);
-      const smartCopies = (item.saveType || "manual") === "manual"
-        ? wl.lists.flatMap((l) => l.items).filter((i) => i.variantId === vid && i.saveType === "smart")
-        : [];
+      const smart = item.saveType === "smart";
+
+      // Smart Save: always into Saved for You. A piece may sit there and in a list at once.
+      let target = list;
+      if (smart) {
+        target = savedList(wl);
+      }
+
+      // A hand save takes the piece out of Saved for You (it moves to the chosen list)
+      const sfy = smart ? null : wl.lists.find((l) => l.id === SAVED_FOR_YOU_ID);
+      const sfyIdx = sfy ? sfy.items.findIndex((i) => i.variantId === vid) : -1;
 
       // Check if already present (idempotent)
-      const existing = list.items.find((i) => i.variantId === vid);
-      if (existing && smartCopies.length === 0) {
+      const existing = target.items.find((i) => i.variantId === vid);
+      if (existing && sfyIdx === -1) {
         return {
           ok: true,
-          data: { count: list.items.length, listId, added: false },
+          data: { count: target.items.length, listId: target.id, added: false },
         };
       }
 
       if (!existing) {
-        // Check limit (total items across all lists)
+        // Check limit (total items across all lists; a move does not add a piece)
         const totalItems = wl.lists.reduce((sum, l) => sum + l.items.length, 0);
-        if (totalItems >= maxItems) {
+        if (totalItems >= maxItems && sfyIdx === -1) {
           return { ok: false, error: "LIST_FULL" };
         }
 
@@ -402,25 +449,25 @@ export async function addItem(admin, customerId, item, listId = "default", maxIt
         ensureDefaultListRef(wl);
 
         // Add the item
-        list.items.push({
+        target.items.push({
           variantId: vid,
           productId: String(item.productId),
           handle: String(item.handle || ""),
           addedAt: new Date().toISOString(),
-          saveType: item.saveType || "manual",
+          saveType: smart ? "smart" : "manual",
         });
       }
-      for (const copy of smartCopies) copy.saveType = "manual";
-      list.updatedAt = new Date().toISOString();
+      if (sfyIdx !== -1) sfy.items.splice(sfyIdx, 1);
+      target.updatedAt = new Date().toISOString();
 
       // Write with optimistic concurrency
       const result = await setWishlistWithDigest(admin, customerId, wl, compareDigest);
 
       if (result.ok) {
-        log.info(existing ? "wishlist.smart_mark_cleared" : "wishlist.item_added", { customerId: customerId.slice(-8), listId });
+        log.info(sfyIdx !== -1 ? "wishlist.smart_moved" : "wishlist.item_added", { customerId: customerId.slice(-8), listId: target.id });
         return {
           ok: true,
-          data: { count: list.items.length, listId, added: !existing },
+          data: { count: target.items.length, listId: target.id, added: !existing, ...(sfyIdx !== -1 ? { moved: true } : {}) },
         };
       }
 
@@ -533,6 +580,8 @@ export async function removeItem(admin, customerId, variantId, listId = "default
       // Find the list
       const list = wishlist.lists.find((l) => l.id === listId);
       if (!list) {
+        // Saved for You vanishes when empty: removing from it is then a no-op
+        if (listId === SAVED_FOR_YOU_ID) return { ok: true, data: { count: 0, listId, removed: false } };
         return { ok: false, error: "LIST_NOT_FOUND" };
       }
 
@@ -643,7 +692,15 @@ export async function mergeItems(admin, customerId, items, maxItems = DEFAULT_MA
       for (const item of sortedItems) {
         const vid = String(item.variantId);
 
-        if (existingIds.has(vid)) {
+        const smartItem = item.saveType === "smart";
+        if (!smartItem) {
+          // A hand save of a piece already in My Wishlist still takes it out of Saved for You
+          const sf0 = wl.lists.find((l) => l.id === SAVED_FOR_YOU_ID);
+          if (sf0 && existingIds.has(vid)) sf0.items = sf0.items.filter((i) => i.variantId !== vid);
+        }
+        // Smart pieces go to Saved for You (a copy in a list does not block it)
+        const inSfy = (wl.lists.find((l) => l.id === SAVED_FOR_YOU_ID)?.items || []).some((x) => x.variantId === vid);
+        if (smartItem ? inSfy : existingIds.has(vid)) {
           duplicates++;
           continue;
         }
@@ -668,8 +725,14 @@ export async function mergeItems(admin, customerId, items, maxItems = DEFAULT_MA
           saveType: item.saveType || "manual",
         };
 
-        list.items.push(newItem);
-        existingIds.add(vid);
+        if (smartItem) savedList(wl).items.push({ ...newItem, saveType: "smart" });
+        else {
+          list.items.push(newItem);
+          // A hand save in the guest board takes the piece out of Saved for You
+          const sf = wl.lists.find((l) => l.id === SAVED_FOR_YOU_ID);
+          if (sf) sf.items = sf.items.filter((i) => i.variantId !== vid);
+        }
+        if (!smartItem) existingIds.add(vid);
         merged++;
         mergedItems.push({ variantId: vid, productId: String(item.productId || ""), firstAdd: !otherIds.has(vid) });
       }
@@ -800,8 +863,12 @@ export async function createList(admin, customerId, name, maxLists = DEFAULT_MAX
       const wl = isValidWishlistShape(wishlist) ? wishlist : buildDefaultWishlist();
 
       // Check list count limit
-      if (wl.lists.length >= maxLists) {
+      // Saved for You is a system list and does not count toward the limit
+      if (wl.lists.filter((l) => l.id !== SAVED_FOR_YOU_ID).length >= maxLists) {
         return { ok: false, error: "LIST_LIMIT" };
+      }
+      if (cleanName.toLowerCase() === SAVED_FOR_YOU_NAME.toLowerCase()) {
+        return { ok: false, error: "LIST_NAME_TAKEN" };
       }
 
       // Check name uniqueness (case-insensitive)
@@ -898,7 +965,7 @@ export async function renameList(admin, customerId, listId, name) {
       const lowerName = cleanName.toLowerCase();
       const duplicate = wishlist.lists.some(
         (l) => l.id !== listId && l.name.toLowerCase() === lowerName
-      );
+      ) || lowerName === SAVED_FOR_YOU_NAME.toLowerCase();
       if (duplicate) {
         return { ok: false, error: "LIST_NAME_TAKEN" };
       }
@@ -1076,7 +1143,8 @@ export async function getLists(admin, customerId, variantId = null) {
   const wl = isValidWishlistShape(wishlist) ? wishlist : buildDefaultWishlist();
   const vid = variantId ? String(variantId) : null;
 
-  const lists = wl.lists.map((l) => ({
+  // The system list is not a target for the picker; `saved` tells the piece sits in it
+  const lists = wl.lists.filter((l) => l.id !== SAVED_FOR_YOU_ID).map((l) => ({
     id: l.id,
     name: l.name,
     visibility: l.visibility,
@@ -1088,7 +1156,8 @@ export async function getLists(admin, customerId, variantId = null) {
     ...(vid ? { has: l.items.some((i) => i.variantId === vid) } : {}),
   }));
 
-  return { ok: true, data: { lists } };
+  const saved = !!vid && wl.lists.some((l) => l.id === SAVED_FOR_YOU_ID && l.items.some((i) => i.variantId === vid));
+  return { ok: true, data: { lists, ...(saved ? { saved: true } : {}) } };
 }
 
 /**

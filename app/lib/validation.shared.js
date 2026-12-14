@@ -17,6 +17,11 @@ export const LIST_ID_PATTERN = /^(default|l_[a-z0-9]{8})$/;
 
 // Valid save types
 export const SAVE_TYPES = ["manual", "smart"];
+// Fixed system list that holds Smart Save pieces (not renamable, deletable or shareable)
+export const SAVED_FOR_YOU_ID = "saved-for-you";
+export const SAVED_FOR_YOU_NAME = "Saved for You";
+// Item routes may also read and remove pieces of the system list
+export const ITEM_LIST_ID_PATTERN = /^(default|saved-for-you|l_[a-z0-9]{8})$/;
 
 /**
  * Validate a handle against Shopify's pattern.

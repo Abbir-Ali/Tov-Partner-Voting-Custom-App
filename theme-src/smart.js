@@ -1,7 +1,7 @@
 /**
  * PVB Smart Save (lazy, product pages only, when turned on in Settings).
  * Counts product page visits in this browser and saves the piece to the
- * default list after N visits, with an Undo toast. Visit counts never leave
+ * system list "Saved for You" after N visits, with an Undo toast. Visit counts never leave
  * the browser; only the save itself goes to the server.
  * Requires core.js (window.__pvb).
  */
@@ -111,7 +111,7 @@
     }
     pvb.publishEvent('wishlist_add', { productId: pid, variantId: nid, source: 'smart' });
     pvb.loadAsset('toast').then(function () {
-      window.__pvbToast.show('Saved automatically because you keep coming back', '', { label: 'Undo', fn: function () { undo(vid, pid); } }, 'smart');
+      window.__pvbToast.show('Saved for you', pvb.wishlistUrl('saved-for-you'), { label: 'Undo', fn: function () { undo(vid, pid); } }, 'smart');
     }, function () { /* toast is optional */ });
     return 'saved_now';
   }

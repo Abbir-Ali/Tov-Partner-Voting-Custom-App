@@ -71,7 +71,7 @@ import { esc } from "../shared/esc.js";
 
   // At the list limit (Settings, default 10)
   function full() {
-    return loggedIn && lists.length >= (data.maxLists = data.maxLists || 10);
+    return loggedIn && lists.filter(function (l) { return !l.sys; }).length >= (data.maxLists = data.maxLists || 10);
   }
 
   function pieces(n) {
@@ -271,9 +271,31 @@ import { esc } from "../shared/esc.js";
     return { imgs: out, miss: miss };
   }
 
+  // Saved for You: pinned landscape card above the grid (hidden when empty)
+  var PIN = "M12 17v5M9 3h6l-1 6 3 3v2H7v-2l3-3z";
+  function pinned(l) {
+    if (!l || !l.items.length) return "";
+    var n = l.items.length, c = collage(l), more = n > 4 ? n - 4 : 0, tiles = "";
+    for (var i = 0; i < 4; i++) {
+      var u = c.imgs[i];
+      if (u) u = u.indexOf("//") === 0 ? "https:" + u : u;
+      tiles += '<span class="wl-cc">' + (u ? '<img src="' + esc(u + (u.indexOf("?") > -1 ? "&" : "?") + "width=300") + '" alt="" loading="lazy">' : "") +
+        (i === 3 && more ? '<b class="wl-more-n">+' + more + "</b>" : "") + "</span>";
+    }
+    var href = esc(location.pathname) + "?list=saved-for-you";
+    return '<div class="wl-pin"><div class="wl-pin-l"><span class="wl-pin-h"><a class="wl-pin-a" href="' + href + '" data-go="saved-for-you" aria-label="Pinned: Saved for You, ' + pieces(n) + '">' +
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + PIN + '"/></svg>Saved for You</a>' +
+      '<button type="button" class="wl-q" data-tip aria-expanded="false" aria-describedby="wl-tip" aria-label="About Saved for You">?</button>' +
+      '<span class="wl-tip" id="wl-tip" role="tooltip">We save pieces you keep coming back to. Move them to a list to keep them.</span></span>' +
+      '<span class="wl-pin-n">' + n + (n === 1 ? " Piece" : " Pieces") + '</span><span class="wl-pin-s">Pieces you viewed a few times</span></div>' +
+      '<div class="wl-pin-t">' + tiles + '</div><a class="wl-pin-v" href="' + href + '" data-go="saved-for-you">View All &rarr;</a></div>';
+  }
+
   function renderHome() {
     var miss = [];
-    var cards = lists.map(function (l) {
+    var pin = lists.filter(function (l) { return l.sys; })[0];
+    if (pin && collage(pin).miss) miss = miss.concat(pin.items.slice(-6));
+    var cards = lists.filter(function (l) { return !l.sys; }).map(function (l) {
       var c = collage(l);
       if (c.miss) miss = miss.concat(l.items.slice(-6));
       var n = l.items.length;
@@ -294,7 +316,7 @@ import { esc } from "../shared/esc.js";
     }).join("");
     root.innerHTML = '<p class="wl-eye">Saved Collections</p><div class="pvb-wl-head"><h1 class="pvb-wl-title">Your Wishlist</h1>' +
       '<div class="wl-acts"><button class="wl-mb" data-new' + (full() ? ' aria-disabled="true"' : "") + '>+ New List</button><a class="wl-mb" href="' + shopRoot + 'apps/board/my-boards">My Boards</a></div></div>' +
-      '<p class="wl-count">' + lists.length + " of " + (data.maxLists || 10) + ' Lists</p><p class="wl-note" role="status" data-note></p><div class="wl-lg">' + cards +
+      pinned(pin) + '<p class="wl-count">' + lists.filter(function (l) { return !l.sys; }).length + " of " + (data.maxLists || 10) + ' Lists</p><p class="wl-note" role="status" data-note></p><div class="wl-lg">' + cards +
       '<button class="wl-lc wl-lnew" data-new' + (full() ? ' aria-disabled="true"' : "") + '><span>+</span>New List</button></div>';
     if (miss.length && !homeTried) {
       homeTried = true;
@@ -321,7 +343,8 @@ import { esc } from "../shared/esc.js";
     function pill(attr, icon, label, cls) {
       return "<button" + (cls ? ' class="' + cls + '"' : "") + " " + attr + ' title="' + label + '" aria-label="' + label + '">' + (icon ? ic(icon) : "") + "<i>" + label + "</i></button>";
     }
-    var acts = loggedIn ? '<div class="wl-acts">' + pill("data-rename", "e", "Rename") +
+    var sys = !!list.sys;
+    var acts = sys ? '<div class="wl-acts"><a class="wl-mb" href="' + shopRoot + 'apps/board/my-boards">My Boards</a></div>' : loggedIn ? '<div class="wl-acts">' + pill("data-rename", "e", "Rename") +
       (list.pub ? pill('data-share="sheet"', "s", "Share List") + pill('data-share="priv"', "l", "Make Private") + pill('data-share="rotate"', "", "New Link", "wl-nl") :
         pill('data-share="pub"', "l", "Make Public")) +
       (list.id === "default" ? "" : pill("data-delete", "t", "Delete", "wl-del")) +
@@ -342,19 +365,19 @@ import { esc } from "../shared/esc.js";
         '<label class="wl-sw"><input class="wl-s" type="checkbox" role="switch" data-stock' + (stockOnly ? " checked" : "") + ">In Stock Only</label>" +
         '<span class="pvb-wl-muted" data-total>' + pieces(list.items.length) + "</span>" +
         '<button class="pvb-wl-btn" data-all>Add All to Cart</button></div>' +
-        '<div class="wl-ban"><span class="wl-heart">' + ic("h") + "</span><div><h2>Get a Second Opinion</h2>" +
-        "<p>Share a private link with your partner so they can vote Love, Maybe, or Pass with no account.</p></div>" + opinion + "</div>" +
+        (sys ? '<p class="pvb-wl-muted">Pieces you viewed a few times. Move one into a list to keep it.</p>' : '<div class="wl-ban"><span class="wl-heart">' + ic("h") + "</span><div><h2>Get a Second Opinion</h2>" +
+        "<p>Share a private link with your partner so they can vote Love, Maybe, or Pass with no account.</p></div>" + opinion + "</div>") +
         '<div class="pvb-wl-grid">' + list.items.map(function (it, i) {
           return '<div class="pvb-wl-item is-loading" data-i="' + i + '" data-vid="' + esc(it.variantId) + '" data-handle="' + esc(it.handle) + '">' +
             '<div class="pvb-wl-img"></div><div class="wl-row"><p class="pvb-wl-ptitle">&nbsp;</p><p class="pvb-wl-price">&nbsp;</p></div>' +
             (it.saveType === "smart" ? '<p class="wl-smart">Saved for you</p>' : "") + '<p class="pvb-wl-var">&nbsp;</p>' +
             '<div class="wl-buy"><div class="wl-qty"><button aria-label="Fewer" data-q="-1">&minus;</button><span aria-live="polite">1</span>' +
             '<button aria-label="More" data-q="1">+</button></div><button class="pvb-wl-btn wl-add" disabled>Add to Cart</button></div>' +
-            '<div class="wl-foot">' + (loggedIn ? '<button class="wl-lists" data-lists>Move to List</button>' : "<span></span>") +
+            '<div class="wl-foot">' + (loggedIn ? '<button class="wl-lists' + (sys ? " wl-mv" : "") + '" data-lists>Move to List</button>' : "<span></span>") +
             '<button class="wl-rm" data-remove aria-label="Remove"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button></div></div>';
         }).join("") + "</div>" +
         '<div class="wl-more" data-morebox' + (list.items.length > lim ? "" : " hidden") + '><p class="pvb-wl-muted" role="status" data-showing></p><button class="pvb-wl-btn wl-ghost" data-more>Load More</button></div>' +
-        '<div class="wl-sticky"><span data-total>' + pieces(list.items.length) + '</span>' + opinion + "</div>";
+        '<div class="wl-sticky"><span data-total>' + pieces(list.items.length) + '</span>' + (sys ? "" : opinion) + "</div>";
     }
     if (!loggedIn) {
       html += '<div class="pvb-wl-login"><span>Log in to keep your wishlist across devices.</span>' +
@@ -517,7 +540,7 @@ import { esc } from "../shared/esc.js";
           next = ls.map(function (l) {
             var old = findList(l.id) || {};
             return {
-              id: l.id, name: l.name, ref: l.listRef || old.ref,
+              id: l.id, name: l.name, ref: l.listRef || old.ref, sys: l.id === "saved-for-you" ? 1 : 0,
               pub: l.visibility === "public" && l.shareHandle ? l.shareHandle : null,
               items: l.items.map(function (x) { return { variantId: x.variantId, productId: x.productId, handle: x.handle, saveType: x.saveType }; })
             };
@@ -538,6 +561,12 @@ import { esc } from "../shared/esc.js";
       l.items = l.items.filter(function (x) { return String(x.variantId) !== v; });
       if (c.add) l.items.push({ variantId: v, productId: String(d.item.productId || ""), handle: d.item.handle });
     });
+    // A hand save moves the piece out of Saved for You; an empty one disappears
+    if ((d.changes || []).some(function (c) { return c.add; })) {
+      var sf = findList("saved-for-you");
+      if (sf) sf.items = sf.items.filter(function (x) { return String(x.variantId) !== v; });
+    }
+    lists = lists.filter(function (l) { return !l.sys || l.items.length; });
     if (sig(lists) !== was) render();
     sync();
   }
@@ -562,8 +591,11 @@ import { esc } from "../shared/esc.js";
       go(currentListId(), a.closest(".pvb-wl-item").getAttribute("data-handle"));
       return;
     }
+    var tipOn = root.querySelector("[data-tip][aria-expanded=true]");
+    if (tipOn && !e.target.closest("[data-tip]")) tipOn.setAttribute("aria-expanded", "false");
     var t = e.target.closest("button");
     if (!t) return;
+    if (t.hasAttribute("data-tip")) { t.setAttribute("aria-expanded", t.getAttribute("aria-expanded") === "true" ? "false" : "true"); return; }
     var lc = t.closest("[data-lid]");
     var list = findList(lc ? lc.getAttribute("data-lid") : currentListId());
     if (!t.hasAttribute("data-menu")) shut();
@@ -595,6 +627,12 @@ import { esc } from "../shared/esc.js";
         t.disabled = ok;
       });
     }
+  });
+
+  root.addEventListener("keydown", function (e) {
+    if (e.key !== "Escape") return;
+    var q = root.querySelector("[data-tip][aria-expanded=true]");
+    if (q) { q.setAttribute("aria-expanded", "false"); q.focus(); }
   });
 
   // List card menu (home): button + popover, closes on outside click or Escape

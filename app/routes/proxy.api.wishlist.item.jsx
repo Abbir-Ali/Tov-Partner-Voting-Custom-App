@@ -7,7 +7,7 @@ import { withTiming } from "../lib/timing.server.js";
 import { checkWrite } from "../lib/rate-limit.server.js";
 import { log } from "../utils/log.server.js";
 import { fireWishlistAdded } from "../services/notify.server.js";
-import { ID_PATTERN, HANDLE_PATTERN, LIST_ID_PATTERN, SAVE_TYPES, isPlainObject } from "../lib/validation.shared.js";
+import { ID_PATTERN, HANDLE_PATTERN, LIST_ID_PATTERN, ITEM_LIST_ID_PATTERN, SAVE_TYPES, isPlainObject } from "../lib/validation.shared.js";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 const MAX_BODY_BYTES = 4 * 1024;
@@ -175,7 +175,8 @@ async function handleAdd(request) {
       }).catch(() => {});
 
       // Klaviyo event, fire and forget: never changes the response
-      fireWishlistAdded(shop, admin, customerGid, { variantId, listId: listId || "default", saveType }).catch(() => {});
+      // A move out of Saved for You is not a new save
+      if (!result.data.moved) fireWishlistAdded(shop, admin, customerGid, { variantId, listId: result.data.listId || listId || "default", saveType }).catch(() => {});
     }
 
     return json({ ok: true, data: result.data });
@@ -245,7 +246,7 @@ async function handleRemove(request) {
     if (!vid || !ID_PATTERN.test(vid)) {
       return json({ ok: false, error: "invalid", code: "INVALID_ITEM", field: "variantId" }, 400);
     }
-    if (!LIST_ID_PATTERN.test(listId)) {
+    if (!ITEM_LIST_ID_PATTERN.test(listId)) {
       return json({ ok: false, error: "invalid", code: "INVALID_ITEM", field: "listId" }, 400);
     }
 
@@ -333,7 +334,7 @@ async function handleChange(request) {
     if (!newVid || !ID_PATTERN.test(newVid)) {
       return json({ ok: false, error: "invalid", code: "INVALID_ITEM", field: "newVariantId" }, 400);
     }
-    if (!LIST_ID_PATTERN.test(listId)) {
+    if (!ITEM_LIST_ID_PATTERN.test(listId)) {
       return json({ ok: false, error: "invalid", code: "INVALID_ITEM", field: "listId" }, 400);
     }
 

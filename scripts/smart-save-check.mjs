@@ -49,6 +49,7 @@ function fakeCore({ saved = [], full = false } = {}) {
     },
     publishEvent: (type, data) => calls.events.push([type, data]),
     toNumericId: (v) => String(v),
+    wishlistUrl: (id) => "/apps/board/wishlist?list=" + id,
     loadAsset: (key) => { calls.assets.push(key); return Promise.resolve(); },
   };
 }
@@ -64,7 +65,7 @@ function setup(opts = {}) {
   const listeners = {};
   const window = {
     __pvb: pvb,
-    __pvbToast: { show: (text, href, action) => toasts.push({ text, action }), hide: () => {} },
+    __pvbToast: { show: (text, href, action) => toasts.push({ text, href, action }), hide: () => {} },
     addEventListener: (type, fn) => { (listeners[type] = listeners[type] || []).push(fn); },
     removeEventListener: (type, fn) => { listeners[type] = (listeners[type] || []).filter((f) => f !== fn); },
   };
@@ -105,7 +106,8 @@ await test("3 visits (30 min apart) -> 1 save with saveType smart", async () => 
   await t.flush();
   assert(t.pvb.calls.add.length === 1, `expected 1 add, got ${t.pvb.calls.add.length}`);
   assert(t.pvb.calls.add[0].saveType === "smart", "saveType must be smart");
-  assert(t.toasts.length === 1 && t.toasts[0].text === "Saved automatically because you keep coming back", "toast missing");
+  assert(t.toasts.length === 1 && t.toasts[0].text === "Saved for you", "toast missing");
+  assert(t.toasts[0].href.endsWith("list=saved-for-you"), "View link must open Saved for You");
   assert(t.toasts[0].action && t.toasts[0].action.label === "Undo", "Undo action missing");
   const ev = t.pvb.calls.events.find((e) => e[0] === "wishlist_add");
   assert(ev && ev[1].source === "smart", "wishlist_add with source smart missing");
@@ -154,6 +156,16 @@ await test("Undo removes the piece and it is never auto-saved again", async () =
   assert(t.pvb.calls.events.some((e) => e[0] === "smart_save_undo" && e[1].productId === "100"), "undo event missing");
   for (let i = 0; i < 5; i++) { t.advance(31 * MIN); t.visit(); }
   assert(t.pvb.calls.add.length === 1, "re-saved after Undo");
+});
+
+await test("auto-save fires only wishlist_add (source smart), never button_save", async () => {
+  const t = setup();
+  t.visit(); t.advance(31 * MIN); t.visit(); t.advance(31 * MIN); t.visit();
+  await t.flush();
+  const types = t.pvb.calls.events.map((e) => e[0]);
+  assert(types.filter((x) => x === "wishlist_add").length === 1, "one wishlist_add per auto-save");
+  assert(!types.includes("button_save") && !types.includes("button_unsave"), "no button events from smart.js");
+  assert(t.pvb.calls.add[0].saveType === "smart", "smart saveType expected");
 });
 
 await test("already saved -> no action", async () => {
