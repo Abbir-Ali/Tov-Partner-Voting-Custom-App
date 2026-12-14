@@ -2505,6 +2505,9 @@
 .pvb-drawer-wl:hover{background:var(--pvb-accent-tint);border-color:var(--pvb-accent)}
 .pvb-drawer-wl:first-of-type{background:var(--pvb-accent-tint);border-color:var(--pvb-accent-tint);color:var(--pvb-on-accent-tint)}
 .pvb-drawer-wl:first-of-type:hover{background:var(--pvb-brand-pink);border-color:var(--pvb-brand-pink)}
+.pvb-drawer-saved{display:block;margin:0 0 12px;padding:10px 14px;border:1px solid var(--pvb-divider);border-radius:var(--pvb-radius-sm);font:600 12px/16px var(--pvb-font-body);color:var(--pvb-text);text-decoration:none;background:var(--pvb-surface-low)}
+.pvb-drawer-saved:hover{background:var(--pvb-brand-pink);border-color:var(--pvb-brand-pink)}
+.pvb-drawer-saved[hidden]{display:none}
 .pvb-share-btn,.pvb-cart-btn{transition:background .15s,border-color .15s,opacity .15s}
 .pvb-share-btn:hover:not(:disabled){background:var(--pvb-accent)}
 .pvb-cart-btn:hover:not(:disabled){border-color:var(--pvb-text);background:var(--pvb-surface-low)}

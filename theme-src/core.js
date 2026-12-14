@@ -97,6 +97,13 @@
     return board.items.some(function (i) { return toNumericId(i.variantId) === nid; });
   }
 
+  // True when the piece sits only in Saved for You (Smart Save)
+  function isSavedForYou(vid) {
+    var nid = toNumericId(vid);
+    if (storageMode === 'server' && window.__pvb._server) return window.__pvb._server.isSaved(nid);
+    return board.items.some(function (i) { return toNumericId(i.variantId) === nid && i.saveType === 'smart'; });
+  }
+
   function hasProduct(productId) {
     var npid = toNumericId(productId);
     if (storageMode === 'server' && window.__pvb._server) {
@@ -133,7 +140,7 @@
     board.items.push(rec);
     saveBoard();
     dispatchEvent('pvb:saved', { variantId: nid, count: getCount() });
-    publishEvent('button_save', { variantId: nid, productId: item.productId });
+    if (item.saveType !== 'smart') publishEvent('button_save', { variantId: nid, productId: item.productId });
     return { ok: true };
   }
 
@@ -151,7 +158,7 @@
     board.items.splice(idx, 1);
     saveBoard();
     dispatchEvent('pvb:removed', { variantId: nid, count: getCount() });
-    publishEvent('button_unsave', { variantId: nid, productId: rem.productId });
+    if (rem.saveType !== 'smart') publishEvent('button_unsave', { variantId: nid, productId: rem.productId });
     return { ok: true };
   }
 
@@ -362,12 +369,21 @@
     var saved = hasItem(vid);
     var srv = storageMode === 'server' && window.__pvb._server;
     if (!saved && isFull()) return Promise.resolve({ ok: false, reason: 'full' });
-    if (srv && (!saved || srv.inOtherList(vid))) {
+    var auto = saved && isSavedForYou(vid);
+    if (srv && (!saved || auto || srv.inOtherList(vid))) {
       return warm().then(function () {
         window.__pvbPicker.open(item, { preselectDefault: !saved }, origin);
       }, function () {
         return saved ? removeItem(vid, item.productId) : addItem(item);
       });
+    }
+    if (auto) {
+      // Guest: a hand tap keeps the piece as a normal save
+      board.items.forEach(function (i) { if (toNumericId(i.variantId) === vid) delete i.saveType; });
+      saveBoard();
+      dispatchEvent('pvb:saved', { variantId: vid, count: getCount() });
+      toast('Saved to My Wishlist', 'default');
+      return Promise.resolve({ ok: true });
     }
     var r = saved ? removeItem(vid, item.productId) : addItem(item);
     if (r.ok && saved) {
@@ -446,6 +462,9 @@
     findVariant: findVariant, toNumericId: toNumericId, escapeHtml: escapeHtml,
     safeImageUrl: safeImageUrl, formatMoney: formatMoney, lockScroll: lockScroll, unlockScroll: unlockScroll,
     tapHeart: tapHeart, toast: toast, loadAsset: loadAsset, openPicker: openPicker, wishlistUrl: wishlistUrl, warm: warm, cartChanged: cartChanged,
+    isSavedForYou: isSavedForYou,
+    // Pieces in the main lists (Saved for You pieces are shown apart)
+    getShownItems: function () { return getItems().filter(function (i) { return !(i.smart || i.saveType === 'smart'); }); },
     isLoggedIn: function () { return storageMode === 'server'; },
     // For server module init
     _storageKey: STORAGE_KEY,

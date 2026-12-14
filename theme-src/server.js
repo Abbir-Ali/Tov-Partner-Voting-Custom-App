@@ -10,9 +10,11 @@
 
   var OVERLAY_KEY = 'pvb:overlay:v1';
   var OVERLAY_TTL_MS = 10 * 60 * 1000;
+  // Confirmed entries only bridge the lag of the page data; then the server wins (counts stay true)
+  var CONFIRMED_TTL_MS = 2 * 60 * 1000;
 
   // Server items from Liquid (passed in by init)
-  // Each item: {v, p, h, d, o}: d=1 in default list, o=1 also in another list
+  // Each item: {v, p, h, d, o, s}: d=1 in default list, o=1 also in another list, s=1 only in Saved for You
   var serverItems = [];
   // Overlay: {adds: [{v, p, h, ts, c}], removes: [{v, ts, c}]}
   var overlay = { adds: [], removes: [] };
@@ -47,10 +49,10 @@
     var serverVids = {};
     for (var i = 0; i < serverItems.length; i++) serverVids[serverItems[i].v] = true;
     overlay.adds = overlay.adds.filter(function (a) {
-      return now - (a.ts || 0) <= OVERLAY_TTL_MS && !(a.c && serverVids[a.v]);
+      return now - (a.ts || 0) <= (a.c ? CONFIRMED_TTL_MS : OVERLAY_TTL_MS) && !(a.c && serverVids[a.v]);
     });
     overlay.removes = overlay.removes.filter(function (r) {
-      return now - (r.ts || 0) <= OVERLAY_TTL_MS && !(r.c && !serverVids[r.v]);
+      return now - (r.ts || 0) <= (r.c ? CONFIRMED_TTL_MS : OVERLAY_TTL_MS) && !(r.c && !serverVids[r.v]);
     });
     saveOverlay();
   }
@@ -66,6 +68,13 @@
     for (var k = 0; k < serverItems.length; k++) {
       if (serverItems[k].v === vid) return serverItems[k].d === 1;
     }
+    return false;
+  }
+
+  // True when the piece sits only in Saved for You (page data or this session's auto-save)
+  function isSmartOnly(vid) {
+    for (var j = 0; j < overlay.adds.length; j++) if (overlay.adds[j].v === vid) return overlay.adds[j].s === 1;
+    for (var k = 0; k < serverItems.length; k++) if (serverItems[k].v === vid) return serverItems[k].s === 1;
     return false;
   }
 
@@ -91,7 +100,7 @@
     overlay.removes = overlay.removes.filter(function (r) { return r.v !== vid; });
     var inLiquid = isInLiquid(vid);
     if (confirmed && !inLiquid) {
-      overlay.adds.push({ v: vid, p: pvb.toNumericId(item.productId), h: item.handle || '', ts: Date.now(), c: true });
+      overlay.adds.push({ v: vid, p: pvb.toNumericId(item.productId), h: item.handle || '', ts: Date.now(), c: true, s: item.saveType === 'smart' ? 1 : 0 });
     } else if (!confirmed && inLiquid) {
       overlay.removes.push({ v: vid, ts: Date.now(), c: true });
     }
@@ -127,7 +136,7 @@
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(add
         ? { variantId: vid, productId: pvb.toNumericId(item.productId), handle: item.handle || '', saveType: item.saveType || 'manual' }
-        : { variantId: vid, productId: pvb.toNumericId(item.productId) })
+        : { variantId: vid, productId: pvb.toNumericId(item.productId), listId: item.listId || undefined })
     }).then(function (r) { return r.json(); }).then(function (d) {
       q.pending = null;
       if (d.ok) {
@@ -167,14 +176,14 @@
       if (!a.c && now - (a.ts || 0) < OVERLAY_TTL_MS) {
         var q = initQueue(a.v);
         q.wanted = true;
-        processQueue(a.v, { variantId: a.v, productId: a.p, handle: a.h });
+        processQueue(a.v, { variantId: a.v, productId: a.p, handle: a.h, saveType: a.s ? 'smart' : undefined });
       }
     });
     overlay.removes.forEach(function (r) {
       if (!r.c && now - (r.ts || 0) < OVERLAY_TTL_MS) {
         var q = initQueue(r.v);
         q.wanted = false;
-        processQueue(r.v, { variantId: r.v, productId: '', handle: '' });
+        processQueue(r.v, { variantId: r.v, productId: '', handle: '', listId: r.l ? 'saved-for-you' : '' });
       }
     });
   }
@@ -186,14 +195,14 @@
     for (var i = 0; i < overlay.removes.length; i++) removedVids[overlay.removes[i].v] = true;
     for (var j = 0; j < serverItems.length; j++) {
       var si = serverItems[j];
-      if (!removedVids[si.v]) result.push({ variantId: si.v, productId: si.p, handle: si.h });
+      if (!removedVids[si.v]) result.push({ variantId: si.v, productId: si.p, handle: si.h, smart: si.s === 1 });
     }
     var existingVids = {};
     for (var k = 0; k < result.length; k++) existingVids[result[k].variantId] = true;
     for (var m = 0; m < overlay.adds.length; m++) {
       var oa = overlay.adds[m];
       if (!existingVids[oa.v]) {
-        result.push({ variantId: oa.v, productId: oa.p, handle: oa.h });
+        result.push({ variantId: oa.v, productId: oa.p, handle: oa.h, smart: oa.s === 1 });
         existingVids[oa.v] = true;
       }
     }
@@ -247,11 +256,12 @@
     overlay.removes = overlay.removes.filter(function (r) { return r.v !== nid; });
     // Not in the page data (or a picker save already moved it there): keep an add entry
     if (!inServer(nid) && !overlay.adds.some(function (a) { return a.v === nid; })) {
-      overlay.adds.push({ v: nid, p: pvb.toNumericId(item.productId), h: item.handle || '', ts: Date.now(), c: false });
+      overlay.adds.push({ v: nid, p: pvb.toNumericId(item.productId), h: item.handle || '', ts: Date.now(), c: false, s: item.saveType === 'smart' ? 1 : 0 });
     }
     saveOverlay();
     pvb.dispatchEvent('pvb:saved', { variantId: nid, count: getCount() });
-    pvb.publishEvent('button_save', { variantId: nid, productId: item.productId });
+    // Auto-saves are counted by wishlist_add (source smart), not as button saves
+    if (item.saveType !== 'smart') pvb.publishEvent('button_save', { variantId: nid, productId: item.productId });
     q.wanted = true;
     processQueue(nid, item);
     return { ok: true };
@@ -263,7 +273,8 @@
 
     // Safety net: an item only in other lists is not removed here.
     // Heart taps route such items to the picker (pvb.tapHeart) instead.
-    if (isInLiquid(nid) && !isInDefaultList(nid)) {
+    var smartOnly = isSmartOnly(nid);
+    if (!smartOnly && isInLiquid(nid) && !isInDefaultList(nid)) {
       // Check overlay - if there's a confirmed add, it's in default now
       var inDefaultViaOverlay = false;
       for (var ai = 0; ai < overlay.adds.length; ai++) {
@@ -294,13 +305,13 @@
     var q = initQueue(nid);
     overlay.adds = overlay.adds.filter(function (a) { return a.v !== nid; });
     if (inServer(nid)) {
-      overlay.removes.push({ v: nid, ts: Date.now(), c: false });
+      overlay.removes.push({ v: nid, ts: Date.now(), c: false, l: smartOnly ? 1 : 0 });
     }
     saveOverlay();
     pvb.dispatchEvent('pvb:removed', { variantId: nid, count: getCount() });
-    pvb.publishEvent('button_unsave', { variantId: nid, productId: pid });
+    if (!smartOnly) pvb.publishEvent('button_unsave', { variantId: nid, productId: pid });
     q.wanted = false;
-    processQueue(nid, { variantId: nid, productId: pid, handle: '' });
+    processQueue(nid, { variantId: nid, productId: pid, handle: '', listId: smartOnly ? 'saved-for-you' : '' });
     return { ok: true };
   }
 
@@ -315,7 +326,7 @@
 
   // Default list membership for the picker (Liquid d flag + this session's queue)
   function inDefault(vid) {
-    for (var i = 0; i < overlay.adds.length; i++) if (overlay.adds[i].v === vid) return true;
+    for (var i = 0; i < overlay.adds.length; i++) if (overlay.adds[i].v === vid) return overlay.adds[i].s !== 1;
     for (var j = 0; j < overlay.removes.length; j++) if (overlay.removes[j].v === vid) return false;
     for (var k = 0; k < serverItems.length; k++) if (serverItems[k].v === vid) return serverItems[k].d === 1;
     return false;
@@ -359,7 +370,8 @@
             p: String(it.p || ''),
             h: String(it.h || ''),
             d: it.d === 1 ? 1 : 0,
-            o: it.o === 1 ? 1 : 0
+            o: it.o === 1 ? 1 : 0,
+            s: it.s === 1 ? 1 : 0
           });
         }
       }
@@ -397,6 +409,7 @@
     addItem: addItem,
     removeItem: removeItem,
     inOtherList: inOtherList,
+    isSaved: isSmartOnly,
     lazy: lazy,
     setLists: function (item, has, changes) {
       return lazy().then(function (L) { return L.setLists(item, has, changes); });

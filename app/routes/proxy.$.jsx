@@ -38,6 +38,7 @@ import { WISHLIST_EXTRA_JS, WISHLIST_EXTRA_VERSION } from "../wishlist-page/dist
 import { WISHLIST_SHARE_JS, WISHLIST_SHARE_VERSION } from "../wishlist-page/dist/wishlist-share-assets.server.js";
 import { MYBOARDS_JS, MYBOARDS_CSS } from "../my-boards-page/dist/myboards-assets.server.js";
 import { getWishlist } from "../models/wishlist.server.js";
+import { SAVED_FOR_YOU_ID } from "../lib/validation.shared.js";
 import { fetchCards } from "../services/cards.server.js";
 import { listCustomerBoards } from "../models/board.server.js";
 import { getPublicList } from "../models/public-list.server.js";
@@ -459,6 +460,8 @@ async function buildWishlistPage({ url, admin, shopName, maxLists, browse }) {
       lists = wishlist.lists.map((l) => ({
         id: l.id,
         name: l.name,
+        // System list (Saved for You): no sharing, rename or delete
+        ...(l.id === SAVED_FOR_YOU_ID ? { sys: 1 } : {}),
         // Owner only: the share token lets the page build the public link
         pub: l.visibility === "public" && l.shareHandle ? l.shareHandle : null,
         // Public list ref, sent with "Get a Second Opinion" for analytics
@@ -469,6 +472,9 @@ async function buildWishlistPage({ url, admin, shopName, maxLists, browse }) {
           ...(i.saveType === "smart" ? { saveType: "smart" } : {}),
         })),
       }));
+      // Saved for You sits right after My Wishlist
+      const sfy = lists.findIndex((l) => l.sys);
+      if (sfy > 1) lists.splice(1, 0, lists.splice(sfy, 1)[0]);
     } catch (err) {
       log.error("proxy.wishlist_page", { code: err.code || "unknown" });
     }

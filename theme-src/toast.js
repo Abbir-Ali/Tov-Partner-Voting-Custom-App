@@ -60,7 +60,7 @@
     ic.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICONS[v] + '</svg>';
     var m = add(t, 'span', 'pvb-ts-m', text);
     // The dot stays with its link, so a wrapped line never starts with a lone dot
-    if (href) add(add(m, 'span', 'pvb-ts-w', ' \u00B7 '), 'a', '', 'View List').href = href;
+    if (href) add(add(m, 'span', 'pvb-ts-w', ' \u00B7 '), 'a', '', variant === 'smart' ? 'View' : 'View List').href = href;
     if (action) {
       var b = add(add(m, 'span', 'pvb-ts-w', ' \u00B7 '), 'button', '', action.label);
       b.type = 'button';

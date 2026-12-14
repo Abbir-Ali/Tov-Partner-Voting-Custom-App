@@ -242,7 +242,7 @@ import CSS from "./wishlist-extra.css";
       var nm = function (u) { return String(u).replace(/^https?:/, "").split("?")[0]; };
       var arrows = '<button type="button" class="pvb-wc-ar" data-d="-1" aria-label="Previous image">&lsaquo;</button><button type="button" class="pvb-wc-ar" data-d="1" aria-label="Next image">&rsaquo;</button>';
       var nLists = function () {
-        return W.lists().filter(function (l) { return l.items.some(function (it) { return String(it.variantId) === String(item.variantId); }); }).length;
+        return W.lists().filter(function (l) { return !l.sys && l.items.some(function (it) { return String(it.variantId) === String(item.variantId); }); }).length;
       };
       var listsLabel = function (n) { return "Saved in " + n + (n === 1 ? " List" : " Lists"); };
       root.innerHTML = '<div class="wl-bar"><button class="wl-back" data-back-c>&lsaquo; Back to ' + esc(list.name) + "</button></div>" +
@@ -386,7 +386,7 @@ import CSS from "./wishlist-extra.css";
       // Checks the shopper can fix stay in the dialog; the rest is instant and rolls back
       var bad = !name || name.length > 40 ? "Use 1 to 40 characters." :
         W.lists().some(function (x) { return x !== list && x.name.toLowerCase() === name.toLowerCase(); }) ? "You already have a list with that name." :
-          !list && W.lists().length >= W.max() ? "You have reached the list limit." : "";
+          !list && W.lists().filter(function (x) { return !x.sys; }).length >= W.max() ? "You have reached the list limit." : "";
       if (bad) { w.querySelector(".wl-err").textContent = bad; return retry(); }
       var l = list || { id: "tmp" + Date.now(), name: name, items: [] };
       var old = list ? list.name : "";

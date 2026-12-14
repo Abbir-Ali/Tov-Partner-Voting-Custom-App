@@ -159,6 +159,7 @@
     }
 
     function savedText() {
+      if (pvb.isSavedForYou(getVid())) return { name: 'Saved for You', n: null, auto: true };
       var cur = curLists();
       var held = cur ? cur.filter(function (l) { return l.has; }) : [];
       if (pvb.isLoggedIn() && held.length > 1) return { name: held.length + ' Lists', n: null };
@@ -183,12 +184,15 @@
       }
       delete savedEl.dataset.quiet;
       var t = savedText();
-      savedEl.appendChild(document.createTextNode('Saved to '));
+      if (!t.auto) savedEl.appendChild(document.createTextNode('Saved to '));
       savedEl.appendChild(el('span', 'pvb-pdp-name', t.name));
       savedEl.appendChild(document.createTextNode(' · '));
       var view = el('button', 'pvb-pdp-view', viewLabel + (t.n != null ? ' (' + t.n + ')' : ''));
       view.type = 'button';
-      view.addEventListener('click', function () { pvb.dispatchEvent('pvb:open-drawer', {}); });
+      view.addEventListener('click', function () {
+        if (t.auto) location.href = pvb.wishlistUrl('saved-for-you');
+        else pvb.dispatchEvent('pvb:open-drawer', {});
+      });
       savedEl.appendChild(view);
     }
 

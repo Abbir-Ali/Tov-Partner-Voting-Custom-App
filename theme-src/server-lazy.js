@@ -143,18 +143,21 @@
 
     // Local state follows membership: items, overlay, queue, count, event.
     // has: {listId: bool} for this piece.
-    function commitState(item, has) {
+    function commitState(item, has, smart) {
       var vid = pvb.toNumericId(item.variantId), pid = pvb.toNumericId(item.productId);
       var any = false, other = false;
       for (var k in has) if (has[k]) { any = true; if (k !== 'default') other = true; }
+      // Auto-saved only when no hand save holds the piece
+      smart = smart && !any;
+      any = any || smart;
       var items = i.items().filter(function (x) { return x.v !== vid; });
-      if (any) items.push({ v: vid, p: pid, h: item.handle || '', d: has['default'] ? 1 : 0, o: other ? 1 : 0 });
+      if (any) items.push({ v: vid, p: pid, h: item.handle || '', d: has['default'] ? 1 : 0, o: other ? 1 : 0, s: smart ? 1 : 0 });
       i.items(items);
       var ov = i.overlay();
       ov.adds = ov.adds.filter(function (a) { return a.v !== vid; });
       ov.removes = ov.removes.filter(function (r) { return r.v !== vid; });
       // Kept until the page data (Liquid, a minute behind) agrees: Back or reload stay right
-      if (any) ov.adds.push({ v: vid, p: pid, h: item.handle || '', ts: Date.now(), c: true });
+      if (any) ov.adds.push({ v: vid, p: pid, h: item.handle || '', ts: Date.now(), c: true, s: smart ? 1 : 0 });
       else ov.removes.push({ v: vid, ts: Date.now(), c: true });
       i.saveOverlay();
       i.initQueue(vid).confirmed = any;
@@ -172,7 +175,7 @@
           if (!d || !d.ok || !d.data) return;
           var has = {};
           d.data.lists.forEach(function (l) { has[l.id] = !!l.has; });
-          commitState(item, has);
+          commitState(item, has, !!d.data.saved);
           return d.data.lists;
         }).catch(function () { /* keep the page data */ });
     }
@@ -253,7 +256,7 @@
           gi.forEach(function (item) {
             var vid = pvb.toNumericId(item.variantId);
             var found = items.some(function (x) { return x.v === vid; });
-            if (!found) items.push({ v: vid, p: pvb.toNumericId(item.productId), h: item.handle || '', d: 1 });
+            if (!found) items.push({ v: vid, p: pvb.toNumericId(item.productId), h: item.handle || '', d: item.saveType === 'smart' ? 0 : 1, s: item.saveType === 'smart' ? 1 : 0 });
           });
           pvb.dispatchEvent('pvb:merged', d.data);
           pvb.publishEvent('wishlist_guest_merged', d.data);

@@ -127,6 +127,7 @@ export const loader = async ({ request }) => {
       ok: true,
       data: {
         lists: result.data.lists,
+        ...(result.data.saved ? { saved: true } : {}),
         maxLists: settings.wishlistMaxLists || 10,
       },
     });

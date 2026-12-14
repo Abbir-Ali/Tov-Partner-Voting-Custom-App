@@ -1615,3 +1615,13 @@ Docs: `docs/THEME-SETUP.md`. Needs `shopify app dev` for the real store; the fix
 - Open the drawer (Your Board pill): charcoal Get A Second Opinion, outlined Add All To Cart. Picker and toast: Save a piece from a collection or PDP heart.
 - Vote, results and My Boards pages: same layout, new accent colour.
 - Theme CSS needs `shopify app dev` (or a deploy) to show on the store.
+
+## T81 Saved for You (Smart Save list)
+- Data: system list `saved-for-you` in the customer's lists (not counted in the 10-list limit; its pieces count toward 200). Old `smart` items in other lists move into it on read (idempotent).
+- A piece can sit in Saved for You and in a project at once. A hand save or Move to List into any list takes it out of Saved for You.
+- Logged in, dev store with `?pvb_smart_debug=1`: visit a product page twice (wait 3 s each). Expect toast "Saved for you · View · Undo", PDP line "Saved for You · View", pill count unchanged, pinned "Saved for You" card on `/apps/board/wishlist` (hidden when empty). Undo removes it.
+- Heart on an auto-saved piece opens the picker (no list pre-checked); choosing a list moves it out of Saved for You.
+- Analytics: one `wishlist_add` (source smart) per auto-save; no `button_save`/`button_unsave` for auto-saves or Undo.
+- API: PATCH/DELETE `api/wishlist/list` with id `saved-for-you` returns 400 INVALID_LIST_ID.
+- Counts: pill/drawer = pieces outside Saved for You; drawer shows a "Saved for You (n)" link. List cards, pill and `GET api/wishlist` must agree.
+- Script: `node scripts/smart-save-check.mjs` (11 tests).

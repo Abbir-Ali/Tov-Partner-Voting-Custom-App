@@ -77,7 +77,7 @@
 
   // ─── Subline ──────────────────────────────────────────────────────────────
   function updateSubline(loading) {
-    var items = pvb.getItems();
+    var items = pvb.getShownItems();
     var count = items.length;
     var total = 0;
 
@@ -133,12 +133,29 @@
   }
 
   // ─── Render Items ─────────────────────────────────────────────────────────
+  // Small link to the Saved for You list; hidden when it is empty
+  var savedLink = null;
+  function updateSavedLink(n) {
+    if (!savedLink && n) {
+      savedLink = document.createElement('a');
+      savedLink.className = 'pvb-drawer-saved';
+      savedLink.href = pvb.wishlistUrl('saved-for-you');
+      if (itemsList && itemsList.parentNode) itemsList.parentNode.insertBefore(savedLink, itemsList);
+    }
+    if (savedLink) {
+      savedLink.hidden = !n;
+      savedLink.textContent = 'Saved for You (' + n + ')';
+    }
+  }
+
   function renderItems() {
-    var items = pvb.getItems();
+    var items = pvb.getShownItems();
     var count = items.length;
+    var nSaved = pvb.getItems().length - count;
+    updateSavedLink(nSaved);
 
     if (pillBadge) pillBadge.textContent = count;
-    pill.hidden = count === 0;
+    pill.hidden = count === 0 && nSaved === 0;
     pill.setAttribute('aria-expanded', overlay.dataset.open === 'true' ? 'true' : 'false');
 
     if (emptyState) emptyState.dataset.visible = count === 0 ? 'true' : 'false';
@@ -281,7 +298,7 @@
 
   // ─── Add All to Cart ──────────────────────────────────────────────────────
   function addAllToCart() {
-    var items = pvb.getItems();
+    var items = pvb.getShownItems();
     if (items.length === 0) return;
 
     if (cartBtn.disabled) return;
