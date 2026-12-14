@@ -417,6 +417,12 @@
     if (typeof cfg.maxItems === 'number' && cfg.maxItems > 0) maxItems = cfg.maxItems;
   } else {
     loadBoard();
+    // Drop share history older than 30 days
+    try {
+      var sh = JSON.parse(localStorage.getItem(SHARES_KEY) || '[]');
+      var keep = sh.filter(function (e) { return e && e.sharedAt > Date.now() - 2592e6; });
+      if (keep.length !== sh.length) keep.length ? localStorage.setItem(SHARES_KEY, JSON.stringify(keep)) : localStorage.removeItem(SHARES_KEY);
+    } catch (e) { /* ignore */ }
     // Track shares made in this session for claim safety
     window.addEventListener('pvb:shared', function (e) {
       if (e.detail && e.detail.resultsUrl) {

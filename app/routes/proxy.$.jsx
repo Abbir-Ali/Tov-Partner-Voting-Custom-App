@@ -478,7 +478,7 @@ async function buildWishlistPage({ url, admin, shopName, maxLists, browse }) {
   }
 
   // Cards for the newest 24 pieces of the open list ride in the page (no extra round trip).
-  // Priced without a country (shop base price); the page refreshes only on multi-market stores.
+  // Priced without a country (shop base price); the page refreshes only when the shopper currency differs from the shop currency.
   let cards = [];
   const open = lists.find((l) => l.id === url.searchParams.get("list")) || lists[0];
   if (admin && open && open.items.length) {
@@ -494,7 +494,7 @@ async function buildWishlistPage({ url, admin, shopName, maxLists, browse }) {
 
   return `<meta name="robots" content="noindex,nofollow">
 {% raw %}<style>${WISHLIST_CSS}</style>{% endraw %}
-<div class="pvb-wl" data-first-name="{{ customer.first_name | escape }}" data-shop="{{ shop.name | escape }}" data-country="{{ localization.country.iso_code | escape }}" data-multi="{% if localization.available_countries.size > 1 %}1{% endif %}"><p>Loading your wishlist…</p></div>
+<div class="pvb-wl" data-first-name="{{ customer.first_name | escape }}" data-shop="{{ shop.name | escape }}" data-country="{{ localization.country.iso_code | escape }}" data-multi="{% if cart.currency.iso_code != shop.currency %}1{% endif %}"><p>Loading your wishlist…</p></div>
 <script type="application/json" id="pvb-wl-data" data-encoding="base64">${dataBase64}</script>
 {% raw %}<script>${WISHLIST_JS}</script>{% endraw %}`;
 }
