@@ -26,6 +26,7 @@ export const EVENT_SCHEMA = {
   button_unsave: { client: true, meta: {} },
   drawer_open: { client: true, meta: {} },
   share_open: { client: true, meta: {} },
+  ask_someone_click: { client: true, meta: {} },
   share_channel: { client: true, meta: { channel: oneOf(SHARE_CHANNELS) } },
   drawer_add_all: { client: true, meta: { added: int, failed: int } },
   results_add_loved: { client: true, meta: { added: int, failed: int } },

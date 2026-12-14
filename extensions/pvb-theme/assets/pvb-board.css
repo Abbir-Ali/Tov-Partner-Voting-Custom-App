@@ -21,217 +21,93 @@
   --pvb-font-body: var(--pvb-body-override, Montserrat, var(--font-body-family, Helvetica), Arial, sans-serif);
 }
 
-/* ─── Save to Board Button (PDP) ──────────────────────────────────────────── */
+/* ─── Wishlist heart (PDP) ────────────────────────────────────────────────── */
 
-.pvb-save-button {
+.pvb-save-button { display: block; }
+
+/* Heart row: the theme adds pvb-pdp-row to the Add to Cart wrapper (docs/THEME-SETUP.md) */
+.pvb-pdp-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.pvb-pdp-row > * { flex: 1 1 100%; min-width: 0; }
+.pvb-pdp-row > :first-child { flex: 1 1 0; }
+.pvb-pdp-row > .pvb-pdp-heart { flex: none; }
+
+.pvb-pdp-heart { display: flex; align-items: center; --pvb-heart-size: 54px; }
+.pvb-pdp-btn {
   position: relative;
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-  width: fit-content;
-  max-width: min(100%, var(--pvb-btn-max-width, 440px));
-}
-
-@media (max-width: 639px) {
-  .pvb-save-button {
-    display: flex;
-    width: 100%;
-  }
-
-  .pvb-save-button:not([data-style="icon-only"]) .pvb-save-pill {
-    flex: 1 1 auto;
-  }
-}
-
-.pvb-save-pill {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex: 0 1 auto;
-  min-height: 48px;
-  min-width: 280px;
-  padding: 12px 20px;
-  border: 1px solid var(--pvb-glass-strong-border);
+  box-sizing: border-box;
+  flex: none;
+  width: var(--pvb-heart-size);
+  height: var(--pvb-heart-size);
+  padding: 0;
+  border: 1px solid var(--pvb-text);
   border-radius: var(--pvb-radius-pill);
-  background: var(--pvb-glass-strong-bg);
-  -webkit-backdrop-filter: var(--pvb-glass-strong-blur);
-  backdrop-filter: var(--pvb-glass-strong-blur);
-  box-shadow: 0 0 0 1px var(--pvb-hairline), var(--pvb-shadow-subtle);
-  color: var(--pvb-text);
-  font-family: var(--pvb-font-body);
-  cursor: pointer;
-  transition: background var(--pvb-dur-state) var(--pvb-ease-state), transform var(--pvb-dur-state) var(--pvb-ease-state);
-  text-align: left;
-}
-
-.pvb-save-button:hover .pvb-save-pill,
-.pvb-save-pill:hover {
   background: var(--pvb-surface-high);
-}
-
-.pvb-save-pill:hover .pvb-save-icon {
-  transform: scale(1.06);
-}
-
-.pvb-save-pill:active {
-  transform: scale(0.98);
-}
-
-.pvb-save-pill:focus-visible {
-  outline: none;
-  box-shadow: var(--pvb-focus);
-}
-
-.pvb-save-icon {
-  display: flex;
+  color: var(--pvb-text);
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
-  transition: transform var(--pvb-dur-state) var(--pvb-ease-state);
+  cursor: pointer;
+  transition: background-color var(--pvb-dur-state) var(--pvb-ease-state), transform var(--pvb-dur-state) var(--pvb-ease-state);
 }
-
-.pvb-save-heart {
-  width: 20px;
-  height: 20px;
+.pvb-pdp-btn svg {
+  width: 22px;
+  height: 22px;
   fill: none;
-  stroke: var(--pvb-text-2);
-  stroke-width: 1.8;
-  transition: fill var(--pvb-dur-state) var(--pvb-ease-state), stroke var(--pvb-dur-state) var(--pvb-ease-state);
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linejoin: round;
 }
+@media (hover: hover) { .pvb-pdp-btn:hover { background: var(--pvb-bg); } }
+.pvb-pdp-btn:active { transform: scale(0.96); }
+.pvb-pdp-btn:focus-visible { outline: none; box-shadow: var(--pvb-focus); }
+.pvb-pdp-btn[aria-pressed="true"] { color: var(--pvb-accent); border-color: var(--pvb-accent); }
+.pvb-pdp-btn[aria-pressed="true"] svg { fill: currentColor; animation: pvb-plp-heart-pop var(--pvb-dur-heart) var(--pvb-ease-heart); }
+.pvb-pdp-btn[aria-busy="true"] { opacity: 0.6; cursor: progress; }
+@media (prefers-reduced-motion: reduce) { .pvb-pdp-btn[aria-pressed="true"] svg { animation: none; } }
 
-.pvb-save-pill[aria-pressed="true"] .pvb-save-heart {
-  fill: var(--pvb-accent);
-  stroke: var(--pvb-accent);
-  animation: pvb-heart-pop var(--pvb-dur-heart) var(--pvb-ease-heart);
-}
-
-@keyframes pvb-heart-pop {
-  0% { transform: scale(1); }
-  50% { transform: scale(1.25); }
-  100% { transform: scale(1); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .pvb-save-pill[aria-pressed="true"] .pvb-save-heart {
-    animation: none;
-  }
-}
-
-.pvb-save-text {
+/* Saved line: "Saved to <List> · View (n)" left, Ask Someone right */
+.pvb-pdp-line {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.pvb-save-label {
-  font-size: var(--pvb-fs-label);
-  line-height: var(--pvb-lh-label);
-  font-weight: var(--pvb-fw-label);
-  letter-spacing: var(--pvb-ls-label);
-  color: var(--pvb-text);
-}
-
-.pvb-save-helper {
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
+  min-height: 24px;
+  font-family: var(--pvb-font-body);
   font-size: var(--pvb-fs-caption);
   line-height: var(--pvb-lh-caption);
-  font-weight: var(--pvb-fw-caption);
-  color: var(--pvb-text-2);
+  color: var(--pvb-text);
 }
-
-/* Room for the chip, which sits over the right end of the pill */
-.pvb-save-pill[aria-pressed="true"] {
-  padding-right: 96px;
-}
-
-/* View chip (shows when saved) */
-.pvb-view-chip {
-  display: none;
-  position: absolute;
-  right: 20px;
-  top: 24px;
-  transform: translateY(-50%);
-  white-space: nowrap;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
+.pvb-pdp-line--row { margin-top: 0; }
+.pvb-pdp-saved { min-width: 0; display: flex; align-items: baseline; gap: 4px; white-space: nowrap; }
+.pvb-pdp-saved[data-quiet] { color: var(--pvb-text-2); }
+.pvb-pdp-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.pvb-pdp-view, .pvb-pdp-ask {
+  flex: none;
   padding: 0;
-  border: none;
-  border-radius: var(--pvb-radius-sm);
+  border: 0;
   background: none;
-  color: var(--pvb-accent);
-  font-family: var(--pvb-font-body);
-  font-size: var(--pvb-fs-label);
-  line-height: var(--pvb-lh-label);
-  font-weight: var(--pvb-fw-label);
-  letter-spacing: var(--pvb-ls-label);
+  color: var(--pvb-text);
+  font: inherit;
+  font-weight: 700;
   text-decoration: underline;
   text-underline-offset: 2px;
-  font-variant-numeric: tabular-nums;
   cursor: pointer;
-  transition: color var(--pvb-dur-state) var(--pvb-ease-state);
 }
-
-.pvb-view-chip:not([hidden]) {
-  display: flex;
-}
-
-.pvb-view-chip:hover {
-  color: var(--pvb-accent-hover);
-}
-
-.pvb-view-chip:focus-visible {
-  outline: none;
-  box-shadow: var(--pvb-focus);
-}
-
-/* Icon only style */
-.pvb-save-button[data-style="icon-only"] .pvb-save-pill {
-  display: flex;
-  flex: none;
-  width: 44px;
-  min-height: 44px;
-  padding: 0;
-  min-width: 0;
-  justify-content: center;
-  grid-template-columns: none;
-}
-
-.pvb-save-button[data-style="icon-only"] .pvb-save-text,
-.pvb-save-button[data-style="icon-only"] .pvb-view-chip {
-  display: none;
-}
-
-.pvb-save-button[data-style="icon-only"] .pvb-save-icon {
-  width: 44px;
-  height: 44px;
-}
-
+.pvb-pdp-view:hover, .pvb-pdp-ask:hover { color: var(--pvb-accent); }
+.pvb-pdp-view:focus-visible, .pvb-pdp-ask:focus-visible { outline: none; box-shadow: var(--pvb-focus); border-radius: 2px; }
+.pvb-pdp-btn[data-loading] { pointer-events: none; }
+.pvb-pdp-btn[data-loading] { opacity: 0.6; color: var(--pvb-text); border-color: var(--pvb-text); }
+.pvb-pdp-btn[data-loading] svg { fill: none; animation: none; }
+.pvb-pdp-line[data-loading] { visibility: hidden; }
 .pvb-full-msg {
-  display: none;
-  width: 0;
-  min-width: 100%;
-  margin: 0;
+  margin: 4px 0 0;
   font-family: var(--pvb-font-body);
   font-size: var(--pvb-fs-caption);
   line-height: var(--pvb-lh-caption);
   color: var(--pvb-text-2);
 }
-
-.pvb-save-button[data-full="true"] .pvb-full-msg {
-  display: block;
-}
-
-/* Focus ring */
-.pvb-drawer-close:focus-visible,
-.pvb-item-heart:focus-visible,
-.pvb-share-btn:focus-visible,
-.pvb-cart-btn:focus-visible {
-  outline: 2px solid var(--pvb-not-black);
-  outline-offset: 2px;
-}
+.pvb-full-msg[hidden] { display: none; }
 
 /* ─── Floating Pill ───────────────────────────────────────────────────────── */
 
@@ -2509,7 +2385,7 @@
 @media (prefers-reduced-motion:reduce){.pvb-ts{transition:none;transform:translate(-50%,0)}}
 
 /* In-theme UI stays light when the OS is dark: lock the tokens these parts use */
-.pvb-save-button,.pvb-pill,.pvb-plp-heart{
+.pvb-save-button,.pvb-pdp-heart,.pvb-pdp-line,.pvb-pill,.pvb-plp-heart{
   --pvb-accent:#7C341F;--pvb-accent-hover:#662816;--pvb-bg:#F5F1ED;--pvb-surface-high:#FFFFFF;
   --pvb-text:#221A18;--pvb-text-2:#54433E;
   --pvb-glass-strong-bg:rgba(255,255,255,.78);--pvb-glass-strong-border:rgba(255,255,255,.5);
@@ -2583,10 +2459,6 @@
 
 @media (prefers-reduced-motion:reduce){.pvb-ui-btn[aria-busy="true"]::before{animation-duration:2s}}
 
-/* Save pill: neutral until the real saved state is known (logged in) */
-.pvb-save-button[data-loading] .pvb-save-pill{pointer-events:none}
-.pvb-save-button[data-loading] .pvb-save-label{color:transparent;background:#E4DBD5;border-radius:6px;animation:pvb-pk-sh 1.2s ease-in-out infinite}
-.pvb-save-button[data-loading] .pvb-view-chip,.pvb-save-button[data-loading] .pvb-save-helper{visibility:hidden}
 .pvb-empty-link{margin-top:1.25rem;display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 24px;border-radius:var(--pvb-radius-pill);background:var(--d-n);color:#fff;font:700 12px/1 var(--pvb-font-body);letter-spacing:.045em;text-transform:uppercase;text-decoration:none}
 
 .pvb-item-gone { align-items: center; }

@@ -2,23 +2,14 @@
   "save_to_board": {
     "name": "Save to Board",
     "settings": {
-      "label_save": {
-        "label": "Save label"
+      "view_label": {
+        "label": "View link label"
       },
-      "label_saved": {
-        "label": "Saved label"
+      "ask_label": {
+        "label": "Ask link label"
       },
       "label_full": {
-        "label": "Board full message"
-      },
-      "style": {
-        "label": "Style",
-        "options__1": {
-          "label": "Icon + text"
-        },
-        "options__2": {
-          "label": "Icon only"
-        }
+        "label": "List full message"
       },
       "text_color": {
         "label": "Text color"

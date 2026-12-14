@@ -191,22 +191,32 @@ function runButton(smartAttr) {
   const loads = [];
   const dataset = { productId: "100", productHandle: "h-100" };
   if (smartAttr) dataset.smart = smartAttr;
-  const el = () => ({ setAttribute() {}, addEventListener() {}, textContent: "", hidden: false, dataset: {} });
-  const wrapper = {
-    dataset,
-    querySelector: (sel) => (sel === ".pvb-save-pill" ? el() : null),
+  const el = () => {
+    const e = {
+      setAttribute() {}, removeAttribute() {}, addEventListener() {}, appendChild() {}, remove() {}, insertAdjacentElement() {},
+      contains: () => false, classList: { add() {} }, style: { setProperty() {} }, textContent: "", hidden: false, dataset: {},
+    };
+    e.parentNode = { insertBefore() {}, contains: () => false, classList: { add() {} } };
+    return e;
   };
+  const mount = el();
+  const wrapper = Object.assign(el(), {
+    dataset,
+    querySelector: (sel) => (sel === "[data-pvb-fallback]" ? mount : null),
+  });
   const pvb = {
-    hasItem: () => false, getCount: () => 0, getMaxItems: () => 200,
+    isLoggedIn: () => false, hasItem: () => false, getCount: () => 0, getMaxItems: () => 200,
     tapHeart: () => Promise.resolve({ ok: true }), dispatchEvent() {}, publishEvent() {},
     loadAsset: (k) => { loads.push(k); return new Promise(() => {}); },
   };
   const document = {
     readyState: "complete",
     querySelector: (sel) => (sel === "[data-pvb-save-button]" ? wrapper : null),
+    querySelectorAll: () => [mount],
+    createElement: el,
     addEventListener() {},
   };
-  const window = { __pvb: pvb, addEventListener() {}, requestIdleCallback: (fn) => fn() };
+  const window = { __pvb: pvb, addEventListener() {}, Shopify: {}, requestIdleCallback: (fn) => fn() };
   vm.runInContext(buttonSource, vm.createContext({ window, document, location: { search: "", hostname: "x.myshopify.com" }, parseInt, setTimeout }));
   return loads;
 }

@@ -1,6 +1,8 @@
 /**
- * PVB Button: Save to Board button for PDP.
+ * PVB Button: round wishlist heart, saved line and Ask Someone for the product page.
  * Requires core.js (waits for pvb:ready if not yet loaded).
+ * The heart renders into <div data-pvb-heart> placed by the theme (docs/THEME-SETUP.md),
+ * or into the app block's own fallback mount when the theme has none.
  */
 (function () {
   'use strict';
@@ -8,100 +10,217 @@
   if (window.__pvbButton) return;
   window.__pvbButton = true;
 
+  var HEART = 'M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z';
+  var DEFAULT_SIZE = 54;
+
   function init() {
     var pvb = window.__pvb;
     if (!pvb) return;
-
-    initSaveButton(pvb);
+    initHeart(pvb);
   }
 
-  function initSaveButton(pvb) {
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text) e.textContent = text;
+    return e;
+  }
+
+  function initHeart(pvb) {
     var w = document.querySelector('[data-pvb-save-button]');
     if (!w) return;
 
-    var btn = w.querySelector('.pvb-save-pill');
-    var labelEl = w.querySelector('.pvb-save-label');
-    var helperEl = w.querySelector('.pvb-save-helper');
-    var viewChip = w.querySelector('.pvb-view-chip');
-    var viewCount = w.querySelector('.pvb-view-count');
-    if (!btn) return;
-
     var pid = w.dataset.productId;
     var handle = w.dataset.productHandle;
-    var labelSave = w.dataset.labelSave || 'Save to Board';
-    var labelSaved = w.dataset.labelSaved || 'Saved to Board';
-    var helperSave = w.dataset.helperSave || 'Not sure yet? Ask someone first.';
-    var helperSaved = w.dataset.helperSaved || 'Ask someone before you buy.';
-    // Note: data-max-items is maxItemsPerBoard (for sharing), not wishlistMaxItems
-    // Don't override maxItems here; it's set from the JSON config
+    var title = w.dataset.productTitle || (document.querySelector('h1') || {}).textContent || 'this piece';
+    title = title.trim();
+    var viewLabel = w.dataset.viewLabel || 'View';
+    var askLabel = w.dataset.askLabel || 'Ask Someone';
 
+    // The theme's own mount point wins; the block's fallback is removed then
+    var fallback = w.querySelector('[data-pvb-fallback]');
+    var mounts = document.querySelectorAll('[data-pvb-heart]');
+    var mount = null;
+    for (var m = 0; m < mounts.length; m++) if (mounts[m] !== fallback) { mount = mounts[m]; break; }
+    if (mount && fallback) fallback.remove();
+    if (!mount) mount = fallback;
+    if (!mount) return;
+    var themed = mount !== fallback;
+
+    var btn = el('button', 'pvb-pdp-btn');
+    btn.type = 'button';
+    btn.setAttribute('aria-pressed', 'false');
+    btn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + HEART + '"/></svg>';
+    mount.appendChild(btn);
+
+    var line = el('div', 'pvb-pdp-line');
+    var savedEl = el('span', 'pvb-pdp-saved');
+    var askBtn = el('button', 'pvb-pdp-ask', askLabel);
+    askBtn.type = 'button';
+    line.appendChild(savedEl);
+    line.appendChild(askBtn);
+    var fullMsg = el('p', 'pvb-full-msg', w.dataset.labelFull || '');
+    fullMsg.hidden = true;
+    if (w.dataset.pvbExcluded) askBtn.hidden = true;
+    if (themed) {
+      // Under the heart, inside the same row (the row class wraps it to its own line)
+      mount.parentNode.insertBefore(line, mount.nextSibling);
+      line.insertAdjacentElement('afterend', fullMsg);
+      line.classList.add('pvb-pdp-line--row');
+      fullMsg.classList.add('pvb-pdp-line--row');
+      w.dataset.themed = 'true';
+      // Row class from the theme; added here only when the parent is the cart form's wrapper
+      if (mount.parentNode.contains(getForm())) mount.parentNode.classList.add('pvb-pdp-row');
+    } else {
+      mount.insertAdjacentElement('afterend', line);
+      line.insertAdjacentElement('afterend', fullMsg);
+    }
+
+    // Neutral state: the page data can be a minute old (logged in)
+    function setLoading(on) {
+      [w, btn, line].forEach(function (n) { if (on) n.dataset.loading = 'true'; else delete n.dataset.loading; });
+      if (on) btn.setAttribute('aria-busy', 'true'); else btn.removeAttribute('aria-busy');
+    }
+    if (w.dataset.loading) setLoading(true);
+
+    function getForm() { return document.querySelector('form[action*="/cart/add"]'); }
     function getVid() {
-      var form = document.querySelector('form[action*="/cart/add"]');
+      var form = getForm();
       if (!form) return null;
       var input = form.querySelector('[name="id"]');
       return input ? input.value : null;
     }
 
-    // Logged in: the page data can be a minute old, so the pill stays neutral
+    // Same height as the theme's Add to Cart (read at runtime)
+    function size() {
+      var form = getForm();
+      var atc = form && (form.querySelector('[type="submit"]') || form.querySelector('button'));
+      var h = atc ? Math.round(atc.getBoundingClientRect().height) : 0;
+      w.style.setProperty('--pvb-heart-size', (h >= 36 ? h : DEFAULT_SIZE) + 'px');
+      mount.style.setProperty('--pvb-heart-size', (h >= 36 ? h : DEFAULT_SIZE) + 'px');
+    }
+    size();
+    window.addEventListener('resize', size);
+    window.addEventListener('load', size);
+
+    // Lists holding each variant (logged in): {variantId: [{id, name, count, has}]}
+    var byVid = {};
+    function curLists() { return byVid[getVid()] || null; }
+    function readLists(vid) {
+      var root = (window.Shopify && window.Shopify.routes && window.Shopify.routes.root) || '/';
+      return fetch(root + 'apps/board/api/wishlist/list?variantId=' + encodeURIComponent(vid), { headers: { Accept: 'application/json' } })
+        .then(function (r) { return r.json(); }).then(function (d) {
+          if (d && d.ok && d.data && d.data.lists) byVid[vid] = d.data.lists;
+        }).catch(function () { /* keep what is shown */ });
+    }
+    var refreshTimer = null;
+    function refresh() {
+      if (!pvb.isLoggedIn()) return;
+      clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(function () {
+        var vid = getVid();
+        if (vid) readLists(vid).then(updateState);
+      }, 400);
+    }
+
+    // Logged in: the page data can be a minute old, so the heart stays neutral
     // (taps ignored) until the real state of this variant is read
     var checked = {};
     function verify() {
       var vid = getVid();
-      if (!vid || !pvb.isLoggedIn()) { delete w.dataset.loading; return; }
+      if (!vid || !pvb.isLoggedIn()) { setLoading(false); return; }
       if (checked[vid]) return;
       checked[vid] = 1;
-      w.dataset.loading = 'true';
-      btn.setAttribute('aria-busy', 'true');
-      var done = function () { delete w.dataset.loading; btn.removeAttribute('aria-busy'); updateState(); };
-      setTimeout(done, 5000); // a slow read must not lock the pill
+      setLoading(true);
+      var done = function () { setLoading(false); updateState(); };
+      setTimeout(done, 5000); // a slow read must not lock the heart
       pvb._server.lazy().then(function (L) {
         return L.check({ variantId: vid, productId: pid, handle: handle });
-      }).then(done, done);
+      }).then(function (l) { if (l) byVid[vid] = l; else return readLists(vid); }).then(done, done);
+    }
+
+    function savedText() {
+      var cur = curLists();
+      var held = cur ? cur.filter(function (l) { return l.has; }) : [];
+      if (pvb.isLoggedIn() && held.length > 1) return { name: held.length + ' Lists', n: null };
+      if (held.length === 1) return { name: held[0].name, n: held[0].count };
+      return { name: 'My Wishlist', n: pvb.isLoggedIn() ? null : pvb.getCount() };
     }
 
     function updateState() {
       var vid = getVid();
       if (!vid) return;
       var saved = pvb.hasItem(vid);
-      var count = pvb.getCount();
-      var full = count >= pvb.getMaxItems() && !saved;
+      var full = pvb.getCount() >= pvb.getMaxItems() && !saved;
       btn.setAttribute('aria-pressed', saved ? 'true' : 'false');
-      btn.setAttribute('aria-label', saved ? labelSaved : labelSave);
-      if (labelEl) labelEl.textContent = saved ? labelSaved : labelSave;
-      if (helperEl) helperEl.textContent = saved ? helperSaved : helperSave;
+      btn.setAttribute('aria-label', saved ? 'Saved. Change lists for ' + title : 'Save ' + title + ' to wishlist');
       w.dataset.full = full ? 'true' : 'false';
-      if (viewChip) {
-        viewChip.hidden = !saved;
-        if (viewCount) viewCount.textContent = '(' + count + ')';
+      fullMsg.hidden = !full;
+      savedEl.textContent = '';
+      if (!saved) {
+        savedEl.textContent = 'Save to see it later';
+        savedEl.dataset.quiet = 'true';
+        return;
       }
+      delete savedEl.dataset.quiet;
+      var t = savedText();
+      savedEl.appendChild(document.createTextNode('Saved to '));
+      savedEl.appendChild(el('span', 'pvb-pdp-name', t.name));
+      savedEl.appendChild(document.createTextNode(' · '));
+      var view = el('button', 'pvb-pdp-view', viewLabel + (t.n != null ? ' (' + t.n + ')' : ''));
+      view.type = 'button';
+      view.addEventListener('click', function () { pvb.dispatchEvent('pvb:open-drawer', {}); });
+      savedEl.appendChild(view);
+    }
+
+    function item() {
+      return { variantId: getVid(), productId: pid, handle: handle, title: title };
     }
 
     btn.addEventListener('click', function () {
       var vid = getVid();
       if (!vid || w.dataset.loading) return;
       // Shared heart logic: picker when logged in, toggle + toast for guests
-      var title = (document.querySelector('h1') || {}).textContent || '';
-      pvb.tapHeart({ variantId: vid, productId: pid, handle: handle, title: title.trim() }, btn).then(function (r) {
+      pvb.tapHeart(item(), btn).then(function (r) {
         if (r && !r.ok && r.reason === 'full') w.dataset.full = 'true';
         updateState();
+        refresh();
       });
     });
 
-    if (viewChip) {
-      viewChip.addEventListener('click', function (e) {
-        e.stopPropagation();
-        pvb.dispatchEvent('pvb:open-drawer', {});
-      });
+    // Ask Someone: the share sheet with this piece only (saved first when it is not)
+    function openShare(vid) {
+      var go = function () {
+        pvb.dispatchEvent('pvb:share-request', { items: [{ variantId: String(vid), handle: handle }] });
+      };
+      if (window.__pvbShare) return go();
+      pvb.loadAsset('share').then(go, function () { pvb.toast('Something went wrong. Try again in a moment.', undefined, { variant: 'error' }); });
     }
+    askBtn.addEventListener('click', function () {
+      var vid = getVid();
+      if (!vid || w.dataset.loading) return;
+      pvb.publishEvent('ask_someone_click', { variantId: vid, productId: pid });
+      if (!pvb.hasItem(vid)) {
+        var r = pvb.addItem(item());
+        if (!r || !r.ok) {
+          if (r && r.reason === 'full') w.dataset.full = 'true';
+          return updateState();
+        }
+        pvb.toast('Saved to My Wishlist', 'default');
+        updateState();
+      }
+      openShare(vid);
+    });
 
-    var form = document.querySelector('form[action*="/cart/add"]');
+    var form = getForm();
     if (form && !form.dataset.pvbBound) {
       form.dataset.pvbBound = 'true';
-      form.addEventListener('change', function () { updateState(); verify(); });
+      form.addEventListener('change', function () { size(); updateState(); verify(); if (checked[getVid()]) refresh(); });
     }
     window.addEventListener('popstate', function () { updateState(); verify(); });
-    window.addEventListener('pvb:removed', updateState);
-    window.addEventListener('pvb:saved', updateState);
+    window.addEventListener('pvb:removed', function () { updateState(); refresh(); });
+    window.addEventListener('pvb:saved', function () { updateState(); refresh(); });
+    window.addEventListener('pvb:lists-changed', function () { updateState(); refresh(); });
 
     updateState();
     verify();
@@ -131,7 +250,7 @@
           obs.disconnect();
         }
       }, { threshold: 0.5 });
-      obs.observe(w);
+      obs.observe(btn);
     }
   }
 
