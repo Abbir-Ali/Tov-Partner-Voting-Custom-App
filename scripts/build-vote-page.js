@@ -32,8 +32,8 @@ const RESULTS_SIZE_LIMIT = 29500; // was 29400; raised for the next-step line (T
 
 const WISHLIST_PAGE_DIR = join(ROOT, "app", "wishlist-page");
 const WISHLIST_DIST_DIR = join(WISHLIST_PAGE_DIR, "dist");
-const WISHLIST_JS_LIMIT = 24200; // page JS budget (H12c2)
-const WISHLIST_SIZE_LIMIT = 41100; // JS + CSS
+const WISHLIST_JS_LIMIT = 24100; // page JS budget (H12c2)
+const WISHLIST_SIZE_LIMIT = 41000; // JS + CSS
 // Lazy chunk (Select Variant popup + product view), served from /apps/board/wishlist/extra.js
 const WISHLIST_EXTRA_LIMIT = 16300;
 // Lazy chunk (public lists + share sheet), served from /apps/board/wishlist/share.js
@@ -41,7 +41,7 @@ const WISHLIST_SHARE_LIMIT = 4900;
 
 const MY_BOARDS_PAGE_DIR = join(ROOT, "app", "my-boards-page");
 const MY_BOARDS_DIST_DIR = join(MY_BOARDS_PAGE_DIR, "dist");
-const MY_BOARDS_SIZE_LIMIT = 14000; // JS + CSS (Abbir, 7 Dec)
+const MY_BOARDS_SIZE_LIMIT = 10500; // JS + CSS (Abbir, 7 Dec)
 
 // Escape for JS template string
 const escapeForTemplate = (str) =>

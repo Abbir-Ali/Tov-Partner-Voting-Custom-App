@@ -1,9 +1,9 @@
 import { authenticate } from "../shopify.server.js";
 import { getAdminClient } from "../services/admin-token.server.js";
-import { setFlag } from "../models/wishlist.server.js";
+import { setFlag, setUnpicked } from "../models/wishlist.server.js";
 import { checkWrite } from "../lib/rate-limit.server.js";
 import { log } from "../utils/log.server.js";
-import { isPlainObject } from "../lib/validation.shared.js";
+import { isPlainObject, ID_PATTERN } from "../lib/validation.shared.js";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 
@@ -12,6 +12,7 @@ function json(body, status = 200) {
 }
 
 // POST /apps/board/api/wishlist/flag  { flag: "intro" | "seen" }
+// or { flag: "unpicked" | "picked", variantIds: ["123..."] } (Select Variant state of saved pieces)
 export const action = async ({ request }) => {
   if (request.method !== "POST") {
     return json({ ok: false, error: "method_not_allowed" }, 405);
@@ -26,7 +27,7 @@ export const action = async ({ request }) => {
 
   let body;
   try {
-    body = JSON.parse((await request.text()).slice(0, 512));
+    body = JSON.parse((await request.text()).slice(0, 2048));
   } catch {
     return json({ ok: false, error: "invalid" }, 400);
   }
@@ -35,7 +36,15 @@ export const action = async ({ request }) => {
   }
   try {
     const admin = await getAdminClient(shop);
-    const res = await setFlag(admin, `gid://shopify/Customer/${customerId}`, body.flag);
+    const gid = `gid://shopify/Customer/${customerId}`;
+    let res;
+    if (body.flag === "unpicked" || body.flag === "picked") {
+      const ids = Array.isArray(body.variantIds) ? body.variantIds.map(String) : [];
+      if (!ids.length || ids.length > 50 || !ids.every((v) => ID_PATTERN.test(v))) return json({ ok: false, error: "invalid" }, 400);
+      res = await setUnpicked(admin, gid, ids, body.flag === "unpicked");
+    } else {
+      res = await setFlag(admin, gid, body.flag);
+    }
     if (!res || res.ok === false) return json({ ok: false, error: res?.error || "failed" }, 400);
     return json({ ok: true });
   } catch (err) {

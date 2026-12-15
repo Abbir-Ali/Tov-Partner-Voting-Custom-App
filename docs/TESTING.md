@@ -1654,3 +1654,9 @@ Docs: `docs/THEME-SETUP.md`. Needs `shopify app dev` for the real store; the fix
 
 ## T82e Count bubble
 - `node scripts/launch-check.mjs` (135): header count bubble has the same corner, size and font as the cart bubble (offsets measured from the cart link at runtime), keeps our colour; no cart bubble: top-right fallback. Screenshots `t82e-bubbles-d.png`, `t82e-bubbles-m.png`.
+
+## T83 Size cleanup, Select Variant on the server, sale price contrast
+- `node scripts/integrity-check.mjs` (11): new test sets the Select Variant flag on a saved piece, shows a second device reads it, clears it on confirm and on variant change, ignores unknown and Smart Save pieces, and keeps the count.
+- `node scripts/launch-check.mjs` (139): Quick View and sticky bar hearts now load from `pvb-hearts.js`.
+- Live: on a collection page, tap a card heart of a multi-variant piece (logged in, no swatch chosen), pick My Wishlist, open /apps/board/wishlist: the card shows Select Variant. Open the same page in another browser or after clearing site data: still Select Variant. Pick a variant in the popup: it becomes Add to Cart on every device. Guests keep the state in this browser; after login the first visit to the wishlist page moves it to the account and clears `pvb:unpicked`.
+- Sale price on the wishlist page: `--pvb-sale-price` #A85A60 (was #BB7A7E): 4.74:1 on #FEFBF6, 4.89:1 on white.

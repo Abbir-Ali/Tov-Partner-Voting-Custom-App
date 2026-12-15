@@ -820,17 +820,7 @@
       sendChannelEvent('email', currentShareData.boardId);
       showSentScreen(link);
     }));
-    // Copy message row (no chevron, has hint)
-    var copyRow = el('button', 'pvb-sh-row pvb-sh-row-copy', { type: 'button' });
-    copyRow.innerHTML = '<span class="pvb-sh-rowic">' + icon('copy', 18, 18, '#3F3D3E') + '</span>' +
-      '<span class="pvb-sh-rowlbl">Copy message</span>' +
-      '<span class="pvb-sh-rowhint">Paste anywhere</span>';
-    copyRow.addEventListener('click', function() {
-      var fullMsg = subject + '\n\n' + body;
-      copyText(fullMsg, copyRow.querySelector('.pvb-sh-rowhint'), 'Paste anywhere');
-      sendChannelEvent('copy', currentShareData.boardId);
-    });
-    channels.appendChild(copyRow);
+    channels.appendChild(makeCopyRow(subject, body));
 
     channels.dataset.visible = 'true';
   }
@@ -902,19 +892,7 @@
     // Buttons
     row.appendChild(makeMiniBtn('wa', '#25D366', '#FFFFFF', 'WhatsApp', function() { shareChannel('whatsapp', link); }));
     row.appendChild(makeMiniBtn('mail', '#FFFFFF', '#3F3D3E', 'Email', function() { showEmailStepForPerson(link); }));
-    var copyBtn = makeMiniBtn('link', '#FFFFFF', '#3F3D3E', 'Copy link', function() {
-      copyBtn.innerHTML = icon('check', 18, 18, '#FFFFFF');
-      copyBtn.style.background = '#485B59';
-      copyBtn.style.boxShadow = 'none';
-      sendChannelEvent('copy', currentShareData.boardId);
-      copyText(link.url, null, null);
-      setTimeout(function() {
-        copyBtn.innerHTML = icon('link', 18, 18, '#3F3D3E');
-        copyBtn.style.background = '#FFFFFF';
-        copyBtn.style.boxShadow = '';
-      }, 2000);
-    });
-    row.appendChild(copyBtn);
+    row.appendChild(makeCopyMini(link));
     if (navigator.share) row.appendChild(makeMiniBtn('more', '#FFFFFF', '#3F3D3E', 'More options', function() { shareNative(link); }));
     return row;
   }
@@ -936,19 +914,39 @@
     row.appendChild(textWrap);
     // Buttons
     row.appendChild(makeMiniBtn('wa', '#25D366', '#FFFFFF', 'WhatsApp', function() { shareChannel('whatsapp', link); }));
-    var copyBtn = makeMiniBtn('link', '#FFFFFF', '#3F3D3E', 'Copy link', function() {
-      copyBtn.innerHTML = icon('check', 18, 18, '#FFFFFF');
-      copyBtn.style.background = '#485B59';
+    row.appendChild(makeCopyMini(link));
+    if (navigator.share) row.appendChild(makeMiniBtn('more', '#FFFFFF', '#3F3D3E', 'More options', function() { shareNative(link); }));
+    return row;
+  }
+
+  // "Copy message" row (no chevron, has hint)
+  function makeCopyRow(subject, body) {
+    var row = el('button', 'pvb-sh-row pvb-sh-row-copy', { type: 'button' });
+    row.innerHTML = '<span class="pvb-sh-rowic">' + icon('copy', 18, 18, '#3F3D3E') + '</span>' +
+      '<span class="pvb-sh-rowlbl">Copy message</span>' +
+      '<span class="pvb-sh-rowhint">Paste anywhere</span>';
+    row.addEventListener('click', function() {
+      copyText(subject + '\n\n' + body, row.querySelector('.pvb-sh-rowhint'), 'Paste anywhere');
+      sendChannelEvent('copy', currentShareData.boardId);
+    });
+    return row;
+  }
+
+  // Copy-link mini button: shows a green check for two seconds
+  function makeCopyMini(link) {
+    var btn = makeMiniBtn('link', '#FFFFFF', '#3F3D3E', 'Copy link', function() {
+      btn.innerHTML = icon('check', 18, 18, '#FFFFFF');
+      btn.style.background = '#485B59';
+      btn.style.boxShadow = 'none';
       sendChannelEvent('copy', currentShareData.boardId);
       copyText(link.url, null, null);
       setTimeout(function() {
-        copyBtn.innerHTML = icon('link', 18, 18, '#3F3D3E');
-        copyBtn.style.background = '#FFFFFF';
+        btn.innerHTML = icon('link', 18, 18, '#3F3D3E');
+        btn.style.background = '#FFFFFF';
+        btn.style.boxShadow = '';
       }, 2000);
     });
-    row.appendChild(copyBtn);
-    if (navigator.share) row.appendChild(makeMiniBtn('more', '#FFFFFF', '#3F3D3E', 'More options', function() { shareNative(link); }));
-    return row;
+    return btn;
   }
 
   function makeMiniBtn(iconId, bg, color, label, onClick) {
@@ -993,16 +991,7 @@
       sendChannelEvent('email', currentShareData.boardId);
       showSentScreen(link);
     }));
-    var copyRow = el('button', 'pvb-sh-row pvb-sh-row-copy', { type: 'button' });
-    copyRow.innerHTML = '<span class="pvb-sh-rowic">' + icon('copy', 18, 18, '#3F3D3E') + '</span>' +
-      '<span class="pvb-sh-rowlbl">Copy message</span>' +
-      '<span class="pvb-sh-rowhint">Paste anywhere</span>';
-    copyRow.addEventListener('click', function() {
-      var fullMsg = subject + '\n\n' + body;
-      copyText(fullMsg, copyRow.querySelector('.pvb-sh-rowhint'), 'Paste anywhere');
-      sendChannelEvent('copy', currentShareData.boardId);
-    });
-    channels.appendChild(copyRow);
+    channels.appendChild(makeCopyRow(subject, body));
 
     channels.dataset.visible = 'true';
   }

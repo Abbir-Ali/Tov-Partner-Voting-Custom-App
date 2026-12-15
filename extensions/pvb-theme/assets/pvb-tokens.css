@@ -8,7 +8,7 @@
   --pvb-accent-tint:#F9E1E1;--pvb-on-accent-tint:#62222D;
   --pvb-bg:#FEFBF6;--pvb-surface:#FAFAFA;--pvb-surface-low:#F6F6F6;--pvb-surface-high:#FFFFFF;
   --pvb-text:#3F3D3E;--pvb-text-2:#5A5758;--pvb-text-muted:#767374;--pvb-divider:#E8E8E8;
-  --pvb-border-strong:#BBBBBB;--pvb-brand-pink:#F9D2D2;--pvb-sale:#CC3A00;
+  --pvb-border-strong:#BBBBBB;--pvb-brand-pink:#F9D2D2;--pvb-sale:#CC3A00;--pvb-sale-price:#A85A60;
   --pvb-love:#1F6B4E;--pvb-love-tint:#E3F2EC;--pvb-love-on-tint:#134733;
   --pvb-maybe:#8A611C;--pvb-maybe-tint:#F7EEDB;--pvb-maybe-on-tint:#5E400E;
   --pvb-not-for-us:#8C4A4A;--pvb-not-for-us-tint:#F5E4E4;--pvb-not-for-us-on-tint:#612E2E;
@@ -66,7 +66,7 @@
   --pvb-accent-tint:#5A2414;--pvb-on-accent-tint:#FFDBD1;
   --pvb-bg:#161312;--pvb-surface:#221D1C;--pvb-surface-low:#1D1918;--pvb-surface-high:#302A28;
   --pvb-text:#F2ECE9;--pvb-text-2:#CBBFB9;--pvb-text-muted:#9C8E89;--pvb-divider:#3D3532;
-  --pvb-border-strong:#5C5350;--pvb-brand-pink:#5A2F33;--pvb-sale:#FF8A5C;
+  --pvb-border-strong:#5C5350;--pvb-brand-pink:#5A2F33;--pvb-sale:#FF8A5C;--pvb-sale-price:#D9959A;
   --pvb-love-tint:#19382C;--pvb-love-on-tint:#9CE0C4;
   --pvb-maybe-tint:#3B2E17;--pvb-maybe-on-tint:#F2CFA0;
   --pvb-not-for-us-tint:#3D2424;--pvb-not-for-us-on-tint:#F0B6B6;
@@ -90,7 +90,7 @@
   --pvb-accent-tint:#5A2414;--pvb-on-accent-tint:#FFDBD1;
   --pvb-bg:#161312;--pvb-surface:#221D1C;--pvb-surface-low:#1D1918;--pvb-surface-high:#302A28;
   --pvb-text:#F2ECE9;--pvb-text-2:#CBBFB9;--pvb-text-muted:#9C8E89;--pvb-divider:#3D3532;
-  --pvb-border-strong:#5C5350;--pvb-brand-pink:#5A2F33;--pvb-sale:#FF8A5C;
+  --pvb-border-strong:#5C5350;--pvb-brand-pink:#5A2F33;--pvb-sale:#FF8A5C;--pvb-sale-price:#D9959A;
   --pvb-love-tint:#19382C;--pvb-love-on-tint:#9CE0C4;
   --pvb-maybe-tint:#3B2E17;--pvb-maybe-on-tint:#F2CFA0;
   --pvb-not-for-us-tint:#3D2424;--pvb-not-for-us-on-tint:#F0B6B6;

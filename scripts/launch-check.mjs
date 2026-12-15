@@ -41,7 +41,7 @@ function fixture({ mount = true, cfg = {}, floating = "auto", page = false } = {
 <div class="pvb-drawer" data-pvb-drawer data-floating="${floating}"><button type="button" class="pvb-pill"><span class="pvb-pill-label">Your Wishlist</span><span class="pvb-pill-badge">0</span></button></div>
 <script type="application/json" id="pvb-wishlist-data">${JSON.stringify(data)}</script>
 <script type="application/json" id="pvb-wishlist-items">[]</script>
-<div id="pvb-assets" hidden data-button="https://fx.test/a/pvb-button.js" data-launch-ui="https://fx.test/a/pvb-launch-ui.js" data-share="https://fx.test/a/none.js"></div>
+<div id="pvb-assets" hidden data-button="https://fx.test/a/pvb-button.js" data-hearts="https://fx.test/a/pvb-hearts.js" data-launch-ui="https://fx.test/a/pvb-launch-ui.js" data-share="https://fx.test/a/none.js"></div>
 <script>
   window.__events = []; window.__req = [];
   window.Shopify = { routes: { root: "/" }, analytics: { publish: function (n) { window.__events.push(n); } } };

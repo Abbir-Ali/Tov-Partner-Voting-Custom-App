@@ -7,7 +7,7 @@
  * Usage: node scripts/integrity-check.mjs
  */
 import {
-  getWishlist, addItem, removeItem, mergeItems, createList, editWishlist, deleteList, removeEverywhere,
+  getWishlist, addItem, removeItem, mergeItems, createList, editWishlist, deleteList, removeEverywhere, setUnpicked, changeVariant,
 } from "../app/models/wishlist.server.js";
 
 const CID = "gid://shopify/Customer/1";
@@ -179,6 +179,44 @@ await test("deleteList with several pieces and removeEverywhere across lists pas
   const d = await deleteList(admin, CID, lid);
   assert(d.ok && total(admin.peek()) === 2, "deleteList ok: " + JSON.stringify(d));
   assert(c.ok, "list created");
+});
+
+await test("Select Variant flag: set from a card save, cleared by picking, same on a second device", async () => {
+  const admin = await seeded(10);
+  await addItem(admin, CID, item(60));
+  const r = await setUnpicked(admin, CID, ["46700000060"], true);
+  assert(r.ok, "flag set ok");
+  // A second device reads the same stored list
+  let wl = await getWishlist(admin, CID);
+  const flagged = (w, n) => w.lists.some((l) => l.items.some((i) => i.variantId === String(46700000000 + n) && i.u === 1));
+  assert(flagged(wl, 60) && total(wl) === 11, "flag is stored on the item, no piece lost");
+  // A flag for a piece that is not saved changes nothing
+  await setUnpicked(admin, CID, ["46799999999"], true);
+  assert(total(admin.peek()) === 11, "unknown variant adds nothing");
+  // Confirming the same variant clears the flag
+  await setUnpicked(admin, CID, ["46700000060"], false);
+  assert(!flagged(admin.peek(), 60), "confirm clears the flag");
+  // Changing the variant drops the flag too
+  await setUnpicked(admin, CID, ["46700000060"], true);
+  const c = await changeVariant(admin, CID, "default", "46700000060", "46700000061", "86000000060");
+  assert(c.ok, "change ok");
+  wl = admin.peek();
+  assert(inList(wl, "default", 61) && !flagged(wl, 61) && !wl.lists.some((l) => l.items.some((i) => i.u)), "new variant has no flag");
+  assert(total(wl) === 11, "count unchanged after variant change");
+  // Moving a flagged piece to another list keeps the flag
+  await setUnpicked(admin, CID, ["46700000062"], true).catch(() => {});
+  await addItem(admin, CID, item(62));
+  await setUnpicked(admin, CID, ["46700000062"], true);
+  const mv = await createList(admin, CID, "Move");
+  const lid2 = admin.peek().lists.find((l) => l.name === "Move").id;
+  await addItem(admin, CID, item(62), lid2);
+  await removeItem(admin, CID, "46700000062", "default");
+  assert(inList(admin.peek(), lid2, 62) && admin.peek().lists.find((l) => l.id === lid2).items[0].u === 1, "moved piece keeps the flag " + JSON.stringify(mv));
+  // Smart Save pieces are never flagged
+  await addItem(admin, CID, item(70, "smart"));
+  await setUnpicked(admin, CID, ["46700000070"], true);
+  assert(!flagged(admin.peek(), 70), "smart piece is not flagged");
+  agree(admin.peek(), "after flag steps");
 });
 
 console.log(`\n${pass} passed, ${fail} failed`);
