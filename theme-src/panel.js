@@ -38,7 +38,6 @@
   var cartJsonUrl = drawer.dataset.cartJsonUrl || '/cart.js';
   var cartUrl = drawer.dataset.cartUrl || '/cart';
   var shareAssetUrl = drawer.dataset.shareAssetUrl || '';
-  var shareLabel = drawer.dataset.shareLabel || 'Get a Second Opinion';
 
   var lastFocused = null;
   var currentPrices = {};
@@ -362,7 +361,7 @@
     shareLoading = true;
     if (shareBtn) {
       shareBtn.disabled = true;
-      shareBtn.textContent = 'Loading...';
+      shareBtn.setAttribute('aria-busy', 'true');
     }
 
     var script = document.createElement('script');
@@ -372,7 +371,7 @@
       shareLoaded = true;
       if (shareBtn) {
         shareBtn.disabled = false;
-        shareBtn.textContent = shareLabel;
+        shareBtn.removeAttribute('aria-busy');
       }
       pvb.dispatchEvent('pvb:share-request', {});
     };
@@ -380,7 +379,7 @@
       shareLoading = false;
       if (shareBtn) {
         shareBtn.disabled = false;
-        shareBtn.textContent = shareLabel;
+        shareBtn.removeAttribute('aria-busy');
       }
       if (shareError) {
         shareError.textContent = 'Something went wrong. Try again in a moment.';

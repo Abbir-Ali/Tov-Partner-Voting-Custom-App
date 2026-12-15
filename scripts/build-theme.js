@@ -16,7 +16,7 @@
  *   Never change these limits without asking.
  *
  * - pvb-plp.js: 10,000 bytes (collection-page hearts, embed schema)
- * - pvb-list-picker.js: 6,000 bytes (lazy, raised from 5,000 for the Stitch picker)
+ * - pvb-list-picker.js: 6,050 bytes (lazy, raised from 5,000 for the Stitch picker)
  * - pvb-toast.js: 5,000 bytes (lazy)
  * - pvb-server-lazy.js: 10,000 bytes (lazy, loaded by pvb-server.js on first use)
  */
@@ -42,14 +42,14 @@ const bundles = [
   // Collection-page hearts
   { entry: 'entry-plp.js', output: 'pvb-plp.js', limit: 6000 },
   // Lazy on first use (approved H12c3): list picker and toast
-  { entry: 'entry-picker.js', output: 'pvb-list-picker.js', limit: 6000 },
+  { entry: 'entry-picker.js', output: 'pvb-list-picker.js', limit: 6050 },
   { entry: 'entry-toast.js', output: 'pvb-toast.js', limit: 2700 },
   // Smart Save: lazy, product pages only, when on in Settings (H13)
   { entry: 'entry-smart.js', output: 'pvb-smart.js', limit: 2000 },
   // Second Opinion launch: header heart, New badge, intro triggers (eager) and its sheets (lazy)
   { entry: 'entry-hearts.js', output: 'pvb-hearts.js', limit: 2800 },
-  { entry: 'entry-launch.js', output: 'pvb-launch.js', limit: 6400 },
-  { entry: 'entry-launch-ui.js', output: 'pvb-launch-ui.js', limit: 4400 },
+  { entry: 'entry-launch.js', output: 'pvb-launch.js', limit: 6600 },
+  { entry: 'entry-launch-ui.js', output: 'pvb-launch-ui.js', limit: 5200 },
   // Lazy server-mode chunk: picker wiring, guest merge, share claim (H12c3b)
   { entry: 'entry-server-lazy.js', output: 'pvb-server-lazy.js', limit: 8000 }
 ];

@@ -33,6 +33,7 @@ import {
 import { fetchVariants, fetchBoardVariants } from "../services/products.server.js";
 import { VOTE_JS, VOTE_CSS } from "../vote-page/dist/vote-assets.server.js";
 import { RESULTS_JS, RESULTS_CSS } from "../results-page/dist/results-assets.server.js";
+import { wlShell, mbShell } from "../shared/skeleton.js";
 import { WISHLIST_JS, WISHLIST_CSS } from "../wishlist-page/dist/wishlist-assets.server.js";
 import { WISHLIST_EXTRA_JS, WISHLIST_EXTRA_VERSION } from "../wishlist-page/dist/wishlist-extra-assets.server.js";
 import { WISHLIST_SHARE_JS, WISHLIST_SHARE_VERSION } from "../wishlist-page/dist/wishlist-share-assets.server.js";
@@ -454,6 +455,12 @@ ${VOTE_CSS}
 async function buildWishlistPage({ url, admin, shopName, maxLists, browse }) {
   const customerId = url.searchParams.get("logged_in_customer_id") || "";
   let lists = [];
+  // Second Opinion status for the header button (newest 3 boards, first names only), read in parallel. Null means unknown.
+  const soP = customerId && admin
+    ? listCustomerBoards({ admin, customerId, pathPrefix: url.searchParams.get("path_prefix") || "/apps/board", limit: 3, withVotes: true })
+      .then(({ boards }) => boards.map((b) => ({ vs: b.vs.map((v) => ({ ...v, t: b.itemCount })), at: b.sharedAt })))
+      .catch((err) => { log.error("proxy.wishlist_status", { code: err.code || "unknown" }); return null; })
+    : Promise.resolve(null);
   if (customerId && admin) {
     try {
       const wishlist = await getWishlist(admin, `gid://shopify/Customer/${customerId}`);
@@ -484,6 +491,8 @@ async function buildWishlistPage({ url, admin, shopName, maxLists, browse }) {
     lists = [{ id: "default", name: "My Wishlist", items: [] }];
   }
 
+  const so = await soP;
+
   // Cards for the newest 24 pieces of the open list (or collage images for the home) ride in the page (no extra round trip).
   // Priced without a country (shop base price); the page refreshes only when the shopper currency differs from the shop currency.
   // The home (2+ lists, no ?list=) needs only the collage images: newest 6 pieces per list, one query.
@@ -504,11 +513,11 @@ async function buildWishlistPage({ url, admin, shopName, maxLists, browse }) {
     }
   }
 
-  const dataBase64 = encodeDataAsBase64({ loggedIn: !!customerId, shopName, lists, cards, img, maxLists, browse, extraV: WISHLIST_EXTRA_VERSION, shareV: WISHLIST_SHARE_VERSION });
+  const dataBase64 = encodeDataAsBase64({ loggedIn: !!customerId, shopName, lists, cards, img, so, maxLists, browse, extraV: WISHLIST_EXTRA_VERSION, shareV: WISHLIST_SHARE_VERSION });
 
   return `<meta name="robots" content="noindex,nofollow">
 {% raw %}<style>${WISHLIST_CSS}</style>{% endraw %}
-<div class="pvb-wl" data-first-name="{{ customer.first_name | escape }}" data-shop="{{ shop.name | escape }}" data-country="{{ localization.country.iso_code | escape }}" data-multi="{% if cart.currency.iso_code != shop.currency %}1{% endif %}"><p>Loading your wishlist…</p></div>
+<div class="pvb-wl" data-first-name="{{ customer.first_name | escape }}" data-shop="{{ shop.name | escape }}" data-country="{{ localization.country.iso_code | escape }}" data-multi="{% if cart.currency.iso_code != shop.currency %}1{% endif %}">${wlShell(lists.length > 1 && !url.searchParams.get("list"))}</div>
 <script type="application/json" id="pvb-wl-data" data-encoding="base64">${dataBase64}</script>
 {% raw %}<script>${WISHLIST_JS}</script>{% endraw %}`;
 }
@@ -537,7 +546,7 @@ async function buildMyBoardsPage({ url, admin, shop, browse }) {
   return `<meta name="robots" content="noindex,nofollow">
 {% raw %}<style>${MYBOARDS_CSS}</style>{% endraw %}
 ${AVATAR_SPRITE}
-<div class="pvb-mb" data-shop="{{ shop.name | escape }}"><p>Loading your Second Opinions…</p></div>
+<div class="pvb-mb" data-shop="{{ shop.name | escape }}">${mbShell()}</div>
 <script type="application/json" id="pvb-mb-data" data-encoding="base64">${dataBase64}</script>
 {% raw %}<script>${MYBOARDS_JS}</script>{% endraw %}`;
 }

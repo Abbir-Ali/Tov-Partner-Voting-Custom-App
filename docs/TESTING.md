@@ -1660,3 +1660,8 @@ Docs: `docs/THEME-SETUP.md`. Needs `shopify app dev` for the real store; the fix
 - `node scripts/launch-check.mjs` (139): Quick View and sticky bar hearts now load from `pvb-hearts.js`.
 - Live: on a collection page, tap a card heart of a multi-variant piece (logged in, no swatch chosen), pick My Wishlist, open /apps/board/wishlist: the card shows Select Variant. Open the same page in another browser or after clearing site data: still Select Variant. Pick a variant in the popup: it becomes Add to Cart on every device. Guests keep the state in this browser; after login the first visit to the wishlist page moves it to the account and clears `pvb:unpicked`.
 - Sale price on the wishlist page: `--pvb-sale-price` #A85A60 (was #BB7A7E): 4.74:1 on #FEFBF6, 4.89:1 on white.
+
+## T83b UI fixes, How It Works card, Second Opinions button
+- `node scripts/launch-check.mjs` (149): header count bubble matches the cart bubble font weight; labels 9, 16, 128, 99+ stay inside the heart box, clear the cart icon and form a pill; How It Works shows the Alex card with 5 tiles.
+- `node scripts/my-boards-page-check.mjs` (15): default `listCustomerBoards` shape unchanged (`vs` only with `withVotes`).
+- Live (logged in, /apps/board/wishlist): header button shows one of three states: none sent (dashed, "Get a Second Opinion", opens share), sent (initial avatars, "Waiting for Sam"), votes in ("Alex voted 3 of 5"). Move to List is one outlined pill on every card. Open a piece: arrows are round, hidden for one image; thumbnails are a left rail on desktop (no arrows), a row on mobile; a Saved for You piece says "Saved for You". Throttle the network: wishlist, piece view, My Second Opinions and the picker show skeletons, never "Loading".

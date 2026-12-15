@@ -12,7 +12,8 @@
     share: S + '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>',
     vote: S + '<path d="M12 20l-1-.9C6.6 15.2 4 12.8 4 9.8 4 7.7 5.7 6 7.800 6c1.8 0 3.3 1.100 4.200 2.400"/><path d="M15 15.500l2.200 2.200 4-4.400"/></svg>',
     cart: S + '<path d="M3 4h2.500l2 11h10.500l2-8H7"/><circle cx="9.500" cy="19.500" r="1.300"/><circle cx="17" cy="19.500" r="1.300"/></svg>',
-    x: S + '<path d="M6 6l12 12M18 6L6 18"/></svg>'
+    x: S + '<path d="M6 6l12 12M18 6L6 18"/></svg>',
+    heart: S + '<path d="M12 20s-7-4.400-7-10a4 4 0 0 1 7-2.600A4 4 0 0 1 19 10c0 5.600-7 10-7 10z"/></svg>'
   };
   var STEPS = [
     ['share', 'Share Your Wishlist', 'Send a private link to someone you trust.'],
@@ -56,7 +57,7 @@
     if (extra) box.appendChild(extra);
     var row = el('div', 'pvb-so-row');
     buttons.forEach(function (b) {
-      var n = el('button', 'pvb-ui-btn ' + (b.primary ? 'pvb-ui-btn--primary' : 'pvb-ui-btn--glass'), b.label);
+      var n = el('button', b.quiet ? 'pvb-so-q' : 'pvb-ui-btn ' + (b.primary ? 'pvb-ui-btn--primary' : 'pvb-ui-btn--glass'), b.label);
       n.type = 'button';
       n.addEventListener('click', function () { close(b.fn); });
       row.appendChild(n);
@@ -102,13 +103,29 @@
     ], null, function () { api.mark('intro'); api.ev('intro_dismiss'); });
   }
 
+  // Sample result card: Alex voted 3 of 5. Thumbnails are the shopper's own first pieces when known.
+  function example(pvb) {
+    var cards = {};
+    try { cards = JSON.parse(sessionStorage.getItem('pvb:cards:v1') || '{}').cards || {}; } catch (e) { /* placeholders */ }
+    var items = pvb.getShownItems().slice(0, 5);
+    var tiles = '';
+    for (var i = 0; i < 5; i++) {
+      var c = items[i] && cards[pvb.toNumericId(items[i].variantId)];
+      var u = c && c.i ? pvb.safeImageUrl((String(c.i).indexOf('//') === 0 ? 'https:' : '') + c.i) : '';
+      tiles += '<span class="pvb-so-tl' + (i > 2 ? ' is-fade' : '') + '">' + (u ? '<img alt="" src="' + pvb.escapeHtml(u + (u.indexOf('?') > -1 ? '&' : '?') + 'width=120') + '">' : '') +
+        (i < 3 ? '<i>' + ICON.heart + '</i>' : '') + '</span>';
+    }
+    return el('div', 'pvb-so-ex', '<div class="pvb-so-nt"><span class="pvb-so-av">A</span><span class="pvb-so-nm"><b>Alex</b> voted on your wishlist</span>' +
+      '<span class="pvb-so-sc"><b>3 of 5</b><span>loved</span></span></div><div class="pvb-so-tls">' + tiles + '</div>' +
+      '<p class="pvb-so-ok">' + ICON.cart + 'Cart ready with the 3 loved pieces</p>');
+  }
+
   function how(api) {
     api.ev('howitworks_open');
-    var ex = el('p', 'pvb-so-ex', '<b>For example:</b> Alex loved 3 of 5. Your cart is ready.');
     sheet('How It Works', 'Second Opinion is part of your wishlist.', [
-      { label: 'Close', fn: function () {} },
+      { label: 'Close', quiet: true, fn: function () {} },
       { label: 'Get a Second Opinion', primary: true, fn: function () { api.startShare(); } }
-    ], ex, function () {});
+    ], example(api.pvb), function () {});
   }
 
   // Small card above the save note
