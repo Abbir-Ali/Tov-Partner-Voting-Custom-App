@@ -436,6 +436,10 @@ export default function Index() {
               {completedCount} of {steps.length} done
             </span>
           </div>
+          <p className="pvb-setup-text-help" style={{ margin: "0 0 8px" }}>
+            Installing on a theme? <Link to="/app/help#theme-setup">Theme Setup</Link> shows
+            where each snippet goes.
+          </p>
           <div className="pvb-setup-steps">
             {steps.map((step) => (
               <div key={step.key} className="pvb-setup-step">

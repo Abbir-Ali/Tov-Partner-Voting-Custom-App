@@ -1642,3 +1642,8 @@ Docs: `docs/THEME-SETUP.md`. Needs `shopify app dev` for the real store; the fix
 - Script: `node scripts/overlay-check.mjs` (10 tests, Playwright, mocked API): a confirmed overlay add older than the page's server read is dropped when the server does not have it (and kept when fresh or when the server has it); same for removes; Smart Save Undo deletes from Saved for You after confirm and when it lands while the add is in flight; a later hand remove uses the default list.
 - `node scripts/launch-check.mjs` now also checks the header badge: small bubble inside the icon box, bottom-right, 99+ cap (screenshots `t82b-header-badge-*.png`).
 - Old block defaults ("Your Board", "Saved pieces", "My Boards") saved in the theme editor are shown as "Your Wishlist", "TOV Wishlist", "My Second Opinions" (board-drawer.liquid). Live: reload any page; the drawer eyebrow and title must read the new copy.
+
+## T82c TOV theme support
+- `node scripts/launch-check.mjs` (102): adds three header mounts (hidden main, visible condensed, hidden mobile; counts in sync, own cart icon copied, click opens the drawer) and the TOV product page (theme mount beside the buy button, 54px, Swym placeholder hidden, mount visible).
+- Admin: Help > Theme Setup (one card per mount with Copy); Home setup card links to it. Text lives in `app/models/theme-setup.shared.js`; `node scripts/theme-setup-docs.mjs` writes docs/THEME-SETUP.md, `--check` verifies it is in sync.
+- Live (TOV theme on the dev store): header heart visible in the condensed header and no Swym link; PDP heart beside PREORDER, Swym placeholder gone.
