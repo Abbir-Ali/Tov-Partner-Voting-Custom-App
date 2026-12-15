@@ -261,6 +261,44 @@ for (const [k, size] of Object.entries(sizes)) {
   }
 }
 
+// TOV header-v2: three headers (main hidden, condensed visible, mobile hidden), one count
+{
+  const multi = fixture({ mount: false }).replace("<main", `<div id="h2-main" style="display:none"><div class="header-v2__icons"><div data-pvb-header-heart></div><a href="/cart"><svg viewBox="0 0 24 24" width="24" height="24"><path d="M3 4h18"/></svg></a></div></div>
+<div class="header-v2-condensed" style="background:#000;color:#fff;display:flex;justify-content:flex-end;padding:8px"><div data-pvb-header-heart></div><a href="/cart" style="color:#fff;display:flex;width:44px;height:44px;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor"><path d="M3 4h18l-2 12H5z"/></svg></a></div>
+<div id="h2-mobile" style="display:none"><div data-pvb-header-heart></div></div><main`);
+  const { ctx, page } = await open(browser, sizes.d, multi);
+  await save(page, 1); await save(page, 2); await save(page, 3);
+  ok((await page.locator(".pvb-hh").count()) === 3, "heart rendered in every header mount");
+  ok((await page.locator(".pvb-hh-n").evaluateAll((n) => n.map((x) => x.textContent).join(","))) === "3,3,3", "counts in sync across headers");
+  const vis = await page.evaluate(() => { const b = document.querySelector(".header-v2-condensed .pvb-hh"); return { w: getComputedStyle(b.firstChild).width, c: getComputedStyle(b).color }; });
+  ok(vis.w === "26px" && vis.c === "rgb(255, 255, 255)", "visible header heart copies its own cart icon (" + vis.w + ")");
+  await page.click(".header-v2-condensed .pvb-hh");
+  ok(await page.evaluate(() => window.__opened === 1), "condensed header heart opens the drawer");
+  await ctx.close();
+}
+
+// TOV PDP: no app block, product data from the embed, theme mount beside the buy button
+for (const [k, size] of Object.entries(sizes)) {
+  const pdp = fixture({ mount: false }).replace("<main", `<main data-pdp`).replace("</main>", `
+  <div class="swym-pdp-btn"><product-form class="product-form"><form action="/cart/add"><input type="hidden" name="id" value="777"><button type="submit" name="add" style="height:54px;width:100%;border-radius:40px">Preorder</button></form></product-form>
+  <div class="pvb-pdp-heart" data-pvb-heart></div>
+  <div class="swym-wishlist-button-bar"><button>old heart</button></div></div>
+  <div class="pvb-save-button" data-pvb-save-button data-product-id="55" data-product-handle="sofa" data-product-title="Sofa"></div></main>`)
+    .replace("</body>", `<script src="https://fx.test/a/pvb-button.js"></script></body>`);
+  const { ctx, page } = await open(browser, size, pdp);
+  await page.waitForSelector(".pvb-pdp-btn");
+  const r = await page.evaluate(() => {
+    const b = document.querySelector(".pvb-pdp-btn").getBoundingClientRect(), a = document.querySelector("button[name=add]").getBoundingClientRect();
+    return { hh: b.height, ah: a.height, same: Math.abs(b.top - a.top) < 2, row: document.querySelector(".swym-pdp-btn").classList.contains("pvb-pdp-row"), swym: getComputedStyle(document.querySelector(".swym-wishlist-button-bar")).display, mount: getComputedStyle(document.querySelector("[data-pvb-heart]")).display };
+  });
+  ok(r.hh === 54 && r.ah === 54, k + " PDP heart is as tall as the buy button");
+  ok(r.row && r.same, k + " PDP heart sits beside the buy button");
+  ok(r.swym === "none", k + " Swym placeholder hidden when ours mounts");
+  ok(r.mount === "flex", k + " mount is visible");
+  if (k === "d") await page.screenshot({ path: join(SHOTS, "t82c-pdp-heart-1440.png") });
+  await ctx.close();
+}
+
 await browser.close();
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

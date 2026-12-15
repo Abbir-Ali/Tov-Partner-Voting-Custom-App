@@ -1,5 +1,11 @@
 import { boundary } from "@shopify/shopify-app-react-router/server";
+import { useState } from "react";
 import { authenticate } from "../shopify.server";
+import {
+  THEME_SETUP_INTRO,
+  THEME_SETUP_MOUNTS,
+  TOV_LIVE_NOTE,
+} from "../models/theme-setup.shared.js";
 
 export const loader = async ({ request }) => {
   await authenticate.admin(request);
@@ -63,6 +69,31 @@ const TESTING_TIPS = [
   },
 ];
 
+// Text with `code` spans
+// eslint-disable-next-line react/prop-types
+function Rich({ text }) {
+  return text.split("`").map((part, i) => (i % 2 ? <code key={i}>{part}</code> : part));
+}
+
+// eslint-disable-next-line react/prop-types
+function CopyButton({ text }) {
+  const [done, setDone] = useState(false);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setDone(true);
+      setTimeout(() => setDone(false), 1500);
+    } catch {
+      // Clipboard blocked: the snippet is selectable above
+    }
+  };
+  return (
+    <s-button variant="secondary" onClick={copy}>
+      {done ? "Copied" : "Copy"}
+    </s-button>
+  );
+}
+
 export default function HelpPage() {
   return (
     <s-page heading="Help">
@@ -80,6 +111,10 @@ export default function HelpPage() {
         .pvb-tip h4 { font-size: 14px; font-weight: 600; margin: 0 0 4px; color: #202223; }
         .pvb-tip p { font-size: 13px; color: #6d7175; margin: 0; line-height: 1.5; }
         .pvb-tip code { background: #f6f6f7; padding: 2px 6px; border-radius: 4px; font-size: 12px; }
+        .pvb-mount-code { background: #f6f6f7; border-radius: 6px; padding: 10px 12px; font-size: 12px; white-space: pre-wrap; margin: 0 0 10px; user-select: all; }
+        .pvb-mount dl { margin: 12px 0 0; font-size: 13px; color: #6d7175; line-height: 1.5; }
+        .pvb-mount dt { font-weight: 600; color: #202223; margin-top: 8px; }
+        .pvb-mount dd { margin: 0; }
         .pvb-contact { text-align: center; padding: 24px; }
         .pvb-contact p { font-size: 14px; color: #6d7175; margin: 0; }
         .pvb-contact strong { color: #202223; }
@@ -107,6 +142,33 @@ export default function HelpPage() {
               <p>{tip.description}</p>
             </div>
           ))}
+        </div>
+
+        <div className="pvb-help-card" id="theme-setup">
+          <h3>Theme Setup</h3>
+          <p className="pvb-tip-intro" style={{ fontSize: 13, color: "#6d7175", margin: "0 0 16px" }}>
+            {THEME_SETUP_INTRO}
+          </p>
+          {THEME_SETUP_MOUNTS.map((m) => (
+            <div key={m.id} className="pvb-tip pvb-mount" id={`mount-${m.id}`}>
+              <h4>{m.title}</h4>
+              <p><Rich text={m.does} /></p>
+              <pre className="pvb-mount-code">{m.snippet}</pre>
+              <CopyButton text={m.snippet} />
+              <dl>
+                <dt>File</dt><dd><Rich text={m.file} /></dd>
+                <dt>Where</dt><dd><Rich text={m.where} /></dd>
+                <dt>If it is missing</dt><dd><Rich text={m.missing} /></dd>
+                <dt>How to check</dt><dd><Rich text={m.check} /></dd>
+              </dl>
+            </div>
+          ))}
+          <div className="pvb-tip pvb-mount" id="mount-tov-live">
+            <h4>{TOV_LIVE_NOTE.title}</h4>
+            {TOV_LIVE_NOTE.lines.map((l) => (
+              <p key={l} style={{ marginBottom: 6 }}><Rich text={l} /></p>
+            ))}
+          </div>
         </div>
 
         <div className="pvb-help-card">

@@ -77,6 +77,11 @@
       line.classList.add('pvb-pdp-line--row');
       fullMsg.classList.add('pvb-pdp-line--row');
       w.dataset.themed = 'true';
+      // A theme can hide an empty mount; ours has content now. Its own placeholder heart goes away.
+      mount.hidden = false;
+      mount.style.display = 'flex';
+      var olds = mount.parentNode.querySelectorAll('.swym-wishlist-button-bar');
+      for (var oi = 0; oi < olds.length; oi++) olds[oi].style.display = 'none';
       // Row class from the theme; added here only when the parent is the cart form's wrapper
       if (mount.parentNode.contains(getForm())) mount.parentNode.classList.add('pvb-pdp-row');
     } else {

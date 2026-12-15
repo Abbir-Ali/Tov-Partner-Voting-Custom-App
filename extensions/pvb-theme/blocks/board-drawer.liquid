@@ -14,6 +14,33 @@
   {% comment %} Load core.js externally (schema JS can't import it) {% endcomment %}
   <script src="{{ 'pvb-core.js' | asset_url }}" defer></script>
   <script src="{{ 'pvb-launch.js' | asset_url }}" defer></script>
+  {% comment %}
+    Product page without the "Save to Wishlist" block: the embed carries the product data so a
+    theme mount (<div data-pvb-heart>) still gets its heart. With the block present, the block's
+    own element comes first in the page and wins.
+  {% endcomment %}
+  {% if template.name == 'product' and product and product.gift_card? == false %}
+    {% assign pvb_excluded = false %}
+    {% if config_raw.excludeTag != blank %}
+      {% assign pvb_ex_tag = config_raw.excludeTag | downcase %}
+      {% for tag in product.tags %}
+        {% assign pvb_tag = tag | downcase %}
+        {% if pvb_tag == pvb_ex_tag %}{% assign pvb_excluded = true %}{% break %}{% endif %}
+      {% endfor %}
+    {% endif %}
+    <script src="{{ 'pvb-button.js' | asset_url }}" defer></script>
+    <div
+      class="pvb-save-button"
+      data-pvb-save-button
+      {% if customer %}data-loading="true"{% endif %}
+      data-product-id="{{ product.id }}"
+      data-product-handle="{{ product.handle | escape }}"
+      data-product-title="{{ product.title | escape }}"
+      data-max-items="{{ config_raw.maxItemsPerBoard }}"
+      {% if pvb_excluded %}data-pvb-excluded="1"{% endif %}
+      {% if config_raw.smartSaveEnabled %}data-smart="{{ config_raw.smartSaveThreshold | default: 3 }}"{% endif %}
+    ></div>
+  {% endif %}
   {% comment %} Wishlist data for logged-in customers (site-wide) {% endcomment %}
   {% render 'pvb-wishlist-data', config_raw: config_raw %}
   <div

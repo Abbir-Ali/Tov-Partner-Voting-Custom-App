@@ -46,35 +46,47 @@
     }
     function ev(name, data) { pvb.publishEvent('second_opinion_' + name, data); }
 
-    // ---- Header heart ----
-    var mount = document.querySelector('[data-pvb-header-heart]');
-    if (mount) {
-      var btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'pvb-hh header__icon';
-      btn.setAttribute('aria-haspopup', 'dialog');
-      btn.innerHTML = HEART + '<span class="pvb-hh-n" hidden></span>';
-      mount.appendChild(btn);
+    // ---- Header hearts (a theme may have several headers: main, sticky, mobile) ----
+    var mounts = document.querySelectorAll('[data-pvb-header-heart]');
+    if (mounts.length) {
+      var hearts = [];
       if (drawer) drawer.setAttribute('data-pvb-hh', '1');
-      // Same size and colour as the cart icon
-      var cart = document.querySelector('#cart-icon-bubble, .header__icon--cart');
-      var cartSvg = cart && cart.querySelector('svg');
-      if (cart) btn.style.color = getComputedStyle(cart).color;
-      if (cartSvg) {
-        var cs = getComputedStyle(cartSvg);
-        btn.firstChild.style.width = cs.width;
-        btn.firstChild.style.height = cs.height;
+      for (var mi = 0; mi < mounts.length; mi++) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'pvb-hh header__icon';
+        btn.setAttribute('aria-haspopup', 'dialog');
+        btn.setAttribute('aria-expanded', 'false');
+        btn.innerHTML = HEART + '<span class="pvb-hh-n" hidden></span>';
+        btn.addEventListener('click', function () { pvb.dispatchEvent('pvb:open-drawer'); });
+        mounts[mi].appendChild(btn);
+        hearts.push(btn);
       }
-      var num = btn.lastChild;
+      // Size and colour of the cart icon next to each heart; skipped while that header is hidden
+      var fit = function () {
+        hearts.forEach(function (b) {
+          var box = b.parentNode.parentNode;
+          var cart = box && box.querySelector('#cart-icon-bubble, .header__icon--cart, a[href$="/cart"]');
+          if (!cart || !cart.offsetWidth) return;
+          b.style.color = getComputedStyle(cart).color;
+          var cartSvg = cart.querySelector('svg');
+          var cs = cartSvg && getComputedStyle(cartSvg);
+          if (cs && parseFloat(cs.width) > 0) { b.firstChild.style.width = cs.width; b.firstChild.style.height = cs.height; }
+        });
+      };
       var paint = function () {
         var n = pvb.getShownItems().length;
-        num.textContent = n > 99 ? '99+' : n;
-        num.hidden = n === 0;
-        btn.setAttribute('aria-label', 'Wishlist' + (n ? ', ' + n + (n === 1 ? ' piece' : ' pieces') : ''));
+        hearts.forEach(function (b) {
+          var num = b.lastChild;
+          num.textContent = n > 99 ? '99+' : n;
+          num.hidden = n === 0;
+          b.setAttribute('aria-label', 'Wishlist' + (n ? ', ' + n + (n === 1 ? ' piece' : ' pieces') : ''));
+        });
+        fit();
       };
-      btn.setAttribute('aria-expanded', 'false');
-      btn.addEventListener('click', function () { pvb.dispatchEvent('pvb:open-drawer'); });
       ['pvb:saved', 'pvb:removed', 'pvb:merged', 'pvb:ready', 'pvb:synced'].forEach(function (n) { window.addEventListener(n, paint); });
+      window.addEventListener('resize', fit);
+      window.addEventListener('scroll', function () { fit(); }, { passive: true, once: true });
       paint();
     }
 
