@@ -55,3 +55,4 @@ Report only; nothing was refactored. Sizes are built bytes. "Since T70" compares
 - T82b: pvb-server.js 7,772 → 8,120 (limit 10,000 unchanged: stale overlay rule, Undo list kept on the queue). pvb-board.css: header badge rule rewritten. No other limits changed.
 - T82c: pvb-button.js 6,915 → 7,069 (limit 10,000; clears TOV's Swym bar, shows an empty-hidden mount), pvb-launch.js 4,550 → 4,911 (limit 10,000; several header mounts). No limits changed.
 - T82d: pvb-button.js 7,069 → 9,916 (limit 10,000 unchanged: extra hearts for Quick View and the sticky bar, mount watcher), pvb-launch.js 4,911 → 5,228 (loads the heart script when a mount appears). Next size cleanup: pvb-button.js has 84 B left.
+- T82e: pvb-launch.js 5,240 → 6,376 (limit 10,000 unchanged).
