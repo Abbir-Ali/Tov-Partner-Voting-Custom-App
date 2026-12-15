@@ -41,7 +41,7 @@ function fixture({ mount = true, cfg = {}, floating = "auto", page = false } = {
 <div class="pvb-drawer" data-pvb-drawer data-floating="${floating}"><button type="button" class="pvb-pill"><span class="pvb-pill-label">Your Wishlist</span><span class="pvb-pill-badge">0</span></button></div>
 <script type="application/json" id="pvb-wishlist-data">${JSON.stringify(data)}</script>
 <script type="application/json" id="pvb-wishlist-items">[]</script>
-<div id="pvb-assets" hidden data-launch-ui="https://fx.test/a/pvb-launch-ui.js" data-share="https://fx.test/a/none.js"></div>
+<div id="pvb-assets" hidden data-button="https://fx.test/a/pvb-button.js" data-launch-ui="https://fx.test/a/pvb-launch-ui.js" data-share="https://fx.test/a/none.js"></div>
 <script>
   window.__events = []; window.__req = [];
   window.Shopify = { routes: { root: "/" }, analytics: { publish: function (n) { window.__events.push(n); } } };
@@ -296,6 +296,88 @@ for (const [k, size] of Object.entries(sizes)) {
   ok(r.swym === "none", k + " Swym placeholder hidden when ours mounts");
   ok(r.mount === "flex", k + " mount is visible");
   if (k === "d") await page.screenshot({ path: join(SHOTS, "t82c-pdp-heart-1440.png") });
+  await ctx.close();
+}
+
+// Quick View on a collection page: the section is injected later, no app block on the page
+const MODAL = (vid, pid, handle, title) => `<quick-add-modal id="qv"><div class="qv-body"><h1>${title}</h1><a href="/products/${handle}">details</a>
+  <div class="swym-pdp-btn pvb-pdp-row"><product-form><form action="/cart/add"><input type="hidden" name="id" value="${vid}"><input type="hidden" name="product-id" value="${pid}"><button type="submit" name="add" style="height:54px;width:100%;border-radius:40px">Preorder</button></form></product-form>
+  <div class="pvb-pdp-heart" data-pvb-heart style="display:none"></div><div class="swym-wishlist-button-bar"><button>old</button></div></div></div></quick-add-modal>`;
+for (const [k, size] of Object.entries(sizes)) {
+  const { ctx, page } = await open(browser, size, fixture());
+  const hearts = () => page.locator("#qv .pvb-pdp-btn").count();
+  const pressed = () => page.getAttribute("#qv .pvb-pdp-btn", "aria-pressed");
+  const count = () => page.evaluate(() => window.__pvb.getCount());
+  const hdr = () => page.textContent(".pvb-hh-n");
+  const inject = (vid, pid, h, t) => page.evaluate(([html]) => { document.getElementById("qv")?.remove(); document.body.insertAdjacentHTML("beforeend", html); }, [MODAL(vid, pid, h, t)]);
+
+  await inject("9001", "91", "mags-table", "Mags Table");
+  await page.waitForSelector("#qv .pvb-pdp-btn", { timeout: 4000 });
+  const r = await page.evaluate(() => { const b = document.querySelector("#qv .pvb-pdp-btn").getBoundingClientRect(), a = document.querySelector("#qv button[name=add]").getBoundingClientRect(); return { h: b.height, ah: a.height, top: Math.abs(b.top - a.top) < 2, swym: getComputedStyle(document.querySelector("#qv .swym-wishlist-button-bar")).display, m: getComputedStyle(document.querySelector("#qv [data-pvb-heart]")).display }; });
+  ok(r.h === 54 && r.ah === 54 && r.top, k + " quick view heart beside the button, 54px");
+  ok(r.swym === "none" && r.m === "flex", k + " quick view: Swym placeholder hidden, mount visible");
+  ok((await pressed()) === "false", k + " quick view heart starts empty");
+  await page.click("#qv .pvb-pdp-btn");
+  await page.waitForFunction(() => window.__pvb.getCount() === 1);
+  ok((await pressed()) === "true" && (await hdr()) === "1", k + " save in quick view: heart filled, header count 1");
+  ok(await page.evaluate(() => window.__pvb.getItems()[0].productId === "91" && window.__pvb.getItems()[0].handle === "mags-table"), k + " saved the modal's own product");
+  // Close and open again (new nodes): filled, one heart
+  await inject("9001", "91", "mags-table", "Mags Table");
+  await page.waitForSelector("#qv .pvb-pdp-btn");
+  ok((await hearts()) === 1 && (await pressed()) === "true", k + " reopen: one heart, filled");
+  // Variant switch inside the modal
+  await page.evaluate(() => { const i = document.querySelector("#qv [name=id]"); i.value = "9002"; i.form.dispatchEvent(new Event("change", { bubbles: true })); });
+  await page.waitForFunction(() => document.querySelector("#qv .pvb-pdp-btn").getAttribute("aria-pressed") === "false");
+  ok(true, k + " other variant shows empty");
+  await page.evaluate(() => { const i = document.querySelector("#qv [name=id]"); i.value = "9001"; i.form.dispatchEvent(new Event("change", { bubbles: true })); });
+  await page.waitForFunction(() => document.querySelector("#qv .pvb-pdp-btn").getAttribute("aria-pressed") === "true");
+  ok(true, k + " back to the saved variant shows filled");
+  // Saved elsewhere (card/drawer) updates the open modal
+  await page.evaluate(() => window.__pvb.removeItem("9001", "91"));
+  await page.waitForFunction(() => document.querySelector("#qv .pvb-pdp-btn").getAttribute("aria-pressed") === "false");
+  ok((await count()) === 0 && (await page.locator(".pvb-hh-n").first().isHidden()), k + " removed elsewhere: heart empty, header count gone");
+  // A different product in a second modal open
+  await inject("9100", "92", "other-sofa", "Other Sofa");
+  await page.waitForSelector("#qv .pvb-pdp-btn");
+  await page.click("#qv .pvb-pdp-btn");
+  await page.waitForFunction(() => window.__pvb.getCount() === 1);
+  ok(await page.evaluate(() => window.__pvb.getItems()[0].productId === "92"), k + " modal shows another product: that product is saved");
+  await page.click("#qv .pvb-pdp-btn");
+  await page.waitForFunction(() => window.__pvb.getCount() === 0);
+  ok((await pressed()) === "false", k + " remove in the modal: all back");
+  if (k === "d") await page.screenshot({ path: join(SHOTS, "t82d-quick-view-heart-1440.png") });
+  await ctx.close();
+}
+
+// Sticky Add to Cart bar on a product page: second heart in sync with the main one
+{
+  const pdp = fixture().replace("<main", `<main data-pdp`).replace("</main>", `
+  <div class="swym-pdp-btn"><product-form><form action="/cart/add"><input type="hidden" name="id" value="777"><input type="hidden" name="product-id" value="55"><button type="submit" name="add" style="height:54px;width:100%">Preorder</button></form></product-form>
+  <div class="pvb-pdp-heart" data-pvb-heart id="main-h"></div></div>
+  <div class="desktop-sticky-atc" style="position:fixed;bottom:0;left:0;right:0;background:#fff;padding:8px;display:flex;gap:8px"><button type="button" name="add" style="height:54px;flex:1">Preorder</button><div class="pvb-pdp-heart" data-pvb-heart id="sticky-h"></div></div>
+  <div class="pvb-save-button" data-pvb-save-button data-product-id="55" data-product-handle="sofa" data-product-title="Sofa"></div></main>`)
+    .replace("</body>", `<script src="https://fx.test/a/pvb-button.js"></script></body>`);
+  const { ctx, page } = await open(browser, sizes.d, pdp);
+  await page.waitForSelector("#sticky-h .pvb-pdp-btn");
+  ok((await page.locator("#main-h .pvb-pdp-btn").count()) === 1 && (await page.locator("#sticky-h .pvb-pdp-btn").count()) === 1, "one heart in the PDP mount and one in the sticky bar");
+  await page.click("#sticky-h .pvb-pdp-btn");
+  await page.waitForFunction(() => window.__pvb.getCount() === 1);
+  ok((await page.getAttribute("#main-h .pvb-pdp-btn", "aria-pressed")) === "true" && (await page.getAttribute("#sticky-h .pvb-pdp-btn", "aria-pressed")) === "true", "sticky save fills the main heart too");
+  ok(await page.evaluate(() => window.__pvb.getItems()[0].productId === "55" && window.__pvb.getItems()[0].variantId === "777"), "sticky heart saves the page product and its variant");
+  await page.click("#main-h .pvb-pdp-btn");
+  await page.waitForFunction(() => window.__pvb.getCount() === 0);
+  ok((await page.getAttribute("#sticky-h .pvb-pdp-btn", "aria-pressed")) === "false" && (await page.locator(".pvb-hh-n").first().isHidden()), "main remove empties the sticky heart and the header count");
+  await page.screenshot({ path: join(SHOTS, "t82d-sticky-heart-1440.png") });
+  await ctx.close();
+}
+
+// Quick View whose section also carries the app block's wrapper: still one heart, no full widget
+{
+  const { ctx, page } = await open(browser, sizes.d, fixture());
+  await page.evaluate(([html]) => document.body.insertAdjacentHTML("beforeend", html), [MODAL("9001", "91", "mags-table", "Mags Table").replace("</div></div></quick-add-modal>", '</div><div class="pvb-save-button" data-pvb-save-button data-product-id="91" data-product-handle="mags-table"><div class="pvb-pdp-heart" data-pvb-heart data-pvb-fallback></div></div></div></quick-add-modal>')]);
+  await page.waitForSelector("#qv .pvb-pdp-btn");
+  await page.waitForTimeout(400);
+  ok((await page.locator("#qv .pvb-pdp-btn").count()) === 1 && (await page.locator("#qv .pvb-pdp-line").count()) === 0, "block wrapper inside a modal: one heart, no saved line");
   await ctx.close();
 }
 

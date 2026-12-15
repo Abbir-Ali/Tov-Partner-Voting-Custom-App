@@ -30,7 +30,33 @@ Draws a round heart beside Add to Cart (same height as the button), a saved line
 - **If missing:** If the Save to Wishlist block is on the product template and no mount exists, the heart shows under Add to Cart by itself. With neither, the product page has no heart.
 - **Check:** Open a product page: the heart is on the same row and as tall as Add to Cart; saving it changes the saved line. The old Swym heart is gone.
 
-## 3. App Embeds And Blocks
+## 3. Sticky Add To Cart Bar
+
+A second heart inside the bar that appears when the shopper scrolls past Add to Cart. It saves the same piece and variant as the main heart, and both hearts always match.
+
+```html
+<div class="pvb-pdp-heart" data-pvb-heart></div>
+```
+
+- **File:** The snippet or section that renders the sticky bar (TOV: `.desktop-sticky-atc`, and the mobile sticky bar if the theme has one)
+- **Where:** Replace the theme's own wishlist button in the bar (TOV: `button.desktop-sticky-atc__wishlist-btn`, which proxies Swym) with the snippet, next to the Add to Cart button. The heart is as tall as the button beside it. Mark the TOV edit with a `{% comment %} TOV-Wishlist {% endcomment %}` line. If the bar's script looks for the old button, make that lookup optional.
+- **If missing:** The bar keeps the theme's own heart, which does nothing for this app.
+- **Check:** Scroll down a product page: the bar shows our heart in the same state as the main heart. Tap one: the other, the header count and the drawer follow.
+
+## 4. Quick View
+
+A heart inside the Quick View modal beside Add to Cart. It uses the modal's own product and variant, and stays in sync with the card heart under the modal, the header count and the drawer.
+
+```html
+Nothing to paste when the modal reuses the product page section
+```
+
+- **File:** TOV: none. Quick View injects `original-main-product`, so it reuses the product page mount.
+- **Where:** Any modal or dialog that contains the product page mount and a cart form gets a heart, including mounts added after the page loads (modal open, re-open, variant change). The product comes from the cart form inside the modal (its `product-id` and `id` inputs).
+- **If missing:** Without the mount in the injected section the modal has no heart.
+- **Check:** On a collection page open Quick View, save, close: the card heart is filled and the header count is +1. Open it again: filled. Remove: everything is back.
+
+## 5. App Embeds And Blocks
 
 The Wishlist embed carries the drawer, header heart, Second Opinion prompts and product page data. Wishlist Hearts adds hearts to product cards. The optional Save to Wishlist block carries the product page labels.
 
@@ -43,7 +69,7 @@ Theme editor > App embeds > turn on Wishlist and Wishlist Hearts
 - **If missing:** Nothing shows on the storefront while the Wishlist embed is off.
 - **Check:** Open the storefront with the app enabled in Settings > General: the drawer opens from the heart and product cards show hearts.
 
-## 4. Collection Card Hearts
+## 6. Collection Card Hearts
 
 Adds a heart on product cards in collections, search and home grids.
 
@@ -56,7 +82,7 @@ Wishlist Hearts embed settings: Card selector and Mount selector
 - **If missing:** Cards without a matching selector get no heart.
 - **Check:** Open a collection: every card shows a heart on the image.
 
-## 5. Second Opinion Links (Optional)
+## 7. Second Opinion Links (Optional)
 
 Any button or link can start the share flow or open How It Works. A New badge shows on Second Opinion buttons until the shopper has tried the flow.
 
@@ -70,7 +96,7 @@ Any button or link can start the share flow or open How It Works. A New badge sh
 - **If missing:** The app already adds both inside the drawer, wishlist page and product page; these are only for extra links.
 - **Check:** Click the link: How It Works opens as a sheet (a modal on desktop).
 
-## 6. Remove Swym
+## 8. Remove Swym
 
 Swym draws its own header link, product page heart and card hearts. Remove them once ours are in so there is one wishlist.
 
@@ -83,11 +109,12 @@ Delete .swym-wishlist-button-bar and the Swym header links
 - **If missing:** Both wishlists show until Swym is switched off.
 - **Check:** Search the theme for `swym`: only unused leftovers remain.
 
-## 7. TOV Live Theme (Swym Today)
+## 9. TOV Live Theme (Swym Today)
 
 - The live theme uses Swym: `.swym-pdp-btn` holds `<product-form>`, then Swym's `.swym-wishlist-button-bar`, then `<pickup-availability>` (see design/tov-live/pdp-buy-buttons.md).
 - Header: sections/header-v2.liquid has three headers (main `.header-v2__icons`, condensed `.header-v2-condensed`, mobile). Replace each Swym link (`/pages/swym-wishlist`) with the header mount, in all three.
 - Product page: in sections/original-main-product.liquid, `when 'buy_buttons'`, make the wrapper `class="swym-pdp-btn pvb-pdp-row"` and put the PDP mount right after `</product-form>`, before `.swym-wishlist-button-bar`.
+- Sticky bar: replace `button.desktop-sticky-atc__wishlist-btn` in `.desktop-sticky-atc` (and the mobile sticky bar, if any) with the product page mount. Quick View needs nothing: it injects `original-main-product`, which already has the mount.
 - Turn on the Wishlist and Wishlist Hearts app embeds. The product page heart needs no app block: the Wishlist embed carries the product data.
 
 ## Rules

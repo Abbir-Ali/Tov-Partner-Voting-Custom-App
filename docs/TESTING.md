@@ -1647,3 +1647,7 @@ Docs: `docs/THEME-SETUP.md`. Needs `shopify app dev` for the real store; the fix
 - `node scripts/launch-check.mjs` (102): adds three header mounts (hidden main, visible condensed, hidden mobile; counts in sync, own cart icon copied, click opens the drawer) and the TOV product page (theme mount beside the buy button, 54px, Swym placeholder hidden, mount visible).
 - Admin: Help > Theme Setup (one card per mount with Copy); Home setup card links to it. Text lives in `app/models/theme-setup.shared.js`; `node scripts/theme-setup-docs.mjs` writes docs/THEME-SETUP.md, `--check` verifies it is in sync.
 - Live (TOV theme on the dev store): header heart visible in the condensed header and no Swym link; PDP heart beside PREORDER, Swym placeholder gone.
+
+## T82d Sticky bar and Quick View hearts
+- `node scripts/launch-check.mjs` (128): Quick View on a collection page without the app block (modal injected later: heart 54px beside the button, Swym placeholder hidden, save/remove, header count, other product, reopen without a second heart, variant switch, removal elsewhere updates the open modal) and the sticky Add to Cart bar (second heart in sync with the main one, same product and variant). Screenshots `t82d-*.png`.
+- Live (TOV theme): collection page > Quick View > save > close > card heart filled, header +1 > reopen filled > remove. PDP: scroll until the sticky bar shows, tap its heart.
