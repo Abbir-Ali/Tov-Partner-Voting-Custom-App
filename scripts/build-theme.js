@@ -34,23 +34,24 @@ const bundles = [
   // Core is loaded externally by both blocks (save-to-board, board-drawer)
   { entry: 'entry-core.js', output: 'pvb-core.js', limit: 10000 },
   // Server module: queue, overlay, merge. Loaded only for logged-in customers.
-  { entry: 'entry-server.js', output: 'pvb-server.js', limit: 10000 },
-  { entry: 'entry-button.js', output: 'pvb-button.js', limit: 10000 },
-  { entry: 'entry-pill.js', output: 'pvb-drawer.js', limit: 10000 },
-  { entry: 'entry-panel.js', output: 'pvb-panel.js', limit: 25000 },
-  { entry: 'entry-share.js', output: 'pvb-share.js', limit: 28900, warn: 25000 },
-  // Collection-page hearts: referenced in the embed schema, so 10 KB
-  { entry: 'entry-plp.js', output: 'pvb-plp.js', limit: 10000 },
+  { entry: 'entry-server.js', output: 'pvb-server.js', limit: 8200 },
+  { entry: 'entry-button.js', output: 'pvb-button.js', limit: 7800 },
+  { entry: 'entry-pill.js', output: 'pvb-drawer.js', limit: 2100 },
+  { entry: 'entry-panel.js', output: 'pvb-panel.js', limit: 8700 },
+  { entry: 'entry-share.js', output: 'pvb-share.js', limit: 28400, warn: 25000 },
+  // Collection-page hearts
+  { entry: 'entry-plp.js', output: 'pvb-plp.js', limit: 6000 },
   // Lazy on first use (approved H12c3): list picker and toast
   { entry: 'entry-picker.js', output: 'pvb-list-picker.js', limit: 6000 },
-  { entry: 'entry-toast.js', output: 'pvb-toast.js', limit: 5000 },
+  { entry: 'entry-toast.js', output: 'pvb-toast.js', limit: 2700 },
   // Smart Save: lazy, product pages only, when on in Settings (H13)
-  { entry: 'entry-smart.js', output: 'pvb-smart.js', limit: 3000 },
+  { entry: 'entry-smart.js', output: 'pvb-smart.js', limit: 2000 },
   // Second Opinion launch: header heart, New badge, intro triggers (eager) and its sheets (lazy)
-  { entry: 'entry-launch.js', output: 'pvb-launch.js', limit: 10000 },
-  { entry: 'entry-launch-ui.js', output: 'pvb-launch-ui.js', limit: 6000 },
+  { entry: 'entry-hearts.js', output: 'pvb-hearts.js', limit: 2800 },
+  { entry: 'entry-launch.js', output: 'pvb-launch.js', limit: 6400 },
+  { entry: 'entry-launch-ui.js', output: 'pvb-launch-ui.js', limit: 4400 },
   // Lazy server-mode chunk: picker wiring, guest merge, share claim (H12c3b)
-  { entry: 'entry-server-lazy.js', output: 'pvb-server-lazy.js', limit: 10000 }
+  { entry: 'entry-server-lazy.js', output: 'pvb-server-lazy.js', limit: 8000 }
 ];
 
 async function build() {

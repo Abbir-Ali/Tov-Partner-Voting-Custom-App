@@ -213,7 +213,7 @@
       // Only what the server accepted counts
       saved.then(function (done) {
         var ev = { productId: pvb.toNumericId(item.productId), variantId: pvb.toNumericId(item.variantId), source: 'picker' };
-        if (done.some(function (c) { return c.add; })) pvb.publishEvent('wishlist_add', ev);
+        if (done.some(function (c) { return c.add; })) { pvb.publishEvent('wishlist_add', ev); if (item.onSaved) item.onSaved(); }
         if (done.some(function (c) { return !c.add; })) pvb.publishEvent('wishlist_remove', ev);
       });
     });

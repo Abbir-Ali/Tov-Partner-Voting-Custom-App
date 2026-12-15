@@ -56,3 +56,33 @@ Report only; nothing was refactored. Sizes are built bytes. "Since T70" compares
 - T82c: pvb-button.js 6,915 → 7,069 (limit 10,000; clears TOV's Swym bar, shows an empty-hidden mount), pvb-launch.js 4,550 → 4,911 (limit 10,000; several header mounts). No limits changed.
 - T82d: pvb-button.js 7,069 → 9,916 (limit 10,000 unchanged: extra hearts for Quick View and the sticky bar, mount watcher), pvb-launch.js 4,911 → 5,228 (loads the heart script when a mount appears). Next size cleanup: pvb-button.js has 84 B left.
 - T82e: pvb-launch.js 5,240 → 6,376 (limit 10,000 unchanged).
+
+## T83 size cleanup (before = after T82e, after = built now; every limit lowered to the size rounded up to the next 100)
+
+| Bundle | Before | After | Limit before → after | What changed |
+|---|---|---|---|---|
+| pvb-core.js | 9,974 | 9,974 | 10,000 → 10,000 | nothing found to cut safely; it is the 10 KB on-page ceiling |
+| pvb-server.js | 8,120 | 8,120 | 10,000 → 8,200 | limit only |
+| pvb-button.js | 9,916 | 7,773 | 10,000 → 7,800 | extra hearts (Quick View, sticky bar) moved to the lazy `pvb-hearts.js` |
+| pvb-hearts.js (new, lazy) | n/a | 2,713 | n/a → 2,800 | the moved code; loaded only when such a mount exists |
+| pvb-drawer.js | 2,027 | 2,027 | 10,000 → 2,100 | limit only |
+| pvb-panel.js | 8,692 | 8,692 | 25,000 → 8,700 | limit only |
+| pvb-share.js | 28,883 | 28,313 | 28,900 → 28,400 | one "Copy message" row and one copy-link button helper replace two copies each |
+| pvb-plp.js | 5,513 | 5,956 | 10,000 → 6,000 | + Select Variant flag call (replaces the localStorage write) |
+| pvb-list-picker.js | 5,946 | 5,971 | 6,000 → 6,000 | + `onSaved` hook for the flag |
+| pvb-toast.js | 2,660 | 2,660 | 5,000 → 2,700 | limit only |
+| pvb-smart.js | 1,966 | 1,966 | 3,000 → 2,000 | limit only |
+| pvb-launch.js | 6,376 | 6,376 | 10,000 → 6,400 | limit only |
+| pvb-launch-ui.js | 4,355 | 4,355 | 6,000 → 4,400 | limit only |
+| pvb-server-lazy.js | 7,935 | 7,935 | 10,000 → 8,000 | limit only |
+| vote (JS+CSS) | 40,113 | 40,113 | 40,200 → 40,200 | no safe duplicate found in this pass |
+| results (JS+CSS) | 29,437 | 29,437 | 29,500 → 29,500 | no safe duplicate found in this pass (three renderers still near-duplicates) |
+| wishlist page JS | 24,115 | 24,064 | 24,200 → 24,100 | shared `tile`, `abs`, `isV`, `qs`, `newAttr`, lazy chunk loader, icon set; the flag logic (about 1.0 KB) fits inside the savings |
+| wishlist JS + CSS | 41,036 | 41,000 | 41,100 → 41,000 | sale colour now a token (size neutral) |
+| wishlist extra chunk | 16,231 | 16,231 | 16,300 → 16,300 | unchanged |
+| wishlist share chunk | 4,828 | 4,828 | 4,900 → 4,900 | unchanged |
+| my boards (JS+CSS) | 10,410 | 10,403 | 14,000 → 10,500 | limit only |
+
+- `pvb-board.css` (theme CSS, not size-limited): 73,949 → 58,519 B. About 580 lines of rules for classes that no JS or Liquid builds any more (old share sheet channel grid, link rows, email modal, `pvb-ui-chip/badge/card/modal/toast`, max-voters row). Classes built from a name prefix were kept.
+- Checked and left: locale keys (all are schema labels), settings, the old pill and Board copy maps for stored values.
+- Not reduced: vote, results, wishlist extra and share chunks (no safe dedupe found without a larger refactor); results still has three near-duplicate renderers.

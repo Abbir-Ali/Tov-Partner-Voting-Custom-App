@@ -470,6 +470,7 @@ async function buildWishlistPage({ url, admin, shopName, maxLists, browse }) {
         items: l.items.map((i) => ({
           variantId: i.variantId, productId: i.productId, handle: i.handle,
           ...(i.saveType === "smart" ? { saveType: "smart" } : {}),
+          ...(i.u ? { u: 1 } : {}),
         })),
       }));
       // Saved for You sits right after My Wishlist

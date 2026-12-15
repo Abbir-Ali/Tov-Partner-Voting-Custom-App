@@ -476,6 +476,8 @@ export async function addItem(admin, customerId, item, listId = "default", maxIt
           handle: String(item.handle || ""),
           addedAt: new Date().toISOString(),
           saveType: smart ? "smart" : "manual",
+          // A move keeps the Select Variant state of the same piece
+          ...(!smart && wl.lists.some((l) => l.items.some((i) => i.variantId === vid && i.u)) ? { u: 1 } : {}),
         });
       }
       if (sfyIdx !== -1) sfy.items.splice(sfyIdx, 1);
@@ -547,7 +549,7 @@ export async function changeVariant(admin, customerId, listId, variantId, newVar
       const duplicate = list.items.some((it) => it.variantId === nvid);
       list.items = duplicate
         ? list.items.filter((it) => it.variantId !== vid)
-        : list.items.map((it) => (it.variantId === vid ? { ...it, variantId: nvid } : it));
+        : list.items.map((it) => (it.variantId === vid ? { ...it, variantId: nvid, u: undefined } : it));
       list.updatedAt = new Date().toISOString();
 
       const result = await setWishlistWithDigest(admin, customerId, wishlist, compareDigest);
@@ -1169,6 +1171,23 @@ export async function setFlag(admin, customerId, flag) {
     if (wl.flags && wl.flags[flag]) return { write: false, result: { ok: true } };
     wl.flags = { ...(wl.flags || {}), [flag]: 1 };
     return { write: true, result: { ok: true } };
+  });
+}
+
+// Select Variant state: `u: 1` on a hand-saved item whose variant was a default pick from a collection card.
+// `on` false clears it. Only items that exist are touched; no item is added or removed.
+export async function setUnpicked(admin, customerId, variantIds, on) {
+  const ids = new Set(variantIds.map(String));
+  return editWishlist(admin, customerId, (wl) => {
+    let changed = false;
+    for (const l of wl.lists) {
+      for (const it of l.items) {
+        if (!ids.has(it.variantId) || it.saveType === "smart" || Boolean(it.u) === on) continue;
+        if (on) it.u = 1; else delete it.u;
+        changed = true;
+      }
+    }
+    return { write: changed, result: { ok: true } };
   });
 }
 

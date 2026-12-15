@@ -129,13 +129,26 @@
         }
         v = v || p.variants[0];
         // A collection save takes a default variant; the wishlist page asks to confirm it
+        return { variantId: String(v.id), productId: String(p.id), variantTitle: v.title !== 'Default Title' ? v.title : '', unpicked: !vid && p.variants.length > 1 };
+      });
+    }
+
+    // Remember a default variant pick: on the saved item (logged in) or on this device (guest)
+    function markUnpicked(r) {
+      if (!r || !r.unpicked) return;
+      if (!pvb.isLoggedIn()) {
         try {
           var u = JSON.parse(localStorage.getItem('pvb:unpicked') || '{}');
-          u[v.id] = 1;
+          u[r.variantId] = 1;
           localStorage.setItem('pvb:unpicked', JSON.stringify(u));
         } catch (e) { /* ignore */ }
-        return { variantId: String(v.id), productId: String(p.id), variantTitle: v.title !== 'Default Title' ? v.title : '' };
-      });
+        return;
+      }
+      var root = (window.Shopify && window.Shopify.routes && window.Shopify.routes.root) || '/';
+      fetch(root + 'apps/board/api/wishlist/flag', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ flag: 'unpicked', variantIds: [r.variantId] })
+      }).catch(function () { /* the page asks again */ });
     }
 
     document.addEventListener('click', function (e) {
@@ -150,10 +163,10 @@
       // Logged in + empty heart: open the picker now, the variant resolves inside it
       if (pvb.isLoggedIn() && !savedItemFor(handle)) {
         var pending = resolve(card, handle);
-        pvb.openPicker({ handle: handle, title: title, productId: productIdOf(card), pending: pending }, { preselectDefault: true }, btn)
+        pvb.openPicker({ handle: handle, title: title, productId: productIdOf(card), pending: pending, onSaved: function () { pending.then(markUnpicked); } }, { preselectDefault: true }, btn)
           .catch(function () {
             return pending.then(function (r) {
-              if (r) pvb.tapHeart({ variantId: r.variantId, productId: r.productId, handle: handle, title: title }, btn);
+              if (r) pvb.tapHeart({ variantId: r.variantId, productId: r.productId, handle: handle, title: title }, btn).then(function () { markUnpicked(r); });
             });
           });
         return;
@@ -164,7 +177,7 @@
         return pvb.tapHeart({
           variantId: r.variantId, productId: r.productId, handle: handle,
           title: btn.getAttribute('data-title'), variantTitle: r.variantTitle || ''
-        }, btn);
+        }, btn).then(function () { markUnpicked(r); });
       }).then(function () {
         btn.removeAttribute('aria-busy');
         paint(btn);
