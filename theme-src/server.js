@@ -12,6 +12,14 @@
   var OVERLAY_TTL_MS = 10 * 60 * 1000;
   // Confirmed entries only bridge the lag of the page data; then the server wins (counts stay true)
   var CONFIRMED_TTL_MS = 2 * 60 * 1000;
+  // A confirmed entry older than this page's server read is judged by that read
+  var READ_GRACE_MS = 5000;
+  // When the server rendered this page (Liquid); navigation start if missing
+  var READ_TS = (window.performance && performance.timeOrigin) || Date.now();
+  try {
+    var rd = JSON.parse((document.getElementById('pvb-wishlist-data') || document.getElementById('pvb-wishlist-data-fallback')).textContent).readTs;
+    if (rd > 0) READ_TS = rd * 1000;
+  } catch (e) { /* keep navigation start */ }
 
   // Server items from Liquid (passed in by init)
   // Each item: {v, p, h, d, o, s}: d=1 in default list, o=1 also in another list, s=1 only in Saved for You
@@ -49,10 +57,12 @@
     var serverVids = {};
     for (var i = 0; i < serverItems.length; i++) serverVids[serverItems[i].v] = true;
     overlay.adds = overlay.adds.filter(function (a) {
-      return now - (a.ts || 0) <= (a.c ? CONFIRMED_TTL_MS : OVERLAY_TTL_MS) && !(a.c && serverVids[a.v]);
+      var stale = a.c && !serverVids[a.v] && (a.ts || 0) < READ_TS - READ_GRACE_MS;
+      return now - (a.ts || 0) <= (a.c ? CONFIRMED_TTL_MS : OVERLAY_TTL_MS) && !(a.c && serverVids[a.v]) && !stale;
     });
     overlay.removes = overlay.removes.filter(function (r) {
-      return now - (r.ts || 0) <= (r.c ? CONFIRMED_TTL_MS : OVERLAY_TTL_MS) && !(r.c && !serverVids[r.v]);
+      var back = r.c && serverVids[r.v] && (r.ts || 0) < READ_TS - READ_GRACE_MS;
+      return now - (r.ts || 0) <= (r.c ? CONFIRMED_TTL_MS : OVERLAY_TTL_MS) && !(r.c && !serverVids[r.v]) && !back;
     });
     saveOverlay();
   }
@@ -136,7 +146,7 @@
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(add
         ? { variantId: vid, productId: pvb.toNumericId(item.productId), handle: item.handle || '', saveType: item.saveType || 'manual' }
-        : { variantId: vid, productId: pvb.toNumericId(item.productId), listId: item.listId || undefined })
+        : { variantId: vid, productId: pvb.toNumericId(item.productId), listId: item.listId || (q.sm ? 'saved-for-you' : undefined) })
     }).then(function (r) { return r.json(); }).then(function (d) {
       q.pending = null;
       if (d.ok) {
@@ -263,6 +273,7 @@
     // Auto-saves are counted by wishlist_add (source smart), not as button saves
     if (item.saveType !== 'smart') pvb.publishEvent('button_save', { variantId: nid, productId: item.productId });
     q.wanted = true;
+    q.sm = false;
     processQueue(nid, item);
     return { ok: true };
   }
@@ -311,6 +322,8 @@
     pvb.dispatchEvent('pvb:removed', { variantId: nid, count: getCount() });
     if (!smartOnly) pvb.publishEvent('button_unsave', { variantId: nid, productId: pid });
     q.wanted = false;
+    // Kept on the queue: an Undo that lands while the add is still in flight must still hit Saved for You
+    q.sm = smartOnly;
     processQueue(nid, { variantId: nid, productId: pid, handle: '', listId: smartOnly ? 'saved-for-you' : '' });
     return { ok: true };
   }

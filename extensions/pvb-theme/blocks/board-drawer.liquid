@@ -3,6 +3,12 @@
   JS loaded via schema; no inline script.
 {% endcomment %}
 
+{% comment %} Old default copy saved in the theme editor counts as not customised {% endcomment %}
+{% assign pvb_pill_label = block.settings.pill_label %}{% if pvb_pill_label == 'Your Board' %}{% assign pvb_pill_label = 'Your Wishlist' %}{% endif %}
+{% assign pvb_drawer_title = block.settings.drawer_title %}{% if pvb_drawer_title == 'Saved pieces' or pvb_drawer_title == 'Your Board' %}{% assign pvb_drawer_title = 'TOV Wishlist' %}{% endif %}
+{% assign pvb_drawer_eyebrow = block.settings.drawer_eyebrow %}{% if pvb_drawer_eyebrow == 'Your Board' or pvb_drawer_eyebrow == 'Saved pieces' %}{% assign pvb_drawer_eyebrow = 'Your Wishlist' %}{% endif %}
+{% assign pvb_mine_label = block.settings.my_boards_link_label %}{% if pvb_mine_label == 'My Boards' %}{% assign pvb_mine_label = 'My Second Opinions' %}{% endif %}
+
 {% assign config_raw = app.metafields.pvb.config.value %}
 {% if config_raw != blank and config_raw.enabled %}
   {% comment %} Load core.js externally (schema JS can't import it) {% endcomment %}
@@ -19,9 +25,9 @@
     data-allow-group-links="{% if config_raw.allowGroupLinks == false %}false{% else %}true{% endif %}"
     data-money-format="{{ shop.money_format | escape }}"
     data-floating="{{ block.settings.floating_button | default: 'auto' }}"
-    data-pill-label="{{ block.settings.pill_label | escape }}"
-    data-drawer-title="{{ block.settings.drawer_title | escape }}"
-    data-drawer-eyebrow="{{ block.settings.drawer_eyebrow | escape }}"
+    data-pill-label="{{ pvb_pill_label | escape }}"
+    data-drawer-title="{{ pvb_drawer_title | escape }}"
+    data-drawer-eyebrow="{{ pvb_drawer_eyebrow | escape }}"
     data-empty-title="{{ block.settings.empty_title | escape }}"
     data-empty-text="{{ block.settings.empty_text | escape }}"
     data-share-label="{{ block.settings.share_label | escape }}"
@@ -66,7 +72,7 @@
       <svg class="pvb-pill-heart" viewBox="0 0 24 24" aria-hidden="true">
         <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
       </svg>
-      <span class="pvb-pill-label">{{ block.settings.pill_label | escape }}</span>
+      <span class="pvb-pill-label">{{ pvb_pill_label | escape }}</span>
       <span class="pvb-pill-badge" aria-live="polite">0</span>
     </button>
 
@@ -77,14 +83,14 @@
         class="pvb-drawer-panel"
         role="dialog"
         aria-modal="true"
-        aria-label="{{ block.settings.drawer_title | escape }}"
+        aria-label="{{ pvb_drawer_title | escape }}"
       >
         <!-- Mobile grab handle -->
         <div class="pvb-drawer-handle" aria-hidden="true"></div>
 
         <header class="pvb-drawer-header">
-          <p class="pvb-drawer-eyebrow">{{ block.settings.drawer_eyebrow | escape }}</p>
-          <h2 class="pvb-drawer-title">{{ block.settings.drawer_title | escape }}</h2>
+          <p class="pvb-drawer-eyebrow">{{ pvb_drawer_eyebrow | escape }}</p>
+          <h2 class="pvb-drawer-title">{{ pvb_drawer_title | escape }}</h2>
           <div class="pvb-drawer-meta">
             <p class="pvb-drawer-subline">
               <span class="pvb-subline-count">0 pieces</span> · <span class="pvb-subline-total">$0.00</span>
@@ -92,8 +98,8 @@
             {% if block.settings.wishlist_link_label != blank %}
             <a class="pvb-drawer-wl" href="{% if routes.root_url == '/' %}/apps/board/wishlist{% else %}{{ routes.root_url }}/apps/board/wishlist{% endif %}">{{ block.settings.wishlist_link_label | escape }}</a>
             {% endif %}
-            {% if block.settings.my_boards_link_label != blank and customer %}
-            <a class="pvb-drawer-wl" href="{% if routes.root_url == '/' %}/apps/board/my-boards{% else %}{{ routes.root_url }}/apps/board/my-boards{% endif %}">{{ block.settings.my_boards_link_label | escape }}</a>
+            {% if pvb_mine_label != blank and customer %}
+            <a class="pvb-drawer-wl" href="{% if routes.root_url == '/' %}/apps/board/my-boards{% else %}{{ routes.root_url }}/apps/board/my-boards{% endif %}">{{ pvb_mine_label | escape }}</a>
             {% endif %}
           </div>
           <button type="button" class="pvb-drawer-close" aria-label="Close">

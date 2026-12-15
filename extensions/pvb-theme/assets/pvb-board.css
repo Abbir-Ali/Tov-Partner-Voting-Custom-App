@@ -2519,8 +2519,8 @@
 :where(.pvb-hh){display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border:0;background:none;color:inherit;cursor:pointer}
 .pvb-hh{position:relative;overflow:visible}
 .pvb-hh svg{width:22px;height:22px}
-.pvb-hh-n{position:absolute;top:4px;right:2px;min-width:16px;height:16px;padding:0 4px;box-sizing:border-box;border-radius:9999px;background:#A5505A;color:#fff;font:700 10px/16px Montserrat,Helvetica,Arial,sans-serif;text-align:center}
-.pvb-hh-n[hidden]{display:none}
+.pvb-hh .pvb-hh-n{position:absolute!important;top:auto!important;left:auto!important;bottom:5px!important;right:1px!important;display:flex!important;align-items:center;justify-content:center;box-sizing:border-box!important;width:auto!important;min-width:17px!important;height:17px!important;max-height:17px!important;margin:0!important;padding:0 4px!important;border-radius:9px!important;background:#A5505A;color:#fff;font:700 10px/1 Montserrat,Helvetica,Arial,sans-serif;letter-spacing:0;text-transform:none;pointer-events:none}
+.pvb-hh .pvb-hh-n[hidden]{display:none!important}
 .pvb-hh:focus-visible{outline:2px solid #A5505A;outline-offset:-2px;border-radius:8px}
 /* Floating pill: hidden when the merchant says so, or when the header heart is in the theme */
 .pvb-drawer[data-floating="off"] .pvb-pill,.pvb-drawer[data-floating="auto"][data-pvb-hh] .pvb-pill{display:none!important}

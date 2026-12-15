@@ -1637,3 +1637,8 @@ Docs: `docs/THEME-SETUP.md`. Needs `shopify app dev` for the real store; the fix
 - New endpoint: `POST /apps/board/api/wishlist/flag` body `{"flag":"intro"|"seen"}` (logged in only; stored on the wishlist as `flags`).
 - New events: `second_opinion_intro_shown`, `_intro_try`, `_intro_dismiss`, `_new_badge_click`, `_howitworks_open`, `_moment_prompt_shown`, `_moment_prompt_click`. The pixel extension needs `shopify app deploy` to forward them.
 - Admin: Settings > General > Second Opinion Launch (New badge date, save prompt toggle); Analytics > Second Opinion Launch card.
+
+## T82b Live fixes
+- Script: `node scripts/overlay-check.mjs` (10 tests, Playwright, mocked API): a confirmed overlay add older than the page's server read is dropped when the server does not have it (and kept when fresh or when the server has it); same for removes; Smart Save Undo deletes from Saved for You after confirm and when it lands while the add is in flight; a later hand remove uses the default list.
+- `node scripts/launch-check.mjs` now also checks the header badge: small bubble inside the icon box, bottom-right, 99+ cap (screenshots `t82b-header-badge-*.png`).
+- Old block defaults ("Your Board", "Saved pieces", "My Boards") saved in the theme editor are shown as "Your Wishlist", "TOV Wishlist", "My Second Opinions" (board-drawer.liquid). Live: reload any page; the drawer eyebrow and title must read the new copy.
