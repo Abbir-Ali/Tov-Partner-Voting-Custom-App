@@ -442,7 +442,7 @@ export default function BoardsPage() {
   const endItem = Math.min(page * 25, total);
 
   return (
-    <s-page heading="Boards">
+    <s-page heading="Second Opinions">
       <s-button slot="secondary-actions" variant="plain">
         <Link to="/app/analytics" style={{ textDecoration: "none", color: "inherit" }}>
           Analytics

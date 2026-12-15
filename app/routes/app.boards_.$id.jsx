@@ -128,7 +128,7 @@ export default function BoardDetailPage() {
   const { board, reasonChips, backUrl } = useLoaderData();
 
   return (
-    <s-page heading={`${board.name || "Board"} · ${formatDate(board.sharedAt)}`}>
+    <s-page heading={`${board.name || "Second Opinion"} · ${formatDate(board.sharedAt)}`}>
       <s-link slot="breadcrumb-actions" href={backUrl}>
         Boards
       </s-link>

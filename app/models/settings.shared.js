@@ -2,19 +2,19 @@
 
 /**
  * Placeholders available in copy strings:
- *   {shopper} – the board owner's first name
+ *   {shopper} – the wishlist owner's first name
  *   {partner} – the voter's first name
- *   {count}   – the number of items on the board
+ *   {count}   – the number of items on the wishlist
  */
 export const DEFAULT_COPY = {
-  voteHeadline:    "{shopper} wants your vote",
-  voteIntro:       "Swipe through {count} pieces. It only takes a minute.",
+  voteHeadline:    "{shopper} wants your opinion",
+  voteIntro:       "{count} pieces to look at. It only takes a minute.",
   loveLabel:       "Love It",
   maybeLabel:      "Maybe",
   passLabel:       "Not For Us",
   thanksHeadline:  "Thanks, {partner}.",
   thanksBody:      "{shopper} can see your votes now.",
-  expiredHeadline: "This board has closed",
+  expiredHeadline: "This wishlist has closed",
   expiredBody:     "Ask {shopper} to share a new link.",
   resultsHeadline:        "{partner} loved {loved} of {total}.",
   resultsNoneLoved:       "{partner} didn't love any of these.",

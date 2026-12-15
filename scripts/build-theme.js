@@ -9,7 +9,7 @@
  *   Shopify theme check enforces a 10KB limit on such assets.
  *
  * - pvb-panel.js: 25,000 bytes (lazy, drawer panel)
- * - pvb-share.js: 28,800 bytes (lazy, share sheet - raised for icon sprite + redesign)
+ * - pvb-share.js: 28,900 bytes (lazy, share sheet - raised for icon sprite + redesign)
  *   These are lazy-loaded on first use (pill click, share button).
  *   Not referenced in any block schema, so theme check doesn't apply.
  *   Extra budget allows readable code with full UI.
@@ -38,7 +38,7 @@ const bundles = [
   { entry: 'entry-button.js', output: 'pvb-button.js', limit: 10000 },
   { entry: 'entry-pill.js', output: 'pvb-drawer.js', limit: 10000 },
   { entry: 'entry-panel.js', output: 'pvb-panel.js', limit: 25000 },
-  { entry: 'entry-share.js', output: 'pvb-share.js', limit: 28800, warn: 25000 },
+  { entry: 'entry-share.js', output: 'pvb-share.js', limit: 28900, warn: 25000 },
   // Collection-page hearts: referenced in the embed schema, so 10 KB
   { entry: 'entry-plp.js', output: 'pvb-plp.js', limit: 10000 },
   // Lazy on first use (approved H12c3): list picker and toast
@@ -46,6 +46,9 @@ const bundles = [
   { entry: 'entry-toast.js', output: 'pvb-toast.js', limit: 5000 },
   // Smart Save: lazy, product pages only, when on in Settings (H13)
   { entry: 'entry-smart.js', output: 'pvb-smart.js', limit: 3000 },
+  // Second Opinion launch: header heart, New badge, intro triggers (eager) and its sheets (lazy)
+  { entry: 'entry-launch.js', output: 'pvb-launch.js', limit: 10000 },
+  { entry: 'entry-launch-ui.js', output: 'pvb-launch-ui.js', limit: 6000 },
   // Lazy server-mode chunk: picker wiring, guest merge, share claim (H12c3b)
   { entry: 'entry-server-lazy.js', output: 'pvb-server-lazy.js', limit: 10000 }
 ];

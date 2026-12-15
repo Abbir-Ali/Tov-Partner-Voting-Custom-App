@@ -138,8 +138,8 @@ export default function CustomersPage() {
               <thead>
                 <tr>
                   <th>Customer</th>
-                  <th className="pvb-cust-num">Boards Shared</th>
-                  <th className="pvb-cust-num">Board Orders</th>
+                  <th className="pvb-cust-num">Second Opinions Shared</th>
+                  <th className="pvb-cust-num">Second Opinion Orders</th>
                   <th className="pvb-cust-num">Revenue</th>
                 </tr>
               </thead>
@@ -188,7 +188,7 @@ export default function CustomersPage() {
             {repeatOnly
               ? "No repeat board buyers yet in this period."
               : guestBoards > 0
-                ? `${guestBoards} board${guestBoards !== 1 ? "s" : ""} shared by guest shoppers, none by logged-in customers in this period.`
+                ? `${guestBoards} Second Opinion${guestBoards !== 1 ? "s" : ""} shared by guest shoppers, none by logged-in customers in this period.`
                 : "No boards shared yet in this period."}
           </p>
         )}

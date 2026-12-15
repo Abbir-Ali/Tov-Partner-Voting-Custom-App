@@ -407,9 +407,9 @@
 
   document.addEventListener('keydown', function (e) {
     // Don't close drawer on Escape if share sheet is open (it handles its own Escape)
-    var shareOpen = document.querySelector('.pvb-share-overlay[data-open="true"]');
+    var shareOpen = document.querySelector('.pvb-share-overlay[data-open="true"], .pvb-so-overlay[data-open="true"]');
     if (e.key === 'Escape' && overlay.dataset.open === 'true' && !shareOpen) closeDrawer();
-    if (e.key === 'Tab' && overlay.dataset.open === 'true') trapFocus(e);
+    if (e.key === 'Tab' && overlay.dataset.open === 'true' && !document.querySelector('.pvb-so-overlay[data-open="true"]')) trapFocus(e);
   });
 
   if (itemsList) {

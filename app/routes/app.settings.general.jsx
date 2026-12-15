@@ -24,6 +24,8 @@ export const loader = async ({ request }) => {
     browseLink: settings.browseLink,
     smartSaveEnabled: settings.smartSaveEnabled,
     smartSaveThreshold: settings.smartSaveThreshold,
+    newBadgeUntil: settings.newBadgeUntil,
+    momentPromptEnabled: settings.momentPromptEnabled,
     wishlistAlertsEnabled: settings.wishlistAlertsEnabled,
     priceDropMinPercent: settings.priceDropMinPercent,
     lowStockThreshold: settings.lowStockThreshold,
@@ -48,6 +50,8 @@ export const action = async ({ request }) => {
     browseLink: formData.get("browseLink"),
     smartSaveEnabled: formData.get("smartSaveEnabled"),
     smartSaveThreshold: formData.get("smartSaveThreshold"),
+    newBadgeUntil: formData.get("newBadgeUntil"),
+    momentPromptEnabled: formData.get("momentPromptEnabled"),
     wishlistAlertsEnabled: formData.get("wishlistAlertsEnabled"),
     priceDropMinPercent: formData.get("priceDropMinPercent"),
     lowStockThreshold: formData.get("lowStockThreshold"),
@@ -123,7 +127,7 @@ export default function GeneralSettings() {
             </div>
             <div className="pvb-settings-fields">
               <s-switch
-                label="Enable Partner Voting Board on the storefront"
+                label="Enable TOV Wishlist on the storefront"
                 name="enabled"
                 checked={settings.enabled || undefined}
               />
@@ -134,7 +138,7 @@ export default function GeneralSettings() {
         <s-section>
           <div className="pvb-settings-layout">
             <div className="pvb-settings-help">
-              <h3>Board Limits</h3>
+              <h3>Second Opinion Limits</h3>
               <p>
                 Control how long boards stay active, how many pieces each board
                 can hold, and how many boards a shopper can share per day.
@@ -142,7 +146,7 @@ export default function GeneralSettings() {
             </div>
             <div className="pvb-settings-fields">
               <s-number-field
-                label="Board expiry (days after sharing)"
+                label="Second Opinion expiry (days after sharing)"
                 name="boardExpiryDays"
                 min={LIMITS.boardExpiryDays[0]}
                 max={LIMITS.boardExpiryDays[1]}
@@ -229,6 +233,34 @@ export default function GeneralSettings() {
                 value={String(settings.smartSaveThreshold)}
                 error={errors.smartSaveThreshold}
                 help-text="Product page visits by the same shopper, at least 30 minutes apart. Between 2 and 10."
+              />
+            </div>
+          </div>
+        </s-section>
+
+        <s-section>
+          <div className="pvb-settings-layout">
+            <div className="pvb-settings-help">
+              <h3>Second Opinion Launch</h3>
+              <p>
+                Help shoppers find Second Opinion. A small New badge sits on
+                every Second Opinion button until they open the share flow or
+                the date passes. After their 2nd or 3rd save, the save note
+                offers a Second Opinion once.
+              </p>
+            </div>
+            <div className="pvb-settings-fields">
+              <s-text-field
+                label="Show New badge until"
+                name="newBadgeUntil"
+                value={settings.newBadgeUntil || ""}
+                error={errors.newBadgeUntil}
+                help-text="Date as YYYY-MM-DD. Leave empty to hide the badge."
+              />
+              <s-switch
+                label="Offer a Second Opinion after the 2nd or 3rd save"
+                name="momentPromptEnabled"
+                checked={settings.momentPromptEnabled || undefined}
               />
             </div>
           </div>

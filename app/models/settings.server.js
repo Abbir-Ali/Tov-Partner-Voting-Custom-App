@@ -109,6 +109,9 @@ function getDefaultSettings() {
     // Smart Save: off until the merchant turns it on
     smartSaveEnabled: false,
     smartSaveThreshold: 3,
+    // Second Opinion launch: New badge until this date (YYYY-MM-DD), prompt after saves
+    newBadgeUntil: "2027-01-26",
+    momentPromptEnabled: true,
     // Wishlist alerts: off until the merchant turns them on
     wishlistAlertsEnabled: false,
     priceDropMinPercent: 10,
@@ -345,6 +348,16 @@ export function validateGeneralSettings(input) {
   }
   if (input.smartSaveThreshold !== undefined) {
     data.smartSaveThreshold = validateInt("smartSaveThreshold", input.smartSaveThreshold, LIMITS.smartSaveThreshold);
+  }
+
+  // Second Opinion launch
+  if (input.newBadgeUntil !== undefined && input.newBadgeUntil !== null) {
+    const v = String(input.newBadgeUntil).trim();
+    if (v === "" || /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v))) data.newBadgeUntil = v;
+    else errors.newBadgeUntil = "Use a date like 2027-01-26, or leave empty to hide the badge.";
+  }
+  if (input.momentPromptEnabled !== undefined) {
+    data.momentPromptEnabled = parseBool(input.momentPromptEnabled);
   }
 
   // Wishlist alerts

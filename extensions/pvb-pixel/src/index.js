@@ -50,6 +50,13 @@ register(({ analytics, init, settings }) => {
     pvb_wishlist_add: "wishlist_add",
     pvb_smart_save_undo: "smart_save_undo",
     pvb_wishlist_remove: "wishlist_remove",
+    pvb_second_opinion_intro_shown: "second_opinion_intro_shown",
+    pvb_second_opinion_intro_try: "second_opinion_intro_try",
+    pvb_second_opinion_intro_dismiss: "second_opinion_intro_dismiss",
+    pvb_second_opinion_new_badge_click: "second_opinion_new_badge_click",
+    pvb_second_opinion_howitworks_open: "second_opinion_howitworks_open",
+    pvb_second_opinion_moment_prompt_shown: "second_opinion_moment_prompt_shown",
+    pvb_second_opinion_moment_prompt_click: "second_opinion_moment_prompt_click",
   };
 
   for (const [customEvent, eventType] of Object.entries(eventMap)) {

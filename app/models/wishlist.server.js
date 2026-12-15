@@ -1161,6 +1161,17 @@ export async function editWishlist(admin, customerId, edit) {
   }
 }
 
+// Shopper flags (Second Opinion intro seen, share flow opened). No items touched.
+const FLAG_NAMES = ["intro", "seen"];
+export async function setFlag(admin, customerId, flag) {
+  if (!FLAG_NAMES.includes(flag)) return { ok: false, error: "INVALID" };
+  return editWishlist(admin, customerId, (wl) => {
+    if (wl.flags && wl.flags[flag]) return { write: false, result: { ok: true } };
+    wl.flags = { ...(wl.flags || {}), [flag]: 1 };
+    return { write: true, result: { ok: true } };
+  });
+}
+
 /**
  * Get lists metadata.
  * @param {Object} admin - Admin client

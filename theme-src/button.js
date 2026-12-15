@@ -57,11 +57,19 @@
     var savedEl = el('span', 'pvb-pdp-saved');
     var askBtn = el('button', 'pvb-pdp-ask', askLabel);
     askBtn.type = 'button';
+    askBtn.setAttribute('data-pvb-so', '');
+    var howBtn = el('button', 'pvb-pdp-how', '?');
+    howBtn.type = 'button';
+    howBtn.setAttribute('aria-label', 'How It Works');
+    howBtn.setAttribute('data-pvb-how', '');
+    var askWrap = el('span', 'pvb-pdp-askwrap');
+    askWrap.appendChild(askBtn);
+    askWrap.appendChild(howBtn);
     line.appendChild(savedEl);
-    line.appendChild(askBtn);
+    line.appendChild(askWrap);
     var fullMsg = el('p', 'pvb-full-msg', w.dataset.labelFull || '');
     fullMsg.hidden = true;
-    if (w.dataset.pvbExcluded) askBtn.hidden = true;
+    if (w.dataset.pvbExcluded) askWrap.hidden = true;
     if (themed) {
       // Under the heart, inside the same row (the row class wraps it to its own line)
       mount.parentNode.insertBefore(line, mount.nextSibling);

@@ -9,7 +9,7 @@ export const loader = async ({ request }) => {
 // What the app stores (read-only info)
 const DATA_STORED = [
   {
-    category: "Board data",
+    category: "Second Opinion data",
     items: [
       "Product and variant IDs for saved pieces",
       "Shopper's first name (from share form)",

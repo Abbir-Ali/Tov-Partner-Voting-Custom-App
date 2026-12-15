@@ -1,0 +1,257 @@
+#!/usr/bin/env node
+/* eslint-env node */
+/**
+ * Second Opinion launch checks in a real browser (Playwright, page fixture, no store needed):
+ * header heart, floating pill fallback, New badge, intro once, How It Works,
+ * save prompt once, events once. Screenshots go to .kiro/handoff/screens/t82-*.png.
+ *
+ * Usage: node scripts/launch-check.mjs
+ */
+import { chromium } from "playwright";
+import { readFileSync, mkdirSync } from "node:fs";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const assets = join(root, "extensions", "pvb-theme", "assets");
+const SHOTS = join(root, ".kiro", "handoff", "screens");
+mkdirSync(SHOTS, { recursive: true });
+
+let pass = 0;
+let fail = 0;
+function ok(cond, name) {
+  if (cond) pass++;
+  else { fail++; console.log("FAIL:", name); }
+}
+
+function fixture({ mount = true, cfg = {}, floating = "auto", page = false } = {}) {
+  const data = { loggedIn: false, maxItems: 200, maxLists: 10, newUntil: "2099-01-01", moment: true, flags: null, ...cfg };
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fx.test/a/pvb-board.css"></head>
+<body style="margin:0;font-family:Montserrat,Arial,sans-serif">
+<header style="background:#000;color:#fff;display:flex;justify-content:flex-end;align-items:center;height:64px;padding:0 16px">
+  ${mount ? '<div class="pvb-header-heart" data-pvb-header-heart></div>' : ""}
+  <a id="cart-icon-bubble" class="header__icon" href="/cart" style="color:#fff;display:flex;width:44px;height:44px;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor"><path d="M3 4h18l-2 12H5z"/></svg></a>
+</header>
+<main style="padding:24px">
+  ${page ? '<div class="pvb-wl"><button data-share="opinion" data-pvb-so>Get a Second Opinion</button> <button data-pvb-how>How It Works</button></div>' : ""}
+  <button id="ask" data-pvb-so style="text-decoration:underline">Ask Someone</button>
+  <button id="how" data-pvb-how aria-label="How It Works">?</button>
+</main>
+<div class="pvb-drawer" data-pvb-drawer data-floating="${floating}"><button type="button" class="pvb-pill"><span class="pvb-pill-label">Your Wishlist</span><span class="pvb-pill-badge">0</span></button></div>
+<script type="application/json" id="pvb-wishlist-data">${JSON.stringify(data)}</script>
+<script type="application/json" id="pvb-wishlist-items">[]</script>
+<div id="pvb-assets" hidden data-launch-ui="https://fx.test/a/pvb-launch-ui.js" data-share="https://fx.test/a/none.js"></div>
+<script>
+  window.__events = []; window.__req = [];
+  window.Shopify = { routes: { root: "/" }, analytics: { publish: function (n) { window.__events.push(n); } } };
+  window.__pvbShare = true;
+  window.addEventListener("pvb:share-request", function (e) { window.__req.push(e.detail || {}); });
+  window.addEventListener("pvb:open-drawer", function () { window.__opened = (window.__opened || 0) + 1; });
+</script>
+<script src="https://fx.test/a/pvb-core.js"></script>
+<script src="https://fx.test/a/pvb-launch.js"></script>
+</body></html>`;
+}
+
+async function open(browser, size, html, ctxOpts = {}) {
+  const ctx = await browser.newContext({ viewport: size, ...ctxOpts });
+  const page = await ctx.newPage();
+  await page.route("https://fx.test/**", (route) => {
+    const u = new URL(route.request().url());
+    if (u.pathname === "/page") return route.fulfill({ contentType: "text/html", body: html });
+    const f = u.pathname.replace("/a/", "");
+    try {
+      const body = readFileSync(join(assets, f));
+      return route.fulfill({ contentType: f.endsWith(".css") ? "text/css" : "application/javascript", body });
+    } catch {
+      return route.fulfill({ status: 404, body: "" });
+    }
+  });
+  await page.goto("https://fx.test/page");
+  await page.evaluate(() => { window.__pvb.loadAsset; });
+  await page.waitForFunction(() => window.__pvb);
+  return { ctx, page };
+}
+
+const save = (page, n) => page.evaluate((n) => { window.__pvb.addItem({ variantId: String(1000 + n), productId: String(n), handle: "p" + n }); }, n);
+const evCount = (page, name) => page.evaluate((n) => window.__events.filter((e) => e === "pvb_second_opinion_" + n).length, name);
+
+const browser = await chromium.launch();
+const sizes = { d: { width: 1440, height: 900 }, m: { width: 390, height: 844 } };
+
+for (const [k, size] of Object.entries(sizes)) {
+  // Header heart
+  {
+    const { ctx, page } = await open(browser, size, fixture());
+    await page.waitForSelector(".pvb-hh");
+    const info = await page.evaluate(() => {
+      const h = document.querySelector(".pvb-hh svg"), c = document.querySelector("#cart-icon-bubble svg");
+      const hb = document.querySelector(".pvb-hh"), cb = document.querySelector("#cart-icon-bubble");
+      return { hw: getComputedStyle(h).width, cw: getComputedStyle(c).width, hc: getComputedStyle(hb).color, cc: getComputedStyle(cb).color,
+        pill: getComputedStyle(document.querySelector(".pvb-pill")).display, label: hb.getAttribute("aria-label") };
+    });
+    ok(info.hw === info.cw, k + " heart icon size matches cart icon");
+    ok(info.hc === info.cc, k + " heart colour matches cart icon");
+    ok(info.pill === "none", k + " floating pill hidden when header heart exists (auto)");
+    await save(page, 1); await save(page, 2);
+    const n = await page.textContent(".pvb-hh-n");
+    ok(n === "2", k + " heart badge shows count");
+    ok((await page.getAttribute(".pvb-hh", "aria-label")).includes("2 pieces"), k + " heart aria-label has count");
+    await page.click(".pvb-hh");
+    ok(await page.evaluate(() => window.__opened === 1), k + " heart click opens drawer");
+    if (k === "d") await page.locator("header").screenshot({ path: join(SHOTS, "t82-header-heart-1440.png") });
+    await ctx.close();
+  }
+  // Floating pill fallback and merchant switch
+  {
+    const a = await open(browser, size, fixture({ mount: false }));
+    ok(await a.page.evaluate(() => getComputedStyle(document.querySelector(".pvb-pill")).display !== "none"), k + " pill shows without header mount (auto)");
+    await a.ctx.close();
+    const b = await open(browser, size, fixture({ mount: true, floating: "on" }));
+    ok(await b.page.evaluate(() => getComputedStyle(document.querySelector(".pvb-pill")).display !== "none"), k + " pill shows when set to Always show");
+    await b.ctx.close();
+    const c = await open(browser, size, fixture({ mount: false, floating: "off" }));
+    ok(await c.page.evaluate(() => getComputedStyle(document.querySelector(".pvb-pill")).display === "none"), k + " pill hidden when set to Never show");
+    await c.ctx.close();
+  }
+  // New badge
+  {
+    const { ctx, page } = await open(browser, size, fixture());
+    ok((await page.locator("#ask .pvb-new").count()) === 1, k + " New badge on Second Opinion button");
+    await page.evaluate(() => { const b = document.createElement("button"); b.id = "late"; b.setAttribute("data-pvb-so", ""); b.textContent = "Share"; document.body.appendChild(b); });
+    await page.waitForSelector("#late .pvb-new");
+    await page.click("#ask");
+    ok((await evCount(page, "new_badge_click")) === 1, k + " new_badge_click fires once");
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent("pvb:share-request", { detail: {} })));
+    await page.waitForFunction(() => !document.querySelector(".pvb-new"));
+    ok(true, k + " New badge gone after share flow opened");
+    await page.reload();
+    await page.waitForFunction(() => window.__pvb);
+    ok((await page.locator(".pvb-new").count()) === 0, k + " New badge stays gone on this device");
+    await ctx.close();
+    const old = await open(browser, size, fixture({ cfg: { newUntil: "2020-01-01" } }));
+    ok((await old.page.locator(".pvb-new").count()) === 0, k + " New badge hidden after the date");
+    await old.ctx.close();
+    const empty = await open(browser, size, fixture({ cfg: { newUntil: "" } }));
+    ok((await empty.page.locator(".pvb-new").count()) === 0, k + " New badge hidden when date empty");
+    await empty.ctx.close();
+    const cust = await open(browser, size, fixture({ cfg: { flags: { seen: 1 } } }));
+    ok((await cust.page.locator(".pvb-new").count()) === 0, k + " New badge hidden for customer flag seen");
+    await cust.ctx.close();
+  }
+  // Intro: needs 2+ pieces, shows once, Not Now / Try It / Esc
+  {
+    const { ctx, page } = await open(browser, size, fixture());
+    await save(page, 1);
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent("pvb:drawer-open")));
+    await page.waitForTimeout(800);
+    ok((await page.locator(".pvb-so-overlay").count()) === 0, k + " no intro with 1 piece");
+    await save(page, 2);
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent("pvb:drawer-open")));
+    await page.waitForSelector(".pvb-so-overlay[data-open='true']");
+    ok((await page.textContent(".pvb-so-t")).includes("New: Get a Second Opinion"), k + " intro title");
+    ok((await page.locator(".pvb-so-step").count()) === 3, k + " intro has 3 steps");
+    ok(await page.evaluate(() => document.querySelector(".pvb-so-box").getAttribute("aria-modal") === "true"), k + " intro is a modal dialog");
+    await page.screenshot({ path: join(SHOTS, `t82-intro-${k === "d" ? 1440 : 390}.png`) });
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent("pvb:drawer-open")));
+    await page.waitForTimeout(700);
+    ok((await page.locator(".pvb-so-overlay").count()) === 1, k + " intro not stacked");
+    await page.click("text=Not Now");
+    await page.waitForSelector(".pvb-so-overlay", { state: "detached" });
+    ok((await evCount(page, "intro_shown")) === 1 && (await evCount(page, "intro_dismiss")) === 1, k + " intro shown and dismiss events once");
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent("pvb:drawer-open")));
+    await page.waitForTimeout(800);
+    ok((await page.locator(".pvb-so-overlay").count()) === 0, k + " intro never again after Not Now");
+    await page.reload();
+    await page.waitForFunction(() => window.__pvb);
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent("pvb:drawer-open")));
+    await page.waitForTimeout(800);
+    ok((await page.locator(".pvb-so-overlay").count()) === 0, k + " intro never again after reload");
+    await ctx.close();
+  }
+  {
+    // Try It starts the share flow; Esc counts as Not Now; customer flag blocks it
+    const { ctx, page } = await open(browser, size, fixture({ page: true }));
+    await save(page, 1); await save(page, 2);
+    await page.waitForSelector(".pvb-so-overlay[data-open='true']", { timeout: 4000 });
+    ok(true, k + " intro shows on the wishlist page");
+    await page.evaluate(() => { document.querySelector('.pvb-wl [data-share="opinion"]').addEventListener("click", () => { window.__tried = 1; }); });
+    await page.click("text=Try It");
+    await page.waitForSelector(".pvb-so-overlay", { state: "detached" });
+    ok(await page.evaluate(() => window.__tried === 1), k + " Try It opens the share flow");
+    ok((await evCount(page, "intro_try")) === 1 && (await evCount(page, "intro_dismiss")) === 0, k + " intro_try fires once");
+    await page.reload();
+    await page.waitForFunction(() => window.__pvb);
+    await page.waitForTimeout(1200);
+    ok((await page.locator(".pvb-so-overlay").count()) === 0, k + " intro never again after Try It");
+    await ctx.close();
+    const e = await open(browser, size, fixture());
+    await save(e.page, 1); await save(e.page, 2);
+    await e.page.evaluate(() => window.dispatchEvent(new CustomEvent("pvb:drawer-open")));
+    await e.page.waitForSelector(".pvb-so-overlay[data-open='true']");
+    await e.page.keyboard.press("Escape");
+    await e.page.waitForSelector(".pvb-so-overlay", { state: "detached" });
+    ok((await evCount(e.page, "intro_dismiss")) === 1, k + " Esc closes intro as Not Now");
+    await e.ctx.close();
+    const f = await open(browser, size, fixture({ cfg: { flags: { intro: 1 } } }));
+    await save(f.page, 1); await save(f.page, 2);
+    await f.page.evaluate(() => window.dispatchEvent(new CustomEvent("pvb:drawer-open")));
+    await f.page.waitForTimeout(800);
+    ok((await f.page.locator(".pvb-so-overlay").count()) === 0, k + " no intro when the customer flag is set");
+    await f.ctx.close();
+  }
+  // How It Works
+  {
+    const { ctx, page } = await open(browser, size, fixture());
+    await page.focus("#how");
+    await page.click("#how");
+    await page.waitForSelector(".pvb-so-overlay[data-open='true']");
+    ok((await page.textContent(".pvb-so-t")) === "How It Works", k + " How It Works title");
+    ok((await page.textContent(".pvb-so-ex")).includes("Alex loved 3 of 5. Your cart is ready."), k + " How It Works example");
+    ok((await evCount(page, "howitworks_open")) === 1, k + " howitworks_open fires once");
+    await page.screenshot({ path: join(SHOTS, `t82-how-it-works-${k === "d" ? 1440 : 390}.png`) });
+    await page.keyboard.press("Escape");
+    await page.waitForSelector(".pvb-so-overlay", { state: "detached" });
+    ok(await page.evaluate(() => document.activeElement && document.activeElement.id === "how"), k + " focus returns after close");
+    await page.click("#how");
+    await page.waitForSelector(".pvb-so-overlay[data-open='true']");
+    await page.click("text=Get a Second Opinion");
+    await page.waitForSelector(".pvb-so-overlay", { state: "detached" });
+    await ctx.close();
+  }
+  // Save prompt: 2nd save only, once; off by setting; off after sharing
+  {
+    const { ctx, page } = await open(browser, size, fixture());
+    await save(page, 1);
+    await page.waitForTimeout(1900);
+    ok((await page.locator(".pvb-so-mo").count()) === 0, k + " no prompt after the 1st save");
+    await save(page, 2);
+    await page.waitForSelector(".pvb-so-mo.is-on", { timeout: 4000 });
+    ok((await page.textContent(".pvb-so-mo")).includes("Deciding with someone?"), k + " prompt text");
+    ok((await evCount(page, "moment_prompt_shown")) === 1, k + " moment_prompt_shown once");
+    if (k === "m") await page.screenshot({ path: join(SHOTS, "t82-moment-prompt-390.png") });
+    await page.click(".pvb-so-mo button:not(.pvb-so-mo-x)");
+    ok((await evCount(page, "moment_prompt_click")) === 1, k + " moment_prompt_click once");
+    ok(await page.evaluate(() => window.__req.length === 1), k + " prompt button opens the share flow");
+    await save(page, 3);
+    await page.waitForTimeout(1900);
+    ok((await page.locator(".pvb-so-mo").count()) === 0, k + " prompt not repeated on the 3rd save");
+    await ctx.close();
+    const off = await open(browser, size, fixture({ cfg: { moment: false } }));
+    await save(off.page, 1); await save(off.page, 2);
+    await off.page.waitForTimeout(1900);
+    ok((await off.page.locator(".pvb-so-mo").count()) === 0, k + " prompt off by admin toggle");
+    await off.ctx.close();
+    const sh = await open(browser, size, fixture());
+    await sh.page.evaluate(() => window.dispatchEvent(new CustomEvent("pvb:share-request", { detail: {} })));
+    await save(sh.page, 1); await save(sh.page, 2);
+    await sh.page.waitForTimeout(1900);
+    ok((await sh.page.locator(".pvb-so-mo").count()) === 0, k + " no prompt once the shopper has shared");
+    await sh.ctx.close();
+  }
+}
+
+await browser.close();
+console.log(`\n${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);

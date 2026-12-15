@@ -1,0 +1,171 @@
+/**
+ * PVB Launch: header heart, New badges, first-time intro, How It Works and the
+ * save prompt for Second Opinion. Eager part; the sheets live in launch-ui.js.
+ * Requires core.js (waits for pvb:ready).
+ */
+(function () {
+  'use strict';
+
+  if (window.__pvbLaunch) return;
+  window.__pvbLaunch = true;
+
+  var LS = 'pvb:so:';
+  var HEART = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 20.5l-1.2-1.1C6.3 15.3 3.5 12.7 3.5 9.5 3.5 7 5.5 5 8 5c1.6 0 3.2.8 4 2.1C12.8 5.8 14.4 5 16 5c2.5 0 4.5 2 4.5 4.5 0 3.2-2.8 5.8-7.3 9.9L12 20.5z"/></svg>';
+
+  function store(k, v) {
+    try {
+      if (v === undefined) return localStorage.getItem(LS + k);
+      localStorage.setItem(LS + k, v);
+    } catch (e) { /* private mode */ }
+    return null;
+  }
+
+  function init() {
+    var pvb = window.__pvb;
+    if (!pvb) return;
+    var cfg = {};
+    try {
+      var d = document.getElementById('pvb-wishlist-data') || document.getElementById('pvb-wishlist-data-fallback');
+      cfg = JSON.parse(d.textContent) || {};
+    } catch (e) { /* no data */ }
+    var flags = cfg.flags || {};
+    var drawer = document.querySelector('[data-pvb-drawer]');
+
+    function has(k) { return !!(store(k) || flags[k]); }
+    function mark(k) {
+      store(k, '1');
+      if (flags[k]) return;
+      flags[k] = 1;
+      if (!pvb.isLoggedIn()) return;
+      try {
+        fetch((window.Shopify && window.Shopify.routes && window.Shopify.routes.root || '/') + 'apps/board/api/wishlist/flag', {
+          method: 'POST', credentials: 'same-origin', keepalive: true,
+          headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ flag: k })
+        }).catch(function () {});
+      } catch (e) { /* ignore */ }
+    }
+    function ev(name, data) { pvb.publishEvent('second_opinion_' + name, data); }
+
+    // ---- Header heart ----
+    var mount = document.querySelector('[data-pvb-header-heart]');
+    if (mount) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'pvb-hh header__icon';
+      btn.setAttribute('aria-haspopup', 'dialog');
+      btn.innerHTML = HEART + '<span class="pvb-hh-n" hidden></span>';
+      mount.appendChild(btn);
+      if (drawer) drawer.setAttribute('data-pvb-hh', '1');
+      // Same size and colour as the cart icon
+      var cart = document.querySelector('#cart-icon-bubble, .header__icon--cart');
+      var cartSvg = cart && cart.querySelector('svg');
+      if (cart) btn.style.color = getComputedStyle(cart).color;
+      if (cartSvg) {
+        var cs = getComputedStyle(cartSvg);
+        btn.firstChild.style.width = cs.width;
+        btn.firstChild.style.height = cs.height;
+      }
+      var num = btn.lastChild;
+      var paint = function () {
+        var n = pvb.getShownItems().length;
+        num.textContent = n > 99 ? '99+' : n;
+        num.hidden = n === 0;
+        btn.setAttribute('aria-label', 'Wishlist' + (n ? ', ' + n + (n === 1 ? ' piece' : ' pieces') : ''));
+      };
+      btn.setAttribute('aria-expanded', 'false');
+      btn.addEventListener('click', function () { pvb.dispatchEvent('pvb:open-drawer'); });
+      ['pvb:saved', 'pvb:removed', 'pvb:merged', 'pvb:ready', 'pvb:synced'].forEach(function (n) { window.addEventListener(n, paint); });
+      paint();
+    }
+
+    // ---- New badge ----
+    var until = cfg.newUntil ? Date.parse(cfg.newUntil) + 864e5 : 0;
+    function badgeOn() { return until > Date.now() && !has('seen'); }
+    function decorate() {
+      var on = badgeOn();
+      var els = document.querySelectorAll('[data-pvb-so]');
+      for (var i = 0; i < els.length; i++) {
+        var b = els[i].querySelector(':scope > .pvb-new');
+        if (on && !b) {
+          b = document.createElement('span');
+          b.className = 'pvb-new';
+          b.textContent = 'New';
+          els[i].appendChild(b);
+        } else if (!on && b) b.remove();
+      }
+    }
+    var queued = false;
+    function later() {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(function () { queued = false; decorate(); });
+    }
+    if (badgeOn() && window.MutationObserver) {
+      new MutationObserver(later).observe(document.body, { childList: true, subtree: true });
+      decorate();
+    }
+
+    // ---- Sheets (lazy) ----
+    function ui(fn) {
+      var go = function () { if (window.__pvbLaunchUI) fn(window.__pvbLaunchUI); };
+      if (window.__pvbLaunchUI) return go();
+      pvb.loadAsset('launch-ui').then(go, function () {});
+    }
+    function startShare() {
+      var opinion = document.querySelector('.pvb-wl [data-share="opinion"]');
+      if (opinion) { opinion.click(); return; }
+      var items = pvb.getShownItems().map(function (i) { return { variantId: String(i.variantId), handle: i.handle }; });
+      if (!items.length) return;
+      var go = function () { pvb.dispatchEvent('pvb:share-request', { items: items }); };
+      if (window.__pvbShare) return go();
+      pvb.loadAsset('share').then(go, function () {});
+    }
+    var api = { ev: ev, mark: mark, startShare: startShare, pvb: pvb };
+    function showHow() { ui(function (u) { u.open('how', api); }); }
+
+    document.addEventListener('click', function (e) {
+      var t = e.target.closest && e.target.closest('[data-pvb-how], [data-pvb-so]');
+      if (!t) return;
+      if (t.hasAttribute('data-pvb-how')) { e.preventDefault(); showHow(); return; }
+      if (t.querySelector(':scope > .pvb-new')) ev('new_badge_click');
+    }, true);
+
+    // Opening the share flow ends the New badge and the prompts
+    window.addEventListener('pvb:share-request', function () {
+      mark('seen');
+      decorate();
+    });
+
+    // ---- First-time intro ----
+    var introShown = false;
+    function maybeIntro() {
+      if (introShown || has('intro') || has('seen') || pvb.getCount() < 2) return;
+      introShown = true;
+      ui(function (u) { u.open('intro', api); });
+    }
+    window.addEventListener('pvb:drawer-open', function () { setTimeout(maybeIntro, 450); });
+    if (document.querySelector('.pvb-wl')) setTimeout(maybeIntro, 900);
+
+    // ---- Prompt after the 2nd or 3rd save ----
+    window.addEventListener('pvb:saved', function (e) {
+      var vid = e.detail && e.detail.variantId;
+      if (!vid || cfg.moment === false || has('seen') || store('moment')) return;
+      if (pvb.isSavedForYou && pvb.isSavedForYou(vid)) return;
+      var seen = (store('saves') || '').split(',').filter(Boolean);
+      if (seen.indexOf(String(vid)) < 0) { seen.push(String(vid)); store('saves', seen.slice(-5).join(',')); }
+      if (seen.length < 2 || seen.length > 3) return;
+      store('moment', '1');
+      setTimeout(function () { ui(function (u) { u.open('moment', api); }); }, 1400);
+    });
+  }
+
+  if (window.__pvb) {
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+    else init();
+  } else {
+    window.addEventListener('pvb:ready', function () {
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+      else init();
+    }, { once: true });
+  }
+})();

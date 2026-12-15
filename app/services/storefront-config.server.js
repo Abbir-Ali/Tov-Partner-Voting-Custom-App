@@ -42,6 +42,8 @@ export async function syncStorefrontConfig(admin, shop) {
       allowGroupLinks: settings.allowGroupLinks,
       smartSaveEnabled: settings.smartSaveEnabled === true,
       smartSaveThreshold: settings.smartSaveThreshold,
+      newBadgeUntil: settings.newBadgeUntil || "",
+      momentPromptEnabled: settings.momentPromptEnabled !== false,
     });
 
     // Write to app metafield
