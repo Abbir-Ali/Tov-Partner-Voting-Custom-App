@@ -158,7 +158,7 @@ async function handleAdd(request) {
 
     if (!result.ok) {
       const status = result.error === "LIST_NOT_FOUND" ? 404 :
-                     result.error === "CONFLICT_RETRY" ? 409 :
+                     (result.error === "CONFLICT_RETRY" || result.error === "WRITE_GUARD") ? 409 :
                      result.error === "UPSTREAM" ? 503 : 400;
       return json({ ok: false, error: result.error, code: result.error }, status);
     }
@@ -263,7 +263,7 @@ async function handleRemove(request) {
 
     if (!result.ok) {
       const status = result.error === "LIST_NOT_FOUND" ? 404 :
-                     result.error === "CONFLICT_RETRY" ? 409 :
+                     (result.error === "CONFLICT_RETRY" || result.error === "WRITE_GUARD") ? 409 :
                      result.error === "UPSTREAM" ? 503 : 400;
       return json({ ok: false, error: result.error, code: result.error }, status);
     }
@@ -288,6 +288,7 @@ const CHANGE_STATUS = {
   VARIANT_MISMATCH: 400,
   INVALID_ITEM: 400,
   CONFLICT_RETRY: 409,
+  WRITE_GUARD: 409,
   UPSTREAM: 503,
 };
 
