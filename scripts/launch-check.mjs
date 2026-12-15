@@ -27,11 +27,11 @@ function ok(cond, name) {
 function fixture({ mount = true, cfg = {}, floating = "auto", page = false } = {}) {
   const data = { loggedIn: false, maxItems: 200, maxLists: 10, newUntil: "2099-01-01", moment: true, flags: null, ...cfg };
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="https://fx.test/a/pvb-board.css"></head>
+<link rel="stylesheet" href="https://fx.test/a/pvb-board.css"><style>.header__icon span{display:flex;align-self:stretch;height:100%;flex:1}.cart-count-bubble{position:absolute;bottom:.8rem;left:2.2rem;min-width:1.7rem;height:1.7rem;border-radius:1rem;background:#fff;color:#000;font-size:11px;display:flex;align-items:center;justify-content:center}</style></head>
 <body style="margin:0;font-family:Montserrat,Arial,sans-serif">
 <header style="background:#000;color:#fff;display:flex;justify-content:flex-end;align-items:center;height:64px;padding:0 16px">
   ${mount ? '<div class="pvb-header-heart" data-pvb-header-heart></div>' : ""}
-  <a id="cart-icon-bubble" class="header__icon" href="/cart" style="color:#fff;display:flex;width:44px;height:44px;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor"><path d="M3 4h18l-2 12H5z"/></svg></a>
+  <a id="cart-icon-bubble" class="header__icon" href="/cart" style="color:#fff;display:flex;width:44px;height:44px;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor"><path d="M3 4h18l-2 12H5z"/></svg><div class="cart-count-bubble"><span>3</span></div></a>
 </header>
 <main style="padding:24px">
   ${page ? '<div class="pvb-wl"><button data-share="opinion" data-pvb-so>Get a Second Opinion</button> <button data-pvb-how>How It Works</button></div>' : ""}
@@ -100,7 +100,16 @@ for (const [k, size] of Object.entries(sizes)) {
     ok((await page.getAttribute(".pvb-hh", "aria-label")).includes("2 pieces"), k + " heart aria-label has count");
     await page.click(".pvb-hh");
     ok(await page.evaluate(() => window.__opened === 1), k + " heart click opens drawer");
-    if (k === "d") await page.locator("header").screenshot({ path: join(SHOTS, "t82-header-heart-1440.png") });
+    const bx = await page.evaluate(() => {
+      const n = document.querySelector(".pvb-hh-n").getBoundingClientRect(), h = document.querySelector(".pvb-hh").getBoundingClientRect();
+      const sv = document.querySelector(".pvb-hh svg").getBoundingClientRect();
+      return { raw: [n.left-h.left, n.top-h.top, sv.left-h.left, sv.top-h.top, sv.width], w: n.width, h: n.height, inside: n.left >= h.left && n.right <= h.right && n.top >= h.top && n.bottom <= h.bottom, clearOfHeart: (Math.max(0, Math.min(n.right, sv.right) - Math.max(n.left, sv.left)) * Math.max(0, Math.min(n.bottom, sv.bottom) - Math.max(n.top, sv.top))) / (sv.width * sv.height) < 0.2 && n.left + n.width / 2 > sv.left + sv.width / 2 && n.top + n.height / 2 > sv.top + sv.height / 2 };
+    });
+    ok(bx.h <= 18 && bx.w <= 26 && bx.inside, k + " badge is a small bubble inside the icon box (" + bx.w + "x" + bx.h + ")");
+    if (!bx.clearOfHeart) console.log(JSON.stringify(bx.raw)); ok(bx.clearOfHeart, k + " badge sits bottom-right and covers under 20% of the heart");
+    await page.evaluate(() => { for (let i = 3; i <= 100; i++) window.__pvb.addItem({ variantId: String(1000 + i), productId: String(i), handle: "p" + i }); });
+    ok((await page.textContent(".pvb-hh-n")) === "99+", k + " badge caps at 99+");
+    await page.locator("header").screenshot({ path: join(SHOTS, `t82b-header-badge-${k === "d" ? 1440 : 390}.png`) });
     await ctx.close();
   }
   // Floating pill fallback and merchant switch

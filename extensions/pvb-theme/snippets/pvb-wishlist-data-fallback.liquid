@@ -12,6 +12,7 @@
   "loggedIn": {{ is_logged_in | json }},
   "maxItems": {{ config_raw.wishlistMaxItems | default: 200 }},
   "maxLists": {{ config_raw.wishlistMaxLists | default: 10 }},
+  "readTs": {{ 'now' | date: '%s' }},
   "newUntil": {{ config_raw.newBadgeUntil | default: '' | json }},
   "moment": {% if config_raw.momentPromptEnabled == false %}false{% else %}true{% endif %},
   "flags": {{ customer.metafields['$app'].wishlist.value.flags | json }}
