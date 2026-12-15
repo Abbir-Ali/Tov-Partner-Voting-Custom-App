@@ -226,10 +226,10 @@ function buildVotePage({
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>${escapeForLiquid(board.ownerFirstName)} wants your vote</title>
+  <title>${escapeForLiquid(board.ownerFirstName)} wants your opinion</title>
   <meta name="robots" content="noindex,nofollow">
   <meta name="referrer" content="no-referrer">
-  <meta property="og:title" content="${escapeForLiquid(board.ownerFirstName)} wants your vote">
+  <meta property="og:title" content="${escapeForLiquid(board.ownerFirstName)} wants your opinion">
   <meta property="og:description" content="${items.length} pieces from ${escapeForLiquid(shopName)}. It only takes a minute.">
   <meta property="og:image" content="${escapeForLiquid(ogImage)}">
   <meta property="og:type" content="website">
@@ -536,7 +536,7 @@ async function buildMyBoardsPage({ url, admin, shop, browse }) {
   return `<meta name="robots" content="noindex,nofollow">
 {% raw %}<style>${MYBOARDS_CSS}</style>{% endraw %}
 ${AVATAR_SPRITE}
-<div class="pvb-mb" data-shop="{{ shop.name | escape }}"><p>Loading your boards…</p></div>
+<div class="pvb-mb" data-shop="{{ shop.name | escape }}"><p>Loading your Second Opinions…</p></div>
 <script type="application/json" id="pvb-mb-data" data-encoding="base64">${dataBase64}</script>
 {% raw %}<script>${MYBOARDS_JS}</script>{% endraw %}`;
 }
@@ -700,12 +700,12 @@ export const loader = async ({ request, params }) => {
     // Check if feature is enabled
     if (!settings.enabled) {
       log.info("proxy.results_page", { shop, status: "disabled" });
-      return errorPage("This board isn't available", "Check back later.");
+      return errorPage("This wishlist isn't available", "Check back later.");
     }
 
     // Check expiry
     if (board.expiresAt < new Date()) {
-      const expiredHeadline = settings.copy.expiredHeadline || "This board has closed";
+      const expiredHeadline = settings.copy.expiredHeadline || "This wishlist has closed";
       const expiredBody = replacePlaceholders(
         settings.copy.expiredBody || "Ask {shopper} to share a new link.",
         { shopper: board.ownerFirstName, partner: board.partnerFirstName, count: 0 }
@@ -814,7 +814,7 @@ export const loader = async ({ request, params }) => {
       // Check if feature is enabled first
       if (!settings.enabled) {
         log.info("proxy.vote_page", { shop, status: "disabled", mode: "group" });
-        return errorPage("This board isn't available", "Check back later.");
+        return errorPage("This wishlist isn't available", "Check back later.");
       }
 
       const groupBoard = await getBoardByGroupToken(shop, groupToken, handle);
@@ -823,7 +823,7 @@ export const loader = async ({ request, params }) => {
 
         // Check expiry
         if (board.expiresAt < new Date()) {
-          const expiredHeadline = settings.copy.expiredHeadline || "This board has closed";
+          const expiredHeadline = settings.copy.expiredHeadline || "This wishlist has closed";
           const expiredBody = replacePlaceholders(
             settings.copy.expiredBody || "Ask {shopper} to share a new link.",
             { shopper: board.ownerFirstName, partner: "", count: 0 }
@@ -843,7 +843,7 @@ export const loader = async ({ request, params }) => {
         if (voterCount >= board.maxVoters) {
           log.info("proxy.vote_page", { shop, status: "full", mode: "group" });
           return errorPage(
-            "This board is full",
+            "This wishlist is full",
             `${board.ownerFirstName}'s board already has ${board.maxVoters} voters.`
           );
         }
@@ -938,7 +938,7 @@ export const loader = async ({ request, params }) => {
   // Check if feature is enabled first (saves DB lookups if disabled)
   if (!settings.enabled) {
     log.info("proxy.vote_page", { shop, status: "disabled" });
-    return errorPage("This board isn't available", "Check back later.");
+    return errorPage("This wishlist isn't available", "Check back later.");
   }
 
   // Try 1: Voter token (personal link)
@@ -948,7 +948,7 @@ export const loader = async ({ request, params }) => {
 
     // Check expiry
     if (board.expiresAt < new Date()) {
-      const expiredHeadline = settings.copy.expiredHeadline || "This board has closed";
+      const expiredHeadline = settings.copy.expiredHeadline || "This wishlist has closed";
       const expiredBody = replacePlaceholders(
         settings.copy.expiredBody || "Ask {shopper} to share a new link.",
         { shopper: board.ownerFirstName, partner: voter.firstName, count: board.items.length }
@@ -1061,7 +1061,7 @@ export const loader = async ({ request, params }) => {
 
     // Check expiry
     if (board.expiresAt < new Date()) {
-      const expiredHeadline = settings.copy.expiredHeadline || "This board has closed";
+      const expiredHeadline = settings.copy.expiredHeadline || "This wishlist has closed";
       const expiredBody = replacePlaceholders(
         settings.copy.expiredBody || "Ask {shopper} to share a new link.",
         { shopper: board.ownerFirstName, partner: "", count: 0 }
@@ -1081,7 +1081,7 @@ export const loader = async ({ request, params }) => {
     if (voterCount >= board.maxVoters) {
       log.info("proxy.vote_page", { shop, status: "full", mode: "group" });
       return errorPage(
-        "This board is full",
+        "This wishlist is full",
         `${board.ownerFirstName}'s board already has ${board.maxVoters} voters.`
       );
     }
@@ -1169,7 +1169,7 @@ export const loader = async ({ request, params }) => {
 
   // Check expiry
   if (board.expiresAt < new Date()) {
-    const expiredHeadline = settings.copy.expiredHeadline || "This board has closed";
+    const expiredHeadline = settings.copy.expiredHeadline || "This wishlist has closed";
     const expiredBody = replacePlaceholders(
       settings.copy.expiredBody || "Ask {shopper} to share a new link.",
       { shopper: board.ownerFirstName, partner: board.partnerFirstName, count: board.items.length }

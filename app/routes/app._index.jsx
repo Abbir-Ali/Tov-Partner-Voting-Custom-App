@@ -157,8 +157,8 @@ export const loader = async ({ request }) => {
   if (expiringBoards > 0) {
     needsAttention.push({
       type: "expiring_boards",
-      title: `${expiringBoards} board${expiringBoards > 1 ? "s" : ""} expiring soon without votes`,
-      action: { label: "View Boards", href: "/app/boards" },
+      title: `${expiringBoards} Second Opinion${expiringBoards > 1 ? "s" : ""} expiring soon without votes`,
+      action: { label: "View Second Opinions", href: "/app/boards" },
     });
   }
 
@@ -349,7 +349,7 @@ export default function Index() {
 
   return (
     <s-page
-      heading="Partner Voting Board"
+      heading="TOV Wishlist"
       primary-action={primaryAction}
     >
       {/* Secondary actions in title bar */}
@@ -502,7 +502,7 @@ export default function Index() {
           </div>
           <div className="pvb-kpi-card">
             <div className="pvb-kpi-value">{dashboard.boardsShared}</div>
-            <div className="pvb-kpi-label">Boards shared</div>
+            <div className="pvb-kpi-label">Second Opinions shared</div>
             <div className="pvb-kpi-sub">{dashboard.listBoards} from wishlist lists</div>
           </div>
           <div className="pvb-kpi-card">

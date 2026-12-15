@@ -211,7 +211,7 @@ export async function joinGroupBoard(shop, boardHandle, firstName, maxVoters = 5
   // Count existing voters
   const voters = await getBoardVoters(admin, boardHandle, voterHandles);
   if (voters.length >= maxVoters) {
-    return { error: "This board already has the maximum number of voters." };
+    return { error: "This wishlist already has the maximum number of voters." };
   }
 
   // Get used avatars
@@ -234,7 +234,7 @@ export async function joinGroupBoard(shop, boardHandle, firstName, maxVoters = 5
     await create(admin, "pvb_voter", token, voterData);
   } catch (err) {
     log.error("voter.join_failed", { shop, code: err.code || "create_error" });
-    return { error: "Could not join the board. Try again." };
+    return { error: "Could not join this wishlist. Try again." };
   }
 
   return { voter: { token, firstName, avatarKey } };

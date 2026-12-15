@@ -522,7 +522,7 @@ import { esc } from "../shared/esc.js";
       const ctaText = `Add Loved to Cart · ${lovedTotalFormatted}`;
       html += `<div class="pvb-sticky">
         <button class="pvb-btn-primary pvb-add-loved">${esc(ctaText)}</button>
-        <p class="pvb-sticky-note">Opens your cart with ${noteCount}. Nothing is charged yet.</p>
+        <p class="pvb-sticky-note">What you both loved (${noteCount}) goes to your cart. Maybes stay on your wishlist. Nothing is charged yet.</p>
       </div>`;
     } else {
       html += `<div class="pvb-sticky"><a href="${esc(routes.root)}" class="pvb-btn-primary">Keep Shopping</a></div>`;
@@ -639,7 +639,7 @@ import { esc } from "../shared/esc.js";
       const ctaText = `Add Loved by Most to Cart · ${lovedTotalFormatted}`;
       html += `<div class="pvb-sticky">
         <button class="pvb-btn-primary pvb-add-loved">${esc(ctaText)}</button>
-        <p class="pvb-sticky-note">Opens your cart with ${noteCount}. Nothing is charged yet.</p>
+        <p class="pvb-sticky-note">What you both loved (${noteCount}) goes to your cart. Maybes stay on your wishlist. Nothing is charged yet.</p>
       </div>`;
     } else {
       html += `<div class="pvb-sticky"><a href="${esc(routes.root)}" class="pvb-btn-primary">Keep Shopping</a></div>`;
@@ -737,7 +737,7 @@ import { esc } from "../shared/esc.js";
     }
 
     // Piece list (waiting for votes)
-    let itemsHtml = `<div class="pvb-section"><h2 class="pvb-section-title">On The Board</h2><div class="pvb-items">`;
+    let itemsHtml = `<div class="pvb-section"><h2 class="pvb-section-title">On The Wishlist</h2><div class="pvb-items">`;
     for (const it of items) {
       const img = thumb(it.image);
       itemsHtml += `<div class="pvb-item waiting" data-id="${it.variantId}">

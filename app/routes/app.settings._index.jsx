@@ -22,7 +22,7 @@ const SECTIONS = [
   {
     id: "general",
     title: "General",
-    description: "Enable the feature, set board limits and expiry",
+    description: "Enable the feature, set Second Opinion limits and expiry",
     href: "/app/settings/general",
   },
   {
@@ -46,7 +46,7 @@ const SECTIONS = [
   {
     id: "customers",
     title: "Customers and Tags",
-    description: "Tag customers who order from a board",
+    description: "Tag customers who order from a Second Opinion",
     href: "/app/settings/customers",
   },
   {

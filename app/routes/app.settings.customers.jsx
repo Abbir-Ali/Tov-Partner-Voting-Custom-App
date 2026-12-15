@@ -106,7 +106,7 @@ export default function CustomerSettings() {
         <s-section>
           <div className="pvb-settings-layout">
             <div className="pvb-settings-help">
-              <h3>Board Buyer Tag</h3>
+              <h3>Second Opinion Buyer Tag</h3>
               <p>
                 Customers who complete an order from a shared board get this tag
                 automatically. Use it to build customer segments in Shopify for
@@ -115,7 +115,7 @@ export default function CustomerSettings() {
             </div>
             <div className="pvb-settings-fields">
               <s-text-field
-                label="Board buyer tag"
+                label="Second Opinion buyer tag"
                 name="buyerTag"
                 value={settings.buyerTag}
                 error={errors.buyerTag}

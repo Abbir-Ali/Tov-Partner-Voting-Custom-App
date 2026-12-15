@@ -22,8 +22,8 @@ const COPY_FIELDS = [
   { key: "passLabel", label: "Pass Label", help: null },
   { key: "thanksHeadline", label: "Thank You Headline", help: "Available: {partner}" },
   { key: "thanksBody", label: "Thank You Message", help: "Available: {shopper}" },
-  { key: "expiredHeadline", label: "Expired Board Headline", help: null },
-  { key: "expiredBody", label: "Expired Board Message", help: "Available: {shopper}" },
+  { key: "expiredHeadline", label: "Expired Wishlist Headline", help: null },
+  { key: "expiredBody", label: "Expired Wishlist Message", help: "Available: {shopper}" },
 ];
 
 export const loader = async ({ request }) => {

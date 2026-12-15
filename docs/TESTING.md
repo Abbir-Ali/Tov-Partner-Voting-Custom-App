@@ -1630,3 +1630,10 @@ Docs: `docs/THEME-SETUP.md`. Needs `shopify app dev` for the real store; the fix
 - Rule: a list's count = items stored in that list; pill and drawer = distinct pieces outside Saved for You; Saved for You count = its own items. All surfaces read the same server data; a failed save or remove rolls back and the wishlist page re-reads (`pvb:error`).
 - Write guard: a wishlist write that drops more pieces than the request asked for is refused and logged as `wishlist.write_guard` (HTTP 409).
 - Script: `node scripts/integrity-check.mjs` (10 tests, in-memory store, no store access): smart save, Undo, hand save, move, guest merge, migration, concurrent writes, guard, deleteList, removeEverywhere.
+
+## T82 TOV Wishlist naming and Second Opinion launch
+- Script: `node scripts/launch-check.mjs` (84 checks, Playwright page fixture at 1440 and 390, no store needed): header heart size/colour/count/click, floating pill auto/on/off, New badge (shows, dynamic buttons, click event, gone after share, date, empty date, customer flag), intro (2+ pieces, once, Not Now, Try It, Esc, customer flag, wishlist page), How It Works (title, example, focus return), save prompt (2nd save only, once, admin off, off after sharing), events once each. Screenshots in `.kiro/handoff/screens/t82-*.png`.
+- Live: paste the header mount (docs/THEME-SETUP.md), open any page: heart with count next to the cart; floating pill gone. Save 2 pieces: intro on drawer open or wishlist page; "Try It" opens the share sheet.
+- New endpoint: `POST /apps/board/api/wishlist/flag` body `{"flag":"intro"|"seen"}` (logged in only; stored on the wishlist as `flags`).
+- New events: `second_opinion_intro_shown`, `_intro_try`, `_intro_dismiss`, `_new_badge_click`, `_howitworks_open`, `_moment_prompt_shown`, `_moment_prompt_click`. The pixel extension needs `shopify app deploy` to forward them.
+- Admin: Settings > General > Second Opinion Launch (New badge date, save prompt toggle); Analytics > Second Opinion Launch card.

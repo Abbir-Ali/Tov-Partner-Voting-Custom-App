@@ -31,7 +31,7 @@ import { esc } from "../shared/esc.js";
     check: "M5 13l4 4L19 7"
   };
 
-  document.title = "My Boards | " + (root.getAttribute("data-shop") || "");
+  document.title = "My Second Opinions | " + (root.getAttribute("data-shop") || "");
 
   function ic(k) {
     return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + ICONS[k] + '"/></svg>';
@@ -82,19 +82,19 @@ import { esc } from "../shared/esc.js";
   }
 
   function render() {
-    var head = '<p class="mb-eye">Shared Second Opinions</p><div class="mb-head"><div><h1 class="mb-title">My Boards</h1>' +
+    var head = '<p class="mb-eye">Shared Wishlists</p><div class="mb-head"><div><h1 class="mb-title">My Second Opinions</h1>' +
       '<p class="mb-intro">Track partner votes, copy private links, or add agreed pieces to your cart.</p></div>' +
-      '<div class="mb-acts"><a class="mb-pill" href="' + shopRoot + 'apps/board/wishlist">View Wishlist</a>' + (data.loggedIn ? '<button class="mb-btn" data-new>' + ic("plus") + "Create New Board</button>" : "") + "</div></div>" +
+      '<div class="mb-acts"><a class="mb-pill" href="' + shopRoot + 'apps/board/wishlist">View Wishlist</a>' + (data.loggedIn ? '<button class="mb-btn" data-new>' + ic("plus") + "Get a Second Opinion</button>" : "") + "</div></div>" +
       '<p class="mb-note" role="status" data-note></p>';
     var body;
     if (!data.loggedIn) {
-      body = '<div class="mb-box"><p>Log in to see your boards.</p><a class="mb-btn" href="' + shopRoot + "account/login?return_url=" + encodeURIComponent(location.pathname) + '">Log In</a></div>';
+      body = '<div class="mb-box"><p>Log in to see your Second Opinions.</p><a class="mb-btn" href="' + shopRoot + "account/login?return_url=" + encodeURIComponent(location.pathname) + '">Log In</a></div>';
     } else if (failed) {
-      body = '<div class="mb-box"><p>We could not load your boards. Try again in a moment.</p></div>';
+      body = '<div class="mb-box"><p>We could not load your Second Opinions. Try again in a moment.</p></div>';
     } else if (!boards.length) {
-      body = '<div class="mb-box"><p>No boards yet. Share your saved pieces to get a second opinion.</p><a class="mb-btn" href="' + esc(data.browse || "/collections/all") + '">Browse Pieces</a><a class="mb-btn mb-ghost" href="' + shopRoot + 'apps/board/wishlist">Back to Your Wishlist</a></div>';
+      body = '<div class="mb-box"><p>No Second Opinions yet. Share your saved pieces to get a second opinion.</p><a class="mb-btn" href="' + esc(data.browse || "/collections/all") + '">Browse Pieces</a><a class="mb-btn mb-ghost" href="' + shopRoot + 'apps/board/wishlist">Back to Your Wishlist</a></div>';
     } else {
-      body = (boards.length > 6 ? '<input class="mb-q" type="search" data-q placeholder="Search by board or partner" aria-label="Search boards" maxlength="60" value="' + esc(lastQ) + '">' : "") +
+      body = (boards.length > 6 ? '<input class="mb-q" type="search" data-q placeholder="Search by name or partner" aria-label="Search Second Opinions" maxlength="60" value="' + esc(lastQ) + '">' : "") +
         '<div class="mb-grid" data-grid></div><div class="mb-more" data-morebox hidden><p role="status"></p><button class="mb-btn mb-ghost" data-more>Load More</button></div>';
     }
     root.innerHTML = head + body;
@@ -113,7 +113,7 @@ import { esc } from "../shared/esc.js";
         (r[0].voterNames || []).join(" ").toLowerCase().indexOf(low) > -1;
     });
     root.querySelector("[data-grid]").innerHTML = rows.length ? rows.slice(0, shown).map(function (r) { return card(r[0], r[1]); }).join("") :
-      '<p class="mb-none">No boards match "' + esc(q) + '".</p>';
+      '<p class="mb-none">No Second Opinions match "' + esc(q) + '".</p>';
     // 24 at a time: Showing X of N
     var more = root.querySelector("[data-morebox]");
     more.hidden = rows.length <= shown;

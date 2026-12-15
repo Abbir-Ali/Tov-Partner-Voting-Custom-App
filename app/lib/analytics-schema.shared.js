@@ -35,6 +35,14 @@ export const EVENT_SCHEMA = {
   wishlist_add: { client: true, meta: { source: oneOf(["smart", "manual", "picker"]) } },
   wishlist_remove: { client: true, meta: { source: oneOf(["picker"]) } },
   smart_save_undo: { client: true, meta: {} },
+  // Second Opinion launch
+  second_opinion_intro_shown: { client: true, meta: {} },
+  second_opinion_intro_try: { client: true, meta: {} },
+  second_opinion_intro_dismiss: { client: true, meta: {} },
+  second_opinion_new_badge_click: { client: true, meta: {} },
+  second_opinion_howitworks_open: { client: true, meta: {} },
+  second_opinion_moment_prompt_shown: { client: true, meta: {} },
+  second_opinion_moment_prompt_click: { client: true, meta: {} },
 
   // Server
   board_shared: { client: false, meta: {} },

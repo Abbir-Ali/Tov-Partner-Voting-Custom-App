@@ -132,3 +132,5 @@ input.wl-s{appearance:none;-webkit-appearance:none;position:relative;flex:none;w
 .wl-more-n{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(63,61,62,.58);color:var(--s);font-size:15px;font-weight:700;border-radius:var(--rs)}
 .wl-pin-v{position:relative;z-index:1;justify-self:end;font-size:13px;font-weight:700;color:var(--n);text-decoration:none;white-space:nowrap}.wl-pin-v:hover{text-decoration:underline}
 @media(min-width:768px){.wl-pin{grid-template-columns:minmax(0,1fr) minmax(0,460px) auto;gap:24px;padding:16px 20px}}
+.wl-how{padding:0;border:0;background:none;color:var(--a);font:inherit;font-weight:700;text-decoration:underline;cursor:pointer}
+.wl-how:focus-visible{outline:2px solid var(--a);outline-offset:2px;border-radius:2px}

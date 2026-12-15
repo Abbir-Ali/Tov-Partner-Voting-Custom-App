@@ -107,7 +107,7 @@ export async function action({ request, params }) {
 
   if (voters.length >= board.maxVoters) {
     log.info("join.board_full", { shop, ref: tokenRef(board.shareToken), voters: voters.length });
-    return json({ error: { code: "board_full", message: "This board already has 5 voters." } }, 400);
+    return json({ error: { code: "board_full", message: "This wishlist already has 5 voters." } }, 400);
   }
 
   // Rate limit: count GROUP voters created in the last hour
@@ -133,7 +133,7 @@ export async function action({ request, params }) {
 
   if (error) {
     log.info("join.failed", { shop, ref: tokenRef(board.shareToken), error });
-    return json({ error: { code: "board_full", message: "This board already has 5 voters." } }, 400);
+    return json({ error: { code: "board_full", message: "This wishlist already has 5 voters." } }, 400);
   }
 
   log.info("join.created", { shop, ref: tokenRef(board.shareToken) });

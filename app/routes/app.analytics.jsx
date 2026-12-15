@@ -438,8 +438,33 @@ export default function AnalyticsPage() {
         )}
       </s-section>
 
+      {/* Launch */}
+      <s-section heading="Second Opinion Launch">
+        <p className="pvb-ana-help">
+          How shoppers move from the intro to a shared wishlist.
+        </p>
+        <div className="pvb-ana-card"><div className="pvb-ana-funnel">{[
+          { label: "Intro shown", count: null },
+          { label: "Tried it", count: null },
+          { label: "Shared", count: dashboard.funnel.shared },
+        ].map((step, i, all) => (
+          <FunnelBar
+            key={step.label}
+            label={step.label}
+            count={step.count}
+            percent={step.count === null ? 0 : 100}
+            last={i === all.length - 1}
+          />
+        ))}</div>
+        <p className="pvb-ana-note">
+          Intro shown and Tried it are counted from tracking events
+          (second_opinion_intro_shown, second_opinion_intro_try). They appear here once
+          BigQuery is connected.
+        </p></div>
+      </s-section>
+
       {/* Orders */}
-      <s-section heading="Orders from Boards">
+      <s-section heading="Orders from Second Opinions">
         <p className="pvb-ana-help">
           Recent orders where the cart was filled from the board results page.
         </p>
@@ -577,7 +602,7 @@ export default function AnalyticsPage() {
           </div>
         </div>
         <div className="pvb-ana-card pvb-ana-mt">
-          <div className="pvb-ana-title">Boards by voter count</div>
+          <div className="pvb-ana-title">Second Opinions by voter count</div>
           <div className="pvb-ana-line">
             <span>1 voter (solo)</span>
             <span className="pvb-ana-count">{dashboard.groupVotingStats.byVoterCount.solo}</span>

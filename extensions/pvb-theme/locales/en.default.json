@@ -1,6 +1,6 @@
 {
   "save_to_board": {
-    "name": "Save to Board",
+    "name": "Save to Wishlist",
     "settings": {
       "view_label": {
         "label": "View link label"
@@ -20,7 +20,7 @@
     }
   },
   "board_drawer": {
-    "name": "Your Board",
+    "name": "Wishlist",
     "settings": {
       "pill_label": {
         "label": "Pill label"

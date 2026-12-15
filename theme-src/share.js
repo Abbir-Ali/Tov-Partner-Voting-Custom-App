@@ -159,6 +159,9 @@
 
     var body = el('div', 'pvb-share-body');
     var form = el('form', 'pvb-share-form', { id: 'pvb-share-form', novalidate: '' });
+    var howLink = el('button', 'pvb-share-how', { type: 'button', 'data-pvb-how': '' });
+    howLink.textContent = 'How It Works';
+    body.appendChild(howLink);
 
     // Names list section
     var namesSection = el('div', 'pvb-field pvb-names-section');
@@ -188,7 +191,7 @@
     // Board name
     var boardNameField = el('div', 'pvb-field');
     var boardNameLabel = el('label', 'pvb-field-label', { for: 'pvb-board-name' });
-    boardNameLabel.textContent = 'Name this board';
+    boardNameLabel.textContent = 'Name this wishlist';
     boardNameField.appendChild(boardNameLabel);
     var boardNameInput = el('input', 'pvb-field-input', { type: 'text', id: 'pvb-board-name', name: 'boardName', maxlength: '60', placeholder: 'Living Room Ideas' });
     boardNameField.appendChild(boardNameInput);
@@ -1078,7 +1081,7 @@
     var sentSection = sheetOverlay.querySelector('#pvb-sent');
     var name = link && link.name ? link.name : currentShareData.links[0].name;
     document.getElementById('pvb-sent-name').textContent = name;
-    document.getElementById('pvb-sent-body').textContent = "We'll let you know the moment " + name + " votes. Your board stays saved here.";
+    document.getElementById('pvb-sent-body').textContent = "We'll let you know the moment " + name + " votes. Your wishlist stays saved here.";
     document.getElementById('pvb-sent-more').style.display = '';
     sentSection.dataset.visible = 'true';
   }

@@ -2513,3 +2513,66 @@
 .pvb-cart-btn:hover:not(:disabled){border-color:var(--pvb-text);background:var(--pvb-surface-low)}
 
 .pvb-drawer-footer[hidden],.pvb-drawer-subline[hidden]{display:none}
+
+/* ---------- Second Opinion launch (pvb-launch.js, pvb-launch-ui.js), light only ---------- */
+/* Header heart: the theme's .header__icon sets size and colour when present */
+:where(.pvb-hh){display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border:0;background:none;color:inherit;cursor:pointer}
+.pvb-hh{position:relative;overflow:visible}
+.pvb-hh svg{width:22px;height:22px}
+.pvb-hh-n{position:absolute;top:4px;right:2px;min-width:16px;height:16px;padding:0 4px;box-sizing:border-box;border-radius:9999px;background:#A5505A;color:#fff;font:700 10px/16px Montserrat,Helvetica,Arial,sans-serif;text-align:center}
+.pvb-hh-n[hidden]{display:none}
+.pvb-hh:focus-visible{outline:2px solid #A5505A;outline-offset:-2px;border-radius:8px}
+/* Floating pill: hidden when the merchant says so, or when the header heart is in the theme */
+.pvb-drawer[data-floating="off"] .pvb-pill,.pvb-drawer[data-floating="auto"][data-pvb-hh] .pvb-pill{display:none!important}
+
+/* New badge */
+.pvb-new{display:inline-block;margin-left:8px;padding:1px 7px;border-radius:9999px;background:#A5505A;color:#fff;font:700 10px/16px Montserrat,Helvetica,Arial,sans-serif;letter-spacing:.4px;text-transform:uppercase;text-decoration:none;vertical-align:middle;white-space:nowrap}
+.pvb-pdp-askwrap{display:inline-flex;align-items:center;gap:6px;flex:none}
+.pvb-pdp-how{width:18px;height:18px;padding:0;border:1px solid currentColor;border-radius:50%;background:none;color:var(--pvb-text-2,#5A5758);font:700 11px/16px Montserrat,Helvetica,Arial,sans-serif;cursor:pointer}
+.pvb-pdp-how:hover{color:var(--pvb-accent,#A5505A)}
+.pvb-pdp-how:focus-visible{outline:none;box-shadow:var(--pvb-focus,0 0 0 2px #FEFBF6,0 0 0 4px #A5505A)}
+
+/* Sheets: bottom sheet on phones, centred modal on desktop */
+.pvb-so-overlay,.pvb-so-mo{
+  --pvb-accent:#A5505A;--pvb-accent-hover:#8E434C;--pvb-on-accent:#fff;--pvb-accent-tint:#F9E1E1;
+  --pvb-text:#3F3D3E;--pvb-text-2:#5A5758;--pvb-divider:#E8E8E8;--pvb-surface:#FAFAFA;--pvb-surface-high:#fff;
+  --pvb-focus:0 0 0 2px #FEFBF6,0 0 0 4px #A5505A;
+  font-family:Montserrat,Helvetica,Arial,sans-serif;color:var(--pvb-text)
+}
+.pvb-so-overlay{position:fixed;inset:0;z-index:2147483002;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(63,61,62,.45);opacity:0;transition:opacity .2s}
+.pvb-so-overlay[data-open="true"]{opacity:1}
+.pvb-so-box{position:relative;box-sizing:border-box;width:100%;max-width:440px;max-height:calc(100vh - 32px);overflow:auto;padding:28px 24px 24px;border-radius:20px;background:#fff;box-shadow:0 24px 56px -12px rgba(63,61,62,.3);transform:translateY(8px);transition:transform .2s}
+.pvb-so-overlay[data-open="true"] .pvb-so-box{transform:none}
+.pvb-so-grab{display:none}
+.pvb-so-x{position:absolute;top:10px;right:10px;width:36px;height:36px;display:flex;align-items:center;justify-content:center;padding:0;border:0;border-radius:50%;background:none;color:var(--pvb-text-2);cursor:pointer}
+.pvb-so-x svg{width:18px;height:18px}
+.pvb-so-t{margin:0 32px 6px 0;font:400 24px/1.25 var(--pvb-font-heading,Georgia,serif);letter-spacing:.4px;color:var(--pvb-text)}
+.pvb-so-lead{margin:0 0 18px;font-size:14px;line-height:1.5;color:var(--pvb-text-2)}
+.pvb-so-steps{list-style:none;margin:0 0 18px;padding:0;display:flex;flex-direction:column;gap:14px}
+.pvb-so-step{display:flex;align-items:flex-start;gap:14px}
+.pvb-so-step>span:last-child{display:flex;flex-direction:column;gap:2px;font-size:13px;line-height:1.45;color:var(--pvb-text-2)}
+.pvb-so-step b{font-size:14px;color:var(--pvb-text)}
+.pvb-so-ic{flex:none;width:44px;height:44px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:var(--pvb-accent-tint);color:var(--pvb-accent)}
+.pvb-so-ic svg{width:22px;height:22px}
+.pvb-so-ex{margin:0 0 18px;padding:12px 14px;border-radius:12px;background:var(--pvb-surface);font-size:13px;line-height:1.45;color:var(--pvb-text-2)}
+.pvb-so-row{display:flex;gap:10px;justify-content:flex-end}
+.pvb-so-row .pvb-ui-btn{flex:1 1 0}
+.pvb-so-overlay :focus-visible,.pvb-so-mo :focus-visible{outline:none;box-shadow:var(--pvb-focus)}
+@media (max-width:749px){
+  .pvb-so-overlay{align-items:flex-end;padding:0}
+  .pvb-so-box{max-width:none;max-height:92vh;border-radius:20px 20px 0 0;padding:20px 20px calc(20px + env(safe-area-inset-bottom));transform:translateY(24px)}
+  .pvb-so-grab{display:block;width:40px;height:4px;margin:0 auto 14px;border-radius:2px;background:#D2D2D2}
+  .pvb-so-x{top:18px}
+  .pvb-so-t{margin-top:0}
+}
+
+/* Save prompt: a small card just above the save note */
+.pvb-so-mo{position:fixed;left:50%;bottom:92px;z-index:2147483001;display:flex;align-items:center;gap:10px;width:max-content;max-width:calc(100vw - 32px);box-sizing:border-box;padding:10px 8px 10px 16px;border-radius:12px;background:#fff;box-shadow:0 12px 32px -8px rgba(63,61,62,.3);font-size:14px;transform:translate(-50%,16px);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
+.pvb-so-mo.is-on{opacity:1;pointer-events:auto;transform:translate(-50%,0)}
+.pvb-so-mo-m{color:var(--pvb-text-2)}
+.pvb-so-mo>button:not(.pvb-so-mo-x){padding:0;border:0;background:none;color:var(--pvb-accent);font:700 14px/1.4 Montserrat,Helvetica,Arial,sans-serif;text-decoration:underline;cursor:pointer;white-space:nowrap}
+.pvb-so-mo-x{flex:none;width:32px;height:32px;display:flex;align-items:center;justify-content:center;padding:0;border:0;border-radius:50%;background:none;color:var(--pvb-text-2);cursor:pointer}
+.pvb-so-mo-x svg{width:16px;height:16px}
+@media (max-width:749px){.pvb-so-mo{bottom:calc(192px + env(safe-area-inset-bottom));flex-wrap:wrap;width:calc(100vw - 32px)}}
+@media (prefers-reduced-motion:reduce){.pvb-so-overlay,.pvb-so-box,.pvb-so-mo{transition:none}}
+.pvb-share-how{display:block;margin:0 0 12px auto;padding:0;border:0;background:none;color:#A5505A;font:700 13px/1.4 Montserrat,Helvetica,Arial,sans-serif;text-decoration:underline;cursor:pointer}

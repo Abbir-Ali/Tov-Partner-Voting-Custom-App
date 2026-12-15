@@ -3,7 +3,7 @@
 The app draws a round heart next to Add to Cart, a saved line under it ("Saved to <List> · View (n)") and an "Ask Someone" link. It renders into a mount point the theme owns.
 
 ## 1. Keep the app block
-The "Save to Board" app block must stay on the product template. It carries the settings and loads the script. With no mount point (step 2) it draws the heart under Add to Cart by itself.
+The "Save to Wishlist" app block must stay on the product template. It carries the settings and loads the script. With no mount point (step 2) it draws the heart under Add to Cart by itself.
 
 ## 2. Add the mount point
 Paste exactly this where the heart should sit:
@@ -28,6 +28,15 @@ Markup today (see `design/tov-live/pdp-buy-buttons.md`): `.swym-pdp-btn` holds `
 
 ## 4. Remove Swym's bar
 Delete `.swym-wishlist-button-bar` from the product buy-buttons section (and any Swym PDP embed) when Swym is switched off. Our CSS never uses Swym class names.
+
+## 5. Header heart (replaces the floating pill)
+Put this inside the header icons, right before the cart link:
+
+```liquid
+<div class="pvb-header-heart" data-pvb-header-heart></div>
+```
+
+TOV dev theme: `sections/header.liquid`, inside `.header__icons`, right before `#cart-icon-bubble`. The heart copies the cart icon's size and colour and opens the wishlist drawer. In the Wishlist app embed, "Floating Wishlist button" is Auto by default: hidden when the mount exists, shown otherwise. Remove Swym's header icon.
 
 ## Rules
 - The heart is the same height as the theme's Add to Cart button (read at runtime, 54px when it cannot be read). The Add to Cart button is not restyled.

@@ -1,5 +1,5 @@
 {% comment %}
-  Your Board — app embed with floating pill and slide-out drawer.
+  Wishlist — app embed with floating pill and slide-out drawer.
   JS loaded via schema; no inline script.
 {% endcomment %}
 
@@ -7,6 +7,7 @@
 {% if config_raw != blank and config_raw.enabled %}
   {% comment %} Load core.js externally (schema JS can't import it) {% endcomment %}
   <script src="{{ 'pvb-core.js' | asset_url }}" defer></script>
+  <script src="{{ 'pvb-launch.js' | asset_url }}" defer></script>
   {% comment %} Wishlist data for logged-in customers (site-wide) {% endcomment %}
   {% render 'pvb-wishlist-data', config_raw: config_raw %}
   <div
@@ -17,6 +18,7 @@
     data-hide-prices-default="{% if config_raw.hidePricesDefault == true %}true{% else %}false{% endif %}"
     data-allow-group-links="{% if config_raw.allowGroupLinks == false %}false{% else %}true{% endif %}"
     data-money-format="{{ shop.money_format | escape }}"
+    data-floating="{{ block.settings.floating_button | default: 'auto' }}"
     data-pill-label="{{ block.settings.pill_label | escape }}"
     data-drawer-title="{{ block.settings.drawer_title | escape }}"
     data-drawer-eyebrow="{{ block.settings.drawer_eyebrow | escape }}"
@@ -119,7 +121,7 @@
         </div>
 
         <footer class="pvb-drawer-footer">
-          <button type="button" class="pvb-share-btn" disabled>
+          <button type="button" class="pvb-share-btn" data-pvb-so disabled>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>
             {{ block.settings.share_label | escape }}
           </button>
@@ -135,7 +137,7 @@
 
 {% schema %}
 {
-  "name": "Your Board",
+  "name": "Wishlist",
   "target": "body",
   "javascript": "pvb-drawer.js",
   "stylesheet": "pvb-board.css",
@@ -164,7 +166,7 @@
       "type": "text",
       "id": "pill_label",
       "label": "Pill label",
-      "default": "Your Board"
+      "default": "Your Wishlist"
     },
     {
       "type": "select",
@@ -193,13 +195,13 @@
       "type": "text",
       "id": "drawer_eyebrow",
       "label": "Eyebrow text",
-      "default": "Your Board"
+      "default": "Your Wishlist"
     },
     {
       "type": "text",
       "id": "drawer_title",
       "label": "Drawer title",
-      "default": "Saved pieces"
+      "default": "TOV Wishlist"
     },
     {
       "type": "header",
@@ -225,11 +227,22 @@
       "default": "View Wishlist"
     },
     {
+      "type": "select",
+      "id": "floating_button",
+      "label": "Floating Wishlist button",
+      "options": [
+        { "value": "auto", "label": "Auto (hide when the header heart is in the theme)" },
+        { "value": "on", "label": "Always show" },
+        { "value": "off", "label": "Never show" }
+      ],
+      "default": "auto"
+    },
+    {
       "type": "text",
       "id": "my_boards_link_label",
-      "label": "My Boards page link",
+      "label": "My Second Opinions page link",
       "info": "Link to /apps/board/my-boards in the drawer header. Leave empty to hide.",
-      "default": "My Boards"
+      "default": "My Second Opinions"
     },
     {
       "type": "header",

@@ -23,17 +23,17 @@ const ROOT = join(__dirname, "..");
 const VOTE_PAGE_DIR = join(ROOT, "app", "vote-page");
 const VOTE_DIST_DIR = join(VOTE_PAGE_DIR, "dist");
 // Raised 2026-11-16 (Abbir) for reason chips + v2 vote-page features. Warn at 27 KB.
-const VOTE_SIZE_LIMIT = 39800; // 40 KB before; lowered to measured size (Abbir 2026-11-16 for group voting)
+const VOTE_SIZE_LIMIT = 40200; // was 39800; raised for the Start Your Own Wishlist link and welcome copy (T82)
 const VOTE_SIZE_WARN = 36000; // 36 KB
 
 const RESULTS_PAGE_DIR = join(ROOT, "app", "results-page");
 const RESULTS_DIST_DIR = join(RESULTS_PAGE_DIR, "dist");
-const RESULTS_SIZE_LIMIT = 29400; // lowered from 29,500
+const RESULTS_SIZE_LIMIT = 29500; // was 29400; raised for the next-step line (T82)
 
 const WISHLIST_PAGE_DIR = join(ROOT, "app", "wishlist-page");
 const WISHLIST_DIST_DIR = join(WISHLIST_PAGE_DIR, "dist");
-const WISHLIST_JS_LIMIT = 24100; // page JS budget (H12c2)
-const WISHLIST_SIZE_LIMIT = 40800; // JS + CSS
+const WISHLIST_JS_LIMIT = 24200; // page JS budget (H12c2)
+const WISHLIST_SIZE_LIMIT = 41100; // JS + CSS
 // Lazy chunk (Select Variant popup + product view), served from /apps/board/wishlist/extra.js
 const WISHLIST_EXTRA_LIMIT = 16300;
 // Lazy chunk (public lists + share sheet), served from /apps/board/wishlist/share.js

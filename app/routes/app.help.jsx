@@ -12,13 +12,13 @@ const HOW_IT_WORKS = [
     step: 1,
     title: "Shopper saves pieces",
     description:
-      "A shopper saves furniture pieces to their board using the heart button on product pages.",
+      "A shopper saves furniture pieces to their wishlist using the heart button on product pages.",
   },
   {
     step: 2,
-    title: "Shopper shares the board",
+    title: "Shopper asks for a Second Opinion",
     description:
-      "They share the board with their partner via WhatsApp, SMS, email, or a link.",
+      "They share the wishlist with their partner via WhatsApp, SMS, email, or a link.",
   },
   {
     step: 3,
@@ -44,12 +44,12 @@ const TESTING_TIPS = [
   {
     title: "Enable the feature",
     description:
-      'Go to Settings → General and turn on "Enable Partner Voting Board". Save settings once to sync.',
+      'Go to Settings → General and turn on "Enable TOV Wishlist". Save settings once to sync.',
   },
   {
     title: "Enable the app embed",
     description:
-      'In the theme editor, go to App embeds and toggle on "Your Board". Add the Save to Board block to your product template.',
+      'In the theme editor, go to App embeds and toggle on "Wishlist". Add the Save to Wishlist block to your product template.',
   },
   {
     title: "Test the full flow",

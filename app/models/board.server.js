@@ -119,7 +119,7 @@ export function validateCreateInput(body, settings, { isLoggedIn = false } = {})
   if (rawName.length > BOARD_LIMITS.nameMax) {
     errors.name = `Keep the board name under ${BOARD_LIMITS.nameMax} characters.`;
   } else {
-    data.name = rawName || "My Board";
+    data.name = rawName || "My Wishlist";
   }
 
   // ownerFirstName — required, letters/spaces/hyphens/apostrophes
@@ -205,7 +205,7 @@ export function validateCreateInput(body, settings, { isLoggedIn = false } = {})
     if (!ownerEmail) {
       errors.ownerEmail = settings.notificationsEnabled
         ? "Add your email so we can let you know when voting is done."
-        : "Add your email to share the board.";
+        : "Add your email to share the wishlist.";
     } else if (ownerEmail.length > BOARD_LIMITS.emailMax) {
       errors.ownerEmail = "That email address is too long.";
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(ownerEmail)) {
@@ -220,7 +220,7 @@ export function validateCreateInput(body, settings, { isLoggedIn = false } = {})
   // items — 1..maxItemsPerBoard; normalize GIDs; dedupe
   const rawItems = Array.isArray(body.items) ? body.items : [];
   if (rawItems.length === 0) {
-    errors.items = "Add at least one piece to your board.";
+    errors.items = "Add at least one piece to your wishlist.";
   } else if (rawItems.length > settings.maxItemsPerBoard) {
     errors.items =
       `Your board can have up to ${settings.maxItemsPerBoard} pieces.`;
@@ -715,7 +715,7 @@ export async function listCustomerBoards({ admin, customerId, pathPrefix, limit 
       };
       if (extended) {
         const order = orders.get(board.boardRef);
-        row.name = board.name || "My Board";
+        row.name = board.name || "My Wishlist";
         row.status = myBoardStatus(board, voters, !!order);
         row.expiresAt = board.expiresAt || null;
         row.orderedAt = order ? order.createdAt || null : null;

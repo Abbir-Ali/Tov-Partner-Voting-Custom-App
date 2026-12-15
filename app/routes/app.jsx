@@ -19,7 +19,7 @@ export default function App() {
       <s-app-nav>
         <s-link href="/app">Home</s-link>
         <s-link href="/app/analytics">Analytics</s-link>
-        <s-link href="/app/boards">Boards</s-link>
+        <s-link href="/app/boards">Second Opinions</s-link>
         <s-link href="/app/customers">Customers</s-link>
         <s-link href="/app/settings">Settings</s-link>
         <s-link href="/app/help">Help</s-link>

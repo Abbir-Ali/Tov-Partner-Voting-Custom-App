@@ -310,12 +310,12 @@ import { esc } from "../shared/esc.js";
         '<span class="wl-co' + (n ? "" : " wl-e1") + '">' + cells + '</span><span class="wl-ln">' + esc(l.name) + '</span><span class="wl-lm">' + (n ? n + (n === 1 ? " Piece" : " Pieces") : "Empty") +
         (l.pub ? '<i class="wl-chip">Public</i>' : "") + "</span></a>" +
         '<button class="wl-mn" data-menu aria-expanded="false" aria-label="List Options for ' + esc(l.name) + '">&hellip;</button>' +
-        '<ul class="wl-ml" hidden><li><button data-rename>Rename</button></li><li><button data-share="opinion">Share</button></li>' +
+        '<ul class="wl-ml" hidden><li><button data-rename>Rename</button></li><li><button data-share="opinion" data-pvb-so>Share</button></li>' +
         '<li><button data-share="' + (l.pub ? "priv" : "pub") + '">' + (l.pub ? "Make Private" : "Make Public") + "</button></li>" +
         (l.id === "default" ? "" : '<li><button data-delete class="wl-del">Delete</button></li>') + "</ul></div>";
     }).join("");
     root.innerHTML = '<p class="wl-eye">Saved Collections</p><div class="pvb-wl-head"><h1 class="pvb-wl-title">Your Wishlist</h1>' +
-      '<div class="wl-acts"><button class="wl-mb" data-new' + (full() ? ' aria-disabled="true"' : "") + '>+ New List</button><a class="wl-mb" href="' + shopRoot + 'apps/board/my-boards">My Boards</a></div></div>' +
+      '<div class="wl-acts"><button class="wl-mb" data-new' + (full() ? ' aria-disabled="true"' : "") + '>+ New List</button><a class="wl-mb" href="' + shopRoot + 'apps/board/my-boards">My Second Opinions</a></div></div>' +
       pinned(pin) + '<p class="wl-count">' + lists.filter(function (l) { return !l.sys; }).length + " of " + (data.maxLists || 10) + ' Lists</p><p class="wl-note" role="status" data-note></p><div class="wl-lg">' + cards +
       '<button class="wl-lc wl-lnew" data-new' + (full() ? ' aria-disabled="true"' : "") + '><span>+</span>New List</button></div>';
     if (miss.length && !homeTried) {
@@ -344,13 +344,13 @@ import { esc } from "../shared/esc.js";
       return "<button" + (cls ? ' class="' + cls + '"' : "") + " " + attr + ' title="' + label + '" aria-label="' + label + '">' + (icon ? ic(icon) : "") + "<i>" + label + "</i></button>";
     }
     var sys = !!list.sys;
-    var acts = sys ? '<div class="wl-acts"><a class="wl-mb" href="' + shopRoot + 'apps/board/my-boards">My Boards</a></div>' : loggedIn ? '<div class="wl-acts">' + pill("data-rename", "e", "Rename") +
+    var acts = sys ? '<div class="wl-acts"><a class="wl-mb" href="' + shopRoot + 'apps/board/my-boards">My Second Opinions</a></div>' : loggedIn ? '<div class="wl-acts">' + pill("data-rename", "e", "Rename") +
       (list.pub ? pill('data-share="sheet"', "s", "Share List") + pill('data-share="priv"', "l", "Make Private") + pill('data-share="rotate"', "", "New Link", "wl-nl") :
         pill('data-share="pub"', "l", "Make Public")) +
       (list.id === "default" ? "" : pill("data-delete", "t", "Delete", "wl-del")) +
       (lists.length === 1 ? '<button class="wl-mb" data-new' + (full() ? ' aria-disabled="true"' : "") + '>+ New List</button>' : "") +
-      '<a class="wl-mb" href="' + shopRoot + 'apps/board/my-boards">My Boards</a></div>' : "";
-    var opinion = '<button class="pvb-wl-btn" data-share="opinion">' + ic("s") + "Get a Second Opinion</button>";
+      '<a class="wl-mb" href="' + shopRoot + 'apps/board/my-boards">My Second Opinions</a></div>' : "";
+    var opinion = '<button class="pvb-wl-btn" data-share="opinion" data-pvb-so>' + ic("s") + "Get a Second Opinion</button>";
     var crumbs = loggedIn && lists.length > 1;
     var html = (crumbs ? '<nav class="wl-bc" aria-label="Breadcrumb"><a href="' + location.pathname + '" data-go="">Your Wishlist</a><span aria-hidden="true">/</span><span aria-current="page">' + esc(list.name) + "</span></nav>" : '<p class="wl-eye">Saved Collections</p>') +
       '<div class="pvb-wl-head"><h1 class="pvb-wl-title">' + (crumbs ? esc(list.name) : "Your Wishlist") + "</h1>" + acts + "</div>" +
@@ -366,7 +366,7 @@ import { esc } from "../shared/esc.js";
         '<span class="pvb-wl-muted" data-total>' + pieces(list.items.length) + "</span>" +
         '<button class="pvb-wl-btn" data-all>Add All to Cart</button></div>' +
         (sys ? '<p class="pvb-wl-muted">Pieces you viewed a few times. Move one into a list to keep it.</p>' : '<div class="wl-ban"><span class="wl-heart">' + ic("h") + "</span><div><h2>Get a Second Opinion</h2>" +
-        "<p>Share a private link with your partner so they can vote Love, Maybe, or Pass with no account.</p></div>" + opinion + "</div>") +
+        "<p>Share a private link so they can vote Love, Maybe or Pass. No account needed. <button class=\"wl-how\" data-pvb-how>How It Works</button></p></div>" + opinion + "</div>") +
         '<div class="pvb-wl-grid">' + list.items.map(function (it, i) {
           return '<div class="pvb-wl-item is-loading" data-i="' + i + '" data-vid="' + esc(it.variantId) + '" data-handle="' + esc(it.handle) + '">' +
             '<div class="pvb-wl-img"></div><div class="wl-row"><p class="pvb-wl-ptitle">&nbsp;</p><p class="pvb-wl-price">&nbsp;</p></div>' +
