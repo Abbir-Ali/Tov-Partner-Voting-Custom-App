@@ -86,3 +86,19 @@ Report only; nothing was refactored. Sizes are built bytes. "Since T70" compares
 - `pvb-board.css` (theme CSS, not size-limited): 73,949 → 58,519 B. About 580 lines of rules for classes that no JS or Liquid builds any more (old share sheet channel grid, link rows, email modal, `pvb-ui-chip/badge/card/modal/toast`, max-voters row). Classes built from a name prefix were kept.
 - Checked and left: locale keys (all are schema labels), settings, the old pill and Board copy maps for stored values.
 - Not reduced: vote, results, wishlist extra and share chunks (no safe dedupe found without a larger refactor); results still has three near-duplicate renderers.
+
+## T83b
+
+Limit changes (smallest fitting value):
+
+| Bundle | Size | Limit |
+|---|---|---|
+| pvb-list-picker.js | 6,029 | 6,000 → 6,050 (skeleton rows while lists load) |
+| pvb-launch.js | 6,592 | 6,400 → 6,600 (bubble font weight, pill min-width, overflow clamp) |
+| pvb-launch-ui.js | 5,177 | 4,400 → 5,200 (How It Works notification card) |
+| wishlist page JS | 26,030 | 24,100 → 26,050 (Second Opinions status pill, shared skeleton) |
+| wishlist JS + CSS | 44,878 | 41,000 → 44,900 |
+| wishlist extra chunk | 16,523 | 16,300 → 16,600 (View C rail and arrows) |
+| my boards (JS+CSS) | 10,938 | 10,500 → 11,000 (skeleton first paint) |
+
+Skeleton markup lives once in `app/shared/skeleton.js` and `skeleton.css`, used by the wishlist and My Second Opinions pages (server first paint and client views).

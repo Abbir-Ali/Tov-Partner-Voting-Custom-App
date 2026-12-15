@@ -1,5 +1,6 @@
+@import "../shared/skeleton.css";
 /* My Boards page. Light only. Same slim tokens as the wishlist page. Scoped to .pvb-mb. */
-.pvb-mb{/*@tok a=accent c=bg s=surface-high n=text t=text-2 d=divider r=radius rl=radius-lg sh=shadow-subtle*/--gr:#245C45;--am:#7A5B12;--bl:#2D5B7A;--h:'GT Ultra Fine',Georgia,serif;font-family:Montserrat,Helvetica,Arial,sans-serif;letter-spacing:0;line-height:1.4;color:var(--n);background:var(--c);box-shadow:0 0 0 100vmax var(--c);clip-path:inset(0 -100vmax);max-width:1100px;margin:0 auto;padding:32px 16px 64px;min-height:60vh}
+.pvb-mb{/*@tok a=accent c=bg s=surface-high n=text t=text-2 d=divider r=radius rl=radius-lg sh=shadow-subtle l=surface-low rs=radius-sm*/--gr:#245C45;--am:#7A5B12;--bl:#2D5B7A;--h:'GT Ultra Fine',Georgia,serif;font-family:Montserrat,Helvetica,Arial,sans-serif;letter-spacing:0;line-height:1.4;color:var(--n);background:var(--c);box-shadow:0 0 0 100vmax var(--c);clip-path:inset(0 -100vmax);max-width:1100px;margin:0 auto;padding:32px 16px 64px;min-height:60vh}
 .pvb-mb *{box-sizing:border-box}
 .mb-eye{margin:0 0 6px;font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--a)}
 .mb-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:16px;margin-bottom:24px}

@@ -638,10 +638,11 @@ export async function setPartnerOpenedAt(shop, boardHandle) {
  * @param {number} [opts.limit=1] - Max boards to return (1-10, default 1; 1-20 with extended)
  * @param {boolean} [opts.extended] - My Boards page fields: name, status, expiry, loved count,
  *   order date and the partner share link (owner only)
+ * @param {boolean} [opts.withVotes] - add `vs`, the per-partner vote status (first names only)
  * @param {string} [opts.shop] - Shop domain (needed for the share link when extended)
  * @returns {Promise<{ boards: object[] }>}
  */
-export async function listCustomerBoards({ admin, customerId, pathPrefix, limit = 1, extended = false, shop = "" }) {
+export async function listCustomerBoards({ admin, customerId, pathPrefix, limit = 1, extended = false, shop = "", withVotes = false }) {
   const { getBoardVoters } = await import("./voter.server.js");
   const { buildOwnerResultsUrl, buildVoterUrl, buildGroupUrl } = await import("../utils/urls.server.js");
   const { tokenRef } = await import("../utils/tokens.server.js");
@@ -704,6 +705,13 @@ export async function listCustomerBoards({ admin, customerId, pathPrefix, limit 
         boardRef: board.boardRef,
         voterNames: personalVoters.map((v) => v.firstName).filter(Boolean),
         voterAvatars: personalVoters.map((v) => v.avatarKey).filter(Boolean),
+        // Live status for the wishlist button (withVotes only): first name, loved count, pieces voted, finish time
+        ...(withVotes ? { vs: personalVoters.filter((v) => v.firstName).map((v) => ({
+          n: v.firstName,
+          l: Object.values(v.votes || {}).filter((x) => x && x.verdict === "LOVE").length,
+          d: Object.keys(v.votes || {}).length,
+          c: v.completedAt ? new Date(v.completedAt).toISOString() : null,
+        })) } : {}),
         hasGroupLink: !!board.groupToken,
         itemCount: board.items.length,
         sharedAt: board.sharedAt,

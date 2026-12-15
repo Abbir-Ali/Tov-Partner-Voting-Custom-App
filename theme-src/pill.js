@@ -27,13 +27,11 @@
 
     var pill = drawer.querySelector('.pvb-pill');
     var pillBadge = drawer.querySelector('.pvb-pill-badge');
-    var pillLabel = drawer.querySelector('.pvb-pill-label');
     if (!pill) return;
 
     // Note: data-max-items is maxItemsPerBoard (for sharing), not wishlistMaxItems
     // Don't override maxItems here; it's set from the JSON config
     panelUrl = drawer.dataset.panelAssetUrl || '';
-    var originalLabel = pillLabel ? pillLabel.textContent : '';
 
     function updatePill() {
       var count = pvb.getShownItems().length;
@@ -50,7 +48,7 @@
       panelLoading = true;
       pendingOpen = true;
       pill.disabled = true;
-      if (pillLabel) pillLabel.textContent = 'Loading...';
+      pill.setAttribute('aria-busy', 'true');
 
       var script = document.createElement('script');
       script.src = panelUrl;
@@ -58,7 +56,7 @@
         panelLoading = false;
         panelLoaded = true;
         pill.disabled = false;
-        if (pillLabel) pillLabel.textContent = originalLabel;
+        pill.removeAttribute('aria-busy');
         if (pendingOpen) {
           pendingOpen = false;
           callback();
@@ -68,7 +66,7 @@
         panelLoading = false;
         pendingOpen = false;
         pill.disabled = false;
-        if (pillLabel) pillLabel.textContent = originalLabel;
+        pill.removeAttribute('aria-busy');
         if (typeof console !== 'undefined' && console.error) {
           console.error('[PVB] Panel load failed');
         }

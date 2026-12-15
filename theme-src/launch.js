@@ -75,18 +75,22 @@
           // Count bubble: same box as the cart bubble (position from the cart link's corner), our colours
           var cb = cart.querySelector('.cart-count-bubble');
           var num = b.lastChild;
-          var P = ['top', 'right', 'bottom', 'left', 'min-width', 'height', 'font-size', 'border-radius', 'max-height'];
+          var P = ['top', 'right', 'bottom', 'left', 'min-width', 'height', 'font-size', 'border-radius', 'max-height', 'font-weight'];
           if (!cb || !cb.offsetWidth) { P.forEach(function (k) { num.style.removeProperty(k); }); return; }
           var r = cb.getBoundingClientRect(), bs = getComputedStyle(cb);
           // Anchor to the icon centre, so a cart link of another size still gives the same corner
           var ci = (cartSvg || cart).getBoundingClientRect(), hi = b.firstChild.getBoundingClientRect(), hb = b.getBoundingClientRect();
-          var v = { top: hi.top + hi.height / 2 - hb.top + (r.top - ci.top - ci.height / 2), left: hi.left + hi.width / 2 - hb.left + (r.left - ci.left - ci.width / 2), 'min-width': r.width, height: r.height };
+          var v = { top: hi.top + hi.height / 2 - hb.top + (r.top - ci.top - ci.height / 2), left: hi.left + hi.width / 2 - hb.left + (r.left - ci.left - ci.width / 2), 'min-width': r.height, height: r.height };
           for (var k in v) num.style.setProperty(k, Math.round(v[k]) + 'px', 'important');
           num.style.setProperty('right', 'auto', 'important');
           num.style.setProperty('bottom', 'auto', 'important');
           num.style.setProperty('max-height', Math.round(r.height) + 'px', 'important');
           num.style.setProperty('font-size', bs.fontSize, 'important');
+          num.style.setProperty('font-weight', bs.fontWeight, 'important');
           num.style.setProperty('border-radius', bs.borderRadius, 'important');
+          // A wider pill (16, 128, 99+) grows left instead of past the heart box into the cart icon
+          var over = num.getBoundingClientRect().right - b.getBoundingClientRect().right;
+          if (over > 0) num.style.setProperty('left', Math.round(v.left - over) + 'px', 'important');
         });
       };
       var paint = function () {

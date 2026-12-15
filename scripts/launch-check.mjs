@@ -27,7 +27,7 @@ function ok(cond, name) {
 function fixture({ mount = true, cfg = {}, floating = "auto", page = false } = {}) {
   const data = { loggedIn: false, maxItems: 200, maxLists: 10, newUntil: "2099-01-01", moment: true, flags: null, ...cfg };
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="https://fx.test/a/pvb-board.css"><style>.header__icon span{display:flex;align-self:stretch;height:100%;flex:1}.cart-count-bubble{position:absolute;top:3px;left:24px;min-width:18px;height:18px;border-radius:9px;background:#fff;color:#000;font-size:11px;display:flex;align-items:center;justify-content:center}</style></head>
+<link rel="stylesheet" href="https://fx.test/a/pvb-board.css"><style>.header__icon span{display:flex;align-self:stretch;height:100%;flex:1}.cart-count-bubble{position:absolute;top:3px;left:24px;min-width:18px;height:18px;border-radius:9px;background:#fff;color:#000;font-size:11px;font-weight:400;display:flex;align-items:center;justify-content:center}</style></head>
 <body style="margin:0;font-family:Montserrat,Arial,sans-serif">
 <header style="background:#000;color:#fff;display:flex;justify-content:flex-end;align-items:center;height:64px;padding:0 16px">
   ${mount ? '<div class="pvb-header-heart" data-pvb-header-heart></div>' : ""}
@@ -103,6 +103,14 @@ for (const [k, size] of Object.entries(sizes)) {
     ok(JSON.stringify(geo.h) === JSON.stringify(geo.c) && geo.hf === geo.cf, k + " count bubble: same corner, size and font as the cart bubble " + JSON.stringify(geo));
     ok(geo.bg === "rgb(165, 80, 90)", k + " count bubble keeps our colour");
     await page.screenshot({ path: join(SHOTS, "t82e-bubbles-" + k + ".png"), clip: { x: 0, y: 0, width: size.width, height: 70 } });
+    ok((await page.evaluate(() => getComputedStyle(document.querySelector(".pvb-hh-n")).fontWeight === getComputedStyle(document.querySelector(".cart-count-bubble")).fontWeight)), k + " count bubble font weight matches the cart bubble");
+    for (const label of ["9", "16", "128", "99+"]) {
+      await page.evaluate((t) => { document.querySelector(".pvb-hh-n").textContent = t; window.dispatchEvent(new Event("resize")); }, label);
+      const g = await page.evaluate(() => { const n = document.querySelector(".pvb-hh-n").getBoundingClientRect(), h = document.querySelector(".pvb-hh").getBoundingClientRect(), c = document.querySelector("#cart-icon-bubble svg").getBoundingClientRect(); return { inside: n.right <= h.right + 0.5 && n.left >= h.left - 0.5, clearOfCart: n.right <= c.left + 0.5, pill: n.width >= n.height - 0.5, clipped: document.querySelector(".pvb-hh-n").scrollWidth > document.querySelector(".pvb-hh-n").clientWidth + 1 }; });
+      ok(g.inside && g.clearOfCart && g.pill && !g.clipped, k + " count '" + label + "' fits the heart box, clears the cart icon, no clipping " + JSON.stringify(g));
+      await page.screenshot({ path: join(SHOTS, "t83b-bubble-" + label.replace("+", "plus") + "-" + k + ".png"), clip: { x: size.width - 170, y: 0, width: 170, height: 64 } });
+    }
+    await page.evaluate(() => { document.querySelector(".pvb-hh-n").textContent = "2"; window.dispatchEvent(new Event("resize")); });
     await page.evaluate(() => document.querySelector(".cart-count-bubble").remove());
     await page.evaluate(() => window.dispatchEvent(new Event("resize")));
     const fb = await page.evaluate(() => { const r = document.querySelector(".pvb-hh-n").getBoundingClientRect(), p = document.querySelector(".pvb-hh").getBoundingClientRect(); return { top: Math.round(r.top - p.top), right: Math.round(p.right - r.right) }; });
@@ -236,8 +244,9 @@ for (const [k, size] of Object.entries(sizes)) {
     await page.click("#how");
     await page.waitForSelector(".pvb-so-overlay[data-open='true']");
     ok((await page.textContent(".pvb-so-t")) === "How It Works", k + " How It Works title");
-    ok((await page.textContent(".pvb-so-ex")).includes("Alex loved 3 of 5. Your cart is ready."), k + " How It Works example");
+    ok((await page.textContent(".pvb-so-ex")).includes("Alex") && (await page.textContent(".pvb-so-ex")).includes("3 of 5") && (await page.locator(".pvb-so-tl").count()) === 5, k + " How It Works example");
     ok((await evCount(page, "howitworks_open")) === 1, k + " howitworks_open fires once");
+    await page.waitForTimeout(400);
     await page.screenshot({ path: join(SHOTS, `t82-how-it-works-${k === "d" ? 1440 : 390}.png`) });
     await page.keyboard.press("Escape");
     await page.waitForSelector(".pvb-so-overlay", { state: "detached" });

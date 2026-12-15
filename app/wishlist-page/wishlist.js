@@ -1,4 +1,5 @@
 import { esc } from "../shared/esc.js";
+import { wlCard, wlViewShell } from "../shared/skeleton.js";
 /**
  * Wishlist page (app proxy, theme layout).
  * View A: lists + projects. View B: one list (?list=<id>).
@@ -17,6 +18,27 @@ import { esc } from "../shared/esc.js";
     data = JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, function (c) { return c.charCodeAt(0); })));
   } catch (e) {
     return;
+  }
+
+  // Header pill with live Second Opinion status (owner only). No data: plain link.
+  var CHEV = '<svg class="wl-sc" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
+  function soPill() {
+    var plain = '<a class="wl-mb" href="' + shopRoot + 'apps/board/my-boards">My Second Opinions</a>';
+    if (!loggedIn || !data.so) return plain;
+    var vs = [], voted = [];
+    data.so.forEach(function (b) { (b.vs || []).forEach(function (v) { vs.push(v); if (v.d > 0) voted.push(v); }); });
+    var av = function (v, c) { return '<i class="wl-a' + c + '">' + esc(v.n.charAt(0).toUpperCase()) + "</i>"; };
+    var link = function (stack, top, sub) { return '<a class="wl-sop" href="' + shopRoot + 'apps/board/my-boards"><span class="wl-sa">' + stack + '</span><span class="wl-st"><b>My Second Opinions</b><small>' + sub + "</small></span>" + CHEV + "</a>"; };
+    if (!data.so.length) return '<button type="button" class="wl-sop wl-so0" data-so0><span class="wl-sa"><i class="wl-a0">+</i><i class="wl-a1"></i></span><span class="wl-st"><b>Get a Second Opinion</b><small>Ask someone to vote</small></span>' + CHEV + "</button>";
+    if (voted.length) {
+      voted.sort(function (a, b) { return (b.c || "").localeCompare(a.c || ""); });
+      var v0 = voted[0];
+      var stack = av(voted[0], 2) + (voted[1] ? av(voted[1], 3) : "") + (voted.length > 2 ? '<i class="wl-a4">+' + (voted.length - 2) + "</i>" : "");
+      return link(stack, 0, '<em class="wl-dot"></em>' + esc(v0.n) + " voted" + (v0.l > 0 && v0.t ? " " + v0.l + " of " + v0.t : ""));
+    }
+    var clock = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+    var who = vs.length === 1 ? esc(vs[0].n) : vs.length > 1 ? vs.length + " people" : "votes";
+    return link(vs.length ? av(vs[0], 3) + (vs[1] ? av(vs[1], 3) : "") : '<i class="wl-a1"></i>', 0, clock + "Waiting for " + who);
   }
 
   var GUEST_KEY = "pvb:board:v1";
@@ -243,7 +265,7 @@ import { esc } from "../shared/esc.js";
     }
     var handle = qs("item");
     if (list && handle) {
-      root.innerHTML = '<p class="pvb-wl-muted">Loading…</p>';
+      root.innerHTML = wlViewShell();
       extra().then(function (X) { X.view(list, handle); }, function () {
         history.replaceState({ list: list.id }, "", location.pathname + "?list=" + encodeURIComponent(list.id));
         renderList(list);
@@ -310,7 +332,7 @@ import { esc } from "../shared/esc.js";
         (l.id === "default" ? "" : '<li><button data-delete class="wl-del">Delete</button></li>') + "</ul></div>";
     }).join("");
     root.innerHTML = '<p class="wl-eye">Saved Collections</p><div class="pvb-wl-head"><h1 class="pvb-wl-title">Your Wishlist</h1>' +
-      '<div class="wl-acts"><button class="wl-mb" data-new' + newAttr() + '>+ New List</button><a class="wl-mb" href="' + shopRoot + 'apps/board/my-boards">My Second Opinions</a></div></div>' +
+      '<div class="wl-acts"><button class="wl-mb" data-new' + newAttr() + '>+ New List</button>' + soPill() + '</div></div>' +
       pinned(pin) + '<p class="wl-count">' + lists.filter(function (l) { return !l.sys; }).length + " of " + (data.maxLists || 10) + ' Lists</p><p class="wl-note" role="status" data-note></p><div class="wl-lg">' + cards +
       '<button class="wl-lc wl-lnew" data-new' + newAttr() + '><span>+</span>New List</button></div>';
     if (miss.length && !homeTried) {
@@ -341,12 +363,12 @@ import { esc } from "../shared/esc.js";
       return "<button" + (cls ? ' class="' + cls + '"' : "") + " " + attr + ' title="' + label + '" aria-label="' + label + '">' + (icon ? ic(icon) : "") + "<i>" + label + "</i></button>";
     }
     var sys = !!list.sys;
-    var acts = sys ? '<div class="wl-acts"><a class="wl-mb" href="' + shopRoot + 'apps/board/my-boards">My Second Opinions</a></div>' : loggedIn ? '<div class="wl-acts">' + pill("data-rename", "e", "Rename") +
+    var acts = sys ? '<div class="wl-acts">' + soPill() + '</div>' : loggedIn ? '<div class="wl-acts">' + pill("data-rename", "e", "Rename") +
       (list.pub ? pill('data-share="sheet"', "s", "Share List") + pill('data-share="priv"', "l", "Make Private") + pill('data-share="rotate"', "", "New Link", "wl-nl") :
         pill('data-share="pub"', "l", "Make Public")) +
       (list.id === "default" ? "" : pill("data-delete", "t", "Delete", "wl-del")) +
       (lists.length === 1 ? '<button class="wl-mb" data-new' + newAttr() + '>+ New List</button>' : "") +
-      '<a class="wl-mb" href="' + shopRoot + 'apps/board/my-boards">My Second Opinions</a></div>' : "";
+      soPill() + '</div>' : "";
     var opinion = '<button class="pvb-wl-btn" data-share="opinion" data-pvb-so>' + ic("s") + "Get a Second Opinion</button>";
     var crumbs = loggedIn && lists.length > 1;
     var html = (crumbs ? '<nav class="wl-bc" aria-label="Breadcrumb"><a href="' + location.pathname + '" data-go="">Your Wishlist</a><span aria-hidden="true">/</span><span aria-current="page">' + esc(list.name) + "</span></nav>" : '<p class="wl-eye">Saved Collections</p>') +
@@ -365,13 +387,8 @@ import { esc } from "../shared/esc.js";
         (sys ? '<p class="pvb-wl-muted">Pieces you viewed a few times. Move one into a list to keep it.</p>' : '<div class="wl-ban"><span class="wl-heart">' + ic("h") + "</span><div><h2>Get a Second Opinion</h2>" +
         "<p>Share a private link so they can vote Love, Maybe or Pass. No account needed. <button class=\"wl-how\" data-pvb-how>How It Works</button></p></div>" + opinion + "</div>") +
         '<div class="pvb-wl-grid">' + list.items.map(function (it, i) {
-          return '<div class="pvb-wl-item is-loading" data-i="' + i + '" data-vid="' + esc(it.variantId) + '" data-handle="' + esc(it.handle) + '">' +
-            '<div class="pvb-wl-img"></div><div class="wl-row"><p class="pvb-wl-ptitle">&nbsp;</p><p class="pvb-wl-price">&nbsp;</p></div>' +
-            (it.saveType === "smart" ? '<p class="wl-smart">Saved for you</p>' : "") + '<p class="pvb-wl-var">&nbsp;</p>' +
-            '<div class="wl-buy"><div class="wl-qty"><button aria-label="Fewer" data-q="-1">&minus;</button><span aria-live="polite">1</span>' +
-            '<button aria-label="More" data-q="1">+</button></div><button class="pvb-wl-btn wl-add" disabled>Add to Cart</button></div>' +
-            '<div class="wl-foot">' + (loggedIn ? '<button class="wl-lists' + (sys ? " wl-mv" : "") + '" data-lists>Move to List</button>' : "<span></span>") +
-            '<button class="wl-rm" data-remove aria-label="Remove">' + ic("x") + '</button></div></div>';
+          return wlCard(' data-i="' + i + '" data-vid="' + esc(it.variantId) + '" data-handle="' + esc(it.handle) + '"', it.saveType === "smart",
+            (loggedIn ? '<button class="wl-lists" data-lists>Move to List</button>' : "<span></span>") + '<button class="wl-rm" data-remove aria-label="Remove">' + ic("x") + "</button>");
         }).join("") + "</div>" +
         '<div class="wl-more" data-morebox' + (list.items.length > lim ? "" : " hidden") + '><p class="pvb-wl-muted" role="status" data-showing></p><button class="pvb-wl-btn wl-ghost" data-more>Load More</button></div>' +
         '<div class="wl-sticky"><span data-total>' + pieces(list.items.length) + '</span>' + (sys ? "" : opinion) + "</div>";
@@ -645,6 +662,9 @@ import { esc } from "../shared/esc.js";
       use(extra, function (X) { X.edit(list); });
     } else if (t.hasAttribute("data-delete") && list) {
       use(share, function (S) { S.remove(list); });
+    } else if (t.hasAttribute("data-so0")) {
+      var tl = list && !list.sys ? list : lists.filter(function (l) { return !l.sys; })[0];
+      if (tl) use(share, function (S) { S.opinion(tl); });
     } else if (t.hasAttribute("data-share") && list) {
       var how = t.getAttribute("data-share");
       use(share, function (S) { S[how](list); });

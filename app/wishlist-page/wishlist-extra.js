@@ -240,20 +240,21 @@ import CSS from "./wishlist-extra.css";
       var url = W.shopRoot + "products/" + p.handle;
       var cur = 0;
       var nm = function (u) { return String(u).replace(/^https?:/, "").split("?")[0]; };
-      var arrows = '<button type="button" class="pvb-wc-ar" data-d="-1" aria-label="Previous image">&lsaquo;</button><button type="button" class="pvb-wc-ar" data-d="1" aria-label="Next image">&rsaquo;</button>';
+      var chev = function (d, l) { return '<button type="button" class="pvb-wc-ar" data-d="' + d + '" aria-label="' + l + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + (d < 0 ? "M15 6l-6 6 6 6" : "M9 6l6 6-6 6") + '"/></svg></button>'; };
+      var arrows = chev(-1, "Previous image") + chev(1, "Next image");
       var nLists = function () {
         return W.lists().filter(function (l) { return !l.sys && l.items.some(function (it) { return String(it.variantId) === String(item.variantId); }); }).length;
       };
-      var listsLabel = function (n) { return "Saved in " + n + (n === 1 ? " List" : " Lists"); };
+      var listsLabel = function (n) { return n ? "Saved in " + n + (n === 1 ? " List" : " Lists") : "Saved for You"; };
       root.innerHTML = '<div class="wl-bar"><button class="wl-back" data-back-c>&lsaquo; Back to ' + esc(list.name) + "</button></div>" +
-        '<div class="pvb-wc"><div><div class="pvb-wc-m"><div class="pvb-wc-gal" tabindex="0" aria-label="Images">' +
+        '<div class="pvb-wc"><div class="pvb-wc-md"><div class="pvb-wc-m"><div class="pvb-wc-gal" tabindex="0" aria-label="Images">' +
         imgs.map(function (src, i) {
           return '<img src="' + esc(W.imgUrl({ featured_image: src }, null)) + '" alt="' + esc(p.title) + " " + (i + 1) + '" loading="lazy">';
         }).join("") + "</div>" + (imgs.length > 1 ? arrows : "") + "</div>" +
-        (imgs.length > 1 ? '<div class="pvb-wc-tw"><button type="button" class="pvb-wc-ar" data-t="-1" aria-label="Scroll thumbnails back">&lsaquo;</button><div class="pvb-wc-th">' + imgs.map(function (src, i) {
+        (imgs.length > 1 ? '<div class="pvb-wc-th">' + imgs.map(function (src, i) {
           return '<button type="button" data-img="' + i + '" aria-label="Image ' + (i + 1) + '" aria-current="' + (i === 0) + '"><img src="' +
             esc(W.imgUrl({ featured_image: src }, null)) + '" alt=""></button>';
-        }).join("") + '</div><button type="button" class="pvb-wc-ar" data-t="1" aria-label="Scroll thumbnails forward">&rsaquo;</button></div>' : "") + "</div>" +
+        }).join("") + "</div>" : "") + "</div>" +
         '<div class="pvb-wc-i"><h1>' + esc(p.title) + '</h1><p class="pvb-wx-pr" data-price>' + priceHtml(v) + "</p>" +
         (p.variants.length > 1 ? "<div data-pills></div>" : "") +
         '<button class="pvb-wl-btn" data-cart>Add to Cart</button><p class="wl-note" role="status" data-note></p>' +
@@ -261,21 +262,27 @@ import CSS from "./wishlist-extra.css";
         (W.loggedIn ? '<button class="wl-lp" data-lists-c>' + listsLabel(nLists()) + "</button>" : "") + "</div></div></div>";
 
       var gal = root.querySelector(".pvb-wc-gal");
-      var th = root.querySelector(".pvb-wc-th");
+      var th = root.querySelector(".pvb-wc-th") || document.createElement("div");
       var cart = root.querySelector("[data-cart]");
       function mark(i) {
         cur = i;
         root.querySelectorAll("[data-img]").forEach(function (b) {
           var on = +b.getAttribute("data-img") === i;
           b.setAttribute("aria-current", String(on));
-          if (on) th.scrollTo({ left: b.offsetLeft - th.clientWidth / 2 + 32, behavior: "smooth" });
+          if (on) {
+            // Rail is vertical on wide screens, a row on phones
+            var col = getComputedStyle(th).flexDirection === "column";
+            th.scrollTo(col ? { top: b.offsetTop - th.clientHeight / 2 + 32, behavior: "smooth" } : { left: b.offsetLeft - th.clientWidth / 2 + 32, behavior: "smooth" });
+          }
         });
+        root.querySelectorAll("[data-d]").forEach(function (a) { a.disabled = i + +a.getAttribute("data-d") < 0 || i + +a.getAttribute("data-d") >= imgs.length; });
       }
       function show(i) {
         i = Math.max(0, Math.min(imgs.length - 1, i));
         gal.scrollTo({ left: i * gal.clientWidth, behavior: "smooth" });
         mark(i);
       }
+      mark(0);
       // Swipe / drag scrolls the gallery; keep the thumbnails in step
       var tick;
       gal.addEventListener("scroll", function () {
@@ -312,7 +319,6 @@ import CSS from "./wishlist-extra.css";
         if (!t) return;
         if (t.hasAttribute("data-img")) show(+t.getAttribute("data-img"));
         else if (t.hasAttribute("data-d")) show(cur + +t.getAttribute("data-d"));
-        else if (t.hasAttribute("data-t")) th.scrollBy({ left: +t.getAttribute("data-t") * th.clientWidth * 0.8, behavior: "smooth" });
         else if (t.hasAttribute("data-cart") && v) {
           cart.disabled = true;
           W.addToCart([v.id]).then(function (ok) {

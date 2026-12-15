@@ -500,6 +500,11 @@
 /* The storefront hides empty divs, so the blocks set display with !important */
 .pvb-sk-img, .pvb-sk-line { display: block !important; }
 .pvb-sk-total { display: inline-block !important; width: 64px; height: 12px; border-radius: 6px; vertical-align: middle; }
+/* Busy buttons keep their label and pulse (no "Loading" text); picker rows load as skeleton lines */
+.pvb-pill[aria-busy="true"],.pvb-drawer [aria-busy="true"]{animation:pvb-pulse 1s ease-in-out infinite alternate}
+@keyframes pvb-pulse{from{opacity:1}to{opacity:.55}}
+.pvb-pk-l .pvb-sk-line{height:48px;margin:0 0 8px;border-radius:12px}
+@media (prefers-reduced-motion:reduce){.pvb-pill[aria-busy="true"],.pvb-drawer [aria-busy="true"]{animation:none}}
 @keyframes pvb-sk { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) {
   .pvb-sk-img, .pvb-sk-line, .pvb-sk-total { animation: none; background: var(--pvb-surface-low); }
@@ -1937,7 +1942,7 @@
 :where(.pvb-hh){display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border:0;background:none;color:inherit;cursor:pointer}
 .pvb-hh{position:relative;overflow:visible}
 .pvb-hh svg{width:22px;height:22px}
-.pvb-hh .pvb-hh-n{position:absolute!important;left:auto!important;top:4px!important;right:2px!important;bottom:auto!important;display:flex!important;align-items:center;justify-content:center;box-sizing:border-box!important;width:auto!important;min-width:17px!important;height:17px!important;max-height:17px!important;margin:0!important;padding:0 4px!important;border-radius:9px!important;background:#A5505A;color:#fff;font:700 10px/1 Montserrat,Helvetica,Arial,sans-serif;letter-spacing:0;text-transform:none;pointer-events:none}
+.pvb-hh .pvb-hh-n{position:absolute!important;left:auto!important;top:4px!important;right:2px!important;bottom:auto!important;display:flex!important;align-items:center;justify-content:center;box-sizing:border-box!important;width:auto!important;min-width:17px!important;height:17px!important;max-height:17px!important;margin:0!important;padding:0 4px!important;border-radius:9px!important;background:#A5505A;color:#fff;font:500 10px/1 Montserrat,Helvetica,Arial,sans-serif;letter-spacing:0;text-transform:none;pointer-events:none}
 .pvb-hh .pvb-hh-n[hidden]{display:none!important}
 .pvb-hh:focus-visible{outline:2px solid #A5505A;outline-offset:-2px;border-radius:8px}
 /* Floating pill: hidden when the merchant says so, or when the header heart is in the theme */
@@ -1972,7 +1977,14 @@
 .pvb-so-step b{font-size:14px;color:var(--pvb-text)}
 .pvb-so-ic{flex:none;width:44px;height:44px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:var(--pvb-accent-tint);color:var(--pvb-accent)}
 .pvb-so-ic svg{width:22px;height:22px}
-.pvb-so-ex{margin:0 0 18px;padding:12px 14px;border-radius:12px;background:var(--pvb-surface);font-size:13px;line-height:1.45;color:var(--pvb-text-2)}
+.pvb-so-ex{margin:0 0 18px;padding:14px;border:1px solid var(--pvb-brand-pink);border-radius:14px;background:color-mix(in srgb,var(--pvb-brand-pink) 28%,#fff)}
+.pvb-so-nt{display:flex;align-items:center;gap:10px}.pvb-so-av{display:flex;flex:none;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;background:var(--pvb-accent);color:#fff;font-size:14px;font-weight:700}
+.pvb-so-nm{flex:1;min-width:0;font-size:13px;line-height:1.35;color:var(--pvb-text)}.pvb-so-sc{display:flex;flex-direction:column;align-items:flex-end;line-height:1.2}.pvb-so-sc b{font-size:15px;color:var(--pvb-accent)}.pvb-so-sc span{font-size:11px;color:var(--pvb-text-muted)}
+.pvb-so-tls{display:flex;gap:8px;margin:12px 0 0}.pvb-so-tl{position:relative;flex:1 1 0;max-width:56px;aspect-ratio:1/1;border-radius:10px;background:#EFE8E2;overflow:visible}.pvb-so-tl img{display:block;width:100%;height:100%;border-radius:10px;object-fit:cover}.pvb-so-tl.is-fade{opacity:.4}
+.pvb-so-tl i{position:absolute;right:-4px;bottom:-4px;display:flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:#fff;color:var(--pvb-accent);box-shadow:0 0 0 1px rgba(63,61,62,.08)}.pvb-so-tl i svg{width:11px;height:11px}
+.pvb-so-ok{display:flex;align-items:center;gap:8px;margin:12px 0 0;font-size:13px;font-weight:600;color:var(--pvb-love)}.pvb-so-ok svg{flex:none;width:18px;height:18px}
+.pvb-so-q{flex:none;min-height:44px;padding:0 6px;border:0;background:none;color:var(--pvb-text-2);font:600 13px Montserrat,Helvetica,Arial,sans-serif;text-decoration:underline;cursor:pointer}
+.pvb-so-row .pvb-ui-btn--primary{white-space:nowrap;padding-left:14px;padding-right:14px;letter-spacing:.02em}
 .pvb-so-row{display:flex;gap:10px;justify-content:flex-end}
 .pvb-so-row .pvb-ui-btn{flex:1 1 0}
 .pvb-so-overlay :focus-visible,.pvb-so-mo :focus-visible{outline:none;box-shadow:var(--pvb-focus)}

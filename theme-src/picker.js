@@ -56,7 +56,7 @@
       '<h2 id="pvb-pk-h">Add to List</h2>' +
       '<p class="pvb-pk-t">' + esc(item.title) + '</p><p class="pvb-pk-s">' + esc(item.variantTitle && item.variantTitle !== 'Default Title' ? item.variantTitle : '') + '</p></div>' +
       '<button class="pvb-pk-x" type="button" data-x aria-label="Close"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div>' +
-      '<ul class="pvb-pk-l"></ul>' +
+      '<ul class="pvb-pk-l"><li class="pvb-sk-line"></li><li class="pvb-sk-line"></li></ul>' +
       '<p class="pvb-pk-h" hidden>Uncheck a list to remove it.</p>' +
       '<div class="pvb-pk-c"></div>' +
       '<p class="pvb-pk-e" role="alert"></p>' +
