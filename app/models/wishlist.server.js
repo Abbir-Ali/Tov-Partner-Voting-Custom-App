@@ -60,8 +60,13 @@ function savedList(wl) {
   return sfy;
 }
 
+// Pieces held by each wishlist object when it was read (after normalizing), for the write guard
+const readTotals = new WeakMap();
+const totalItems = (wl) => wl.lists.reduce((n, l) => n + l.items.length, 0);
+
 // Digest races are retryable (409); any other write error is a hard failure (503)
 function failCode(lastError) {
+  if (lastError === "WRITE_GUARD") return "WRITE_GUARD";
   return lastError === "DIGEST_MISMATCH" ? "CONFLICT_RETRY" : "UPSTREAM";
 }
 
@@ -169,7 +174,9 @@ async function getWishlistWithDigest(admin, customerId) {
 
   try {
     const data = JSON.parse(mf.value);
-    const migrated = isValidWishlistShape(data) && normalizeSaved(data);
+    const valid = isValidWishlistShape(data);
+    const migrated = valid && normalizeSaved(data);
+    if (valid) readTotals.set(data, totalItems(data));
     return { data, compareDigest: mf.compareDigest, migrated };
   } catch {
     return { data: null, compareDigest: null };
@@ -182,10 +189,23 @@ async function getWishlistWithDigest(admin, customerId) {
  * @param {string} customerId - Customer GID
  * @param {Object} wishlist - Wishlist data
  * @param {string|null} compareDigest - Expected digest (null for create)
- * @param {{ noMirror?: boolean }} [opts] - noMirror: caller handles public list mirrors
+ * @param {{ noMirror?: boolean, maxDrop?: number }} [opts] - noMirror: caller handles public list mirrors; maxDrop: net pieces this write may drop (default 1)
  * @returns {Promise<{ok: boolean, data?: Object, error?: string}>}
  */
 async function setWishlistWithDigest(admin, customerId, wishlist, compareDigest, opts = {}) {
+  // An empty Saved for You list is never stored
+  wishlist.lists = wishlist.lists.filter((l) => l.id !== SAVED_FOR_YOU_ID || l.items.length);
+
+  // Write guard: refuse a write that removes more pieces than the request asked for
+  const before = readTotals.get(wishlist);
+  if (before !== undefined) {
+    const drop = before - totalItems(wishlist);
+    const allowed = opts.maxDrop ?? 1;
+    if (drop > allowed) {
+      log.error("wishlist.write_guard", { customerId: customerId.slice(-8), before, after: before - drop, allowed });
+      return { ok: false, error: "WRITE_GUARD" };
+    }
+  }
   const mutation = `
     mutation SetCustomerWishlist($metafields: [MetafieldsSetInput!]!) {
       metafieldsSet(metafields: $metafields) {
@@ -288,6 +308,7 @@ function buildDefaultWishlist() {
     lists: [
       {
         ...DEFAULT_WISHLIST.lists[0],
+        items: [], // a fresh array per customer
         listRef: newListRef(),
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
@@ -679,6 +700,7 @@ export async function mergeItems(admin, customerId, items, maxItems = DEFAULT_MA
         wl.lists.filter((l) => l.id !== "default").flatMap((l) => l.items.map((i) => i.variantId)),
       );
       let merged = 0;
+      let stripped = 0; // pieces taken out of Saved for You by hand saves
       let duplicates = 0;
       const mergedItems = [];
 
@@ -696,7 +718,11 @@ export async function mergeItems(admin, customerId, items, maxItems = DEFAULT_MA
         if (!smartItem) {
           // A hand save of a piece already in My Wishlist still takes it out of Saved for You
           const sf0 = wl.lists.find((l) => l.id === SAVED_FOR_YOU_ID);
-          if (sf0 && existingIds.has(vid)) sf0.items = sf0.items.filter((i) => i.variantId !== vid);
+          if (sf0 && existingIds.has(vid)) {
+            const n0 = sf0.items.length;
+            sf0.items = sf0.items.filter((i) => i.variantId !== vid);
+            stripped += n0 - sf0.items.length;
+          }
         }
         // Smart pieces go to Saved for You (a copy in a list does not block it)
         const inSfy = (wl.lists.find((l) => l.id === SAVED_FOR_YOU_ID)?.items || []).some((x) => x.variantId === vid);
@@ -730,7 +756,11 @@ export async function mergeItems(admin, customerId, items, maxItems = DEFAULT_MA
           list.items.push(newItem);
           // A hand save in the guest board takes the piece out of Saved for You
           const sf = wl.lists.find((l) => l.id === SAVED_FOR_YOU_ID);
-          if (sf) sf.items = sf.items.filter((i) => i.variantId !== vid);
+          if (sf) {
+            const n1 = sf.items.length;
+            sf.items = sf.items.filter((i) => i.variantId !== vid);
+            stripped += n1 - sf.items.length;
+          }
         }
         if (!smartItem) existingIds.add(vid);
         merged++;
@@ -738,7 +768,7 @@ export async function mergeItems(admin, customerId, items, maxItems = DEFAULT_MA
       }
 
       // Skip write if nothing new was merged
-      if (merged === 0) {
+      if (merged === 0 && stripped === 0) {
         log.info("wishlist.merge_no_new", { customerId: customerId.slice(-8), duplicates });
         return {
           ok: true,
@@ -749,7 +779,7 @@ export async function mergeItems(admin, customerId, items, maxItems = DEFAULT_MA
       list.updatedAt = new Date().toISOString();
 
       // Write with optimistic concurrency
-      const result = await setWishlistWithDigest(admin, customerId, wl, compareDigest);
+      const result = await setWishlistWithDigest(admin, customerId, wl, compareDigest, { maxDrop: stripped });
 
       if (result.ok) {
         log.info("wishlist.merged", { customerId: customerId.slice(-8), merged, duplicates });
@@ -1065,7 +1095,7 @@ export async function deleteList(admin, customerId, listId) {
         .filter((i) => !keptIds.has(i.variantId))
         .map((i) => ({ variantId: i.variantId, productId: i.productId }));
 
-      const result = await setWishlistWithDigest(admin, customerId, wishlist, compareDigest);
+      const result = await setWishlistWithDigest(admin, customerId, wishlist, compareDigest, { maxDrop: removedList.items.length });
 
       if (result.ok) {
         log.info("wishlist.list_deleted", { customerId: customerId.slice(-8), listId, removedItems });
@@ -1204,7 +1234,7 @@ export async function removeEverywhere(admin, customerId, variantId) {
         return { ok: true, data: { removedFromLists: [], removedCount: 0 } };
       }
 
-      const result = await setWishlistWithDigest(admin, customerId, wishlist, compareDigest);
+      const result = await setWishlistWithDigest(admin, customerId, wishlist, compareDigest, { maxDrop: totalRemoved });
 
       if (result.ok) {
         log.info("wishlist.removed_everywhere", {

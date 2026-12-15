@@ -573,6 +573,8 @@ import { esc } from "../shared/esc.js";
   window.addEventListener("pvb:removed", mine);
   window.addEventListener("pvb:lists-changed", mine);
   window.addEventListener("pvb:saved", function () { sync(); });
+  // A failed save or remove was rolled back: show the server's truth
+  window.addEventListener("pvb:error", function () { sync(0); });
   document.addEventListener("visibilitychange", function () { if (!document.hidden) sync(0); });
 
   // ---------- events ----------

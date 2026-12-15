@@ -1625,3 +1625,8 @@ Docs: `docs/THEME-SETUP.md`. Needs `shopify app dev` for the real store; the fix
 - API: PATCH/DELETE `api/wishlist/list` with id `saved-for-you` returns 400 INVALID_LIST_ID.
 - Counts: pill/drawer = pieces outside Saved for You; drawer shows a "Saved for You (n)" link. List cards, pill and `GET api/wishlist` must agree.
 - Script: `node scripts/smart-save-check.mjs` (11 tests).
+
+## T81b Count rule and write guard
+- Rule: a list's count = items stored in that list; pill and drawer = distinct pieces outside Saved for You; Saved for You count = its own items. All surfaces read the same server data; a failed save or remove rolls back and the wishlist page re-reads (`pvb:error`).
+- Write guard: a wishlist write that drops more pieces than the request asked for is refused and logged as `wishlist.write_guard` (HTTP 409).
+- Script: `node scripts/integrity-check.mjs` (10 tests, in-memory store, no store access): smart save, Undo, hand save, move, guest merge, migration, concurrent writes, guard, deleteList, removeEverywhere.
