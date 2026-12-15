@@ -90,6 +90,21 @@
       paint();
     }
 
+    // ---- Product hearts: load the heart script when a mount is on the page or shows up later (Quick View) ----
+    var heartFailed = false;
+    var needHearts = function () {
+      if (window.__pvbButton || heartFailed || !document.querySelector('[data-pvb-heart]')) return;
+      pvb.loadAsset('button').catch(function () { heartFailed = true; });
+    };
+    needHearts();
+    if (window.MutationObserver && !window.__pvbButton) {
+      var heartObs = new MutationObserver(function () {
+        if (window.__pvbButton) return heartObs.disconnect();
+        needHearts();
+      });
+      heartObs.observe(document.body, { childList: true, subtree: true });
+    }
+
     // ---- New badge ----
     var until = cfg.newUntil ? Date.parse(cfg.newUntil) + 864e5 : 0;
     function badgeOn() { return until > Date.now() && !has('seen'); }
