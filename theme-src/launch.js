@@ -72,6 +72,21 @@
           var cartSvg = cart.querySelector('svg');
           var cs = cartSvg && getComputedStyle(cartSvg);
           if (cs && parseFloat(cs.width) > 0) { b.firstChild.style.width = cs.width; b.firstChild.style.height = cs.height; }
+          // Count bubble: same box as the cart bubble (position from the cart link's corner), our colours
+          var cb = cart.querySelector('.cart-count-bubble');
+          var num = b.lastChild;
+          var P = ['top', 'right', 'bottom', 'left', 'min-width', 'height', 'font-size', 'border-radius', 'max-height'];
+          if (!cb || !cb.offsetWidth) { P.forEach(function (k) { num.style.removeProperty(k); }); return; }
+          var r = cb.getBoundingClientRect(), bs = getComputedStyle(cb);
+          // Anchor to the icon centre, so a cart link of another size still gives the same corner
+          var ci = (cartSvg || cart).getBoundingClientRect(), hi = b.firstChild.getBoundingClientRect(), hb = b.getBoundingClientRect();
+          var v = { top: hi.top + hi.height / 2 - hb.top + (r.top - ci.top - ci.height / 2), left: hi.left + hi.width / 2 - hb.left + (r.left - ci.left - ci.width / 2), 'min-width': r.width, height: r.height };
+          for (var k in v) num.style.setProperty(k, Math.round(v[k]) + 'px', 'important');
+          num.style.setProperty('right', 'auto', 'important');
+          num.style.setProperty('bottom', 'auto', 'important');
+          num.style.setProperty('max-height', Math.round(r.height) + 'px', 'important');
+          num.style.setProperty('font-size', bs.fontSize, 'important');
+          num.style.setProperty('border-radius', bs.borderRadius, 'important');
         });
       };
       var paint = function () {
@@ -86,6 +101,12 @@
       };
       ['pvb:saved', 'pvb:removed', 'pvb:merged', 'pvb:ready', 'pvb:synced'].forEach(function (n) { window.addEventListener(n, paint); });
       window.addEventListener('resize', fit);
+      // The theme redraws the cart bubble after add to cart: refit (our own writes do not retrigger it)
+      if (window.MutationObserver) {
+        var fq = false;
+        var fo = new MutationObserver(function () { if (!fq) { fq = true; requestAnimationFrame(function () { fq = false; fit(); }); } });
+        hearts.forEach(function (b) { var bx = b.parentNode.parentNode; if (bx) fo.observe(bx, { childList: true, subtree: true, characterData: true }); });
+      }
       window.addEventListener('scroll', function () { fit(); }, { passive: true, once: true });
       paint();
     }

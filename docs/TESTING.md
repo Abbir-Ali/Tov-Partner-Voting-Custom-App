@@ -1651,3 +1651,6 @@ Docs: `docs/THEME-SETUP.md`. Needs `shopify app dev` for the real store; the fix
 ## T82d Sticky bar and Quick View hearts
 - `node scripts/launch-check.mjs` (128): Quick View on a collection page without the app block (modal injected later: heart 54px beside the button, Swym placeholder hidden, save/remove, header count, other product, reopen without a second heart, variant switch, removal elsewhere updates the open modal) and the sticky Add to Cart bar (second heart in sync with the main one, same product and variant). Screenshots `t82d-*.png`.
 - Live (TOV theme): collection page > Quick View > save > close > card heart filled, header +1 > reopen filled > remove. PDP: scroll until the sticky bar shows, tap its heart.
+
+## T82e Count bubble
+- `node scripts/launch-check.mjs` (135): header count bubble has the same corner, size and font as the cart bubble (offsets measured from the cart link at runtime), keeps our colour; no cart bubble: top-right fallback. Screenshots `t82e-bubbles-d.png`, `t82e-bubbles-m.png`.
