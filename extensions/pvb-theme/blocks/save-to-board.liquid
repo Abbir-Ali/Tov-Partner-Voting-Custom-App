@@ -21,6 +21,7 @@
       {% endif %}
     {% endfor %}
   {% endif %}
+  {% if product.gift_card? %}{% assign is_excluded = true %}{% endif %}
 
   {% unless product.gift_card? %}
   {% comment %} Load core.js externally (schema JS can't import it) {% endcomment %}

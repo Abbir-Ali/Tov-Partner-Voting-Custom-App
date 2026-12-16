@@ -1,6 +1,7 @@
 import { authenticate } from "../shopify.server.js";
 import { getAdminClient } from "../services/admin-token.server.js";
 import { getSettings } from "../models/settings.server.js";
+import { getExcluded } from "../services/excluded.server.js";
 import { addItem, resolveHandles, removeItem, changeVariant, updateSaverIndex, isInAnyList } from "../models/wishlist.server.js";
 import { fetchVariants } from "../services/products.server.js";
 import { withTiming } from "../lib/timing.server.js";
@@ -143,6 +144,10 @@ async function handleAdd(request) {
 
     const maxItems = settings.wishlistMaxItems || 200;
 
+    // Excluded products (tag or gift card) are never saved
+    const excl = await getExcluded(admin, shop, settings);
+    if (excl.has(productId)) return json({ ok: false, error: "excluded", code: "EXCLUDED" }, 400);
+
     // Client sent no handle: fill it from the variant
     const entry = { variantId, productId, handle, saveType };
     if (!handle) await resolveHandles(admin, [entry]);
@@ -153,7 +158,8 @@ async function handleAdd(request) {
       customerGid,
       entry,
       listId || "default",
-      maxItems
+      maxItems,
+      excl
     );
 
     if (!result.ok) {
@@ -351,6 +357,7 @@ async function handleChange(request) {
         const variants = await fetchVariants(admin, [gid]);
         newPid = toNumeric(variants.get(gid)?.productId);
         if (!newPid) return json({ ok: false, error: "VARIANT_NOT_FOUND", code: "VARIANT_NOT_FOUND" }, 400);
+        if ((await getExcluded(admin, shop, settings)).has(newPid)) return json({ ok: false, error: "excluded", code: "EXCLUDED" }, 400);
       }
 
       const customerGid = `gid://shopify/Customer/${customerId}`;

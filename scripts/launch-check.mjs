@@ -244,7 +244,7 @@ for (const [k, size] of Object.entries(sizes)) {
     await page.click("#how");
     await page.waitForSelector(".pvb-so-overlay[data-open='true']");
     ok((await page.textContent(".pvb-so-t")) === "How It Works", k + " How It Works title");
-    ok((await page.textContent(".pvb-so-ex")).includes("Alex") && (await page.textContent(".pvb-so-ex")).includes("3 of 5") && (await page.locator(".pvb-so-tl").count()) === 5, k + " How It Works example");
+    ok((await page.textContent(".pvb-so-ex")).includes("Your partner") && (await page.textContent(".pvb-so-ex")).includes("3 of 5") && (await page.locator(".pvb-so-tl").count()) === 5, k + " How It Works example");
     ok((await evCount(page, "howitworks_open")) === 1, k + " howitworks_open fires once");
     await page.waitForTimeout(400);
     await page.screenshot({ path: join(SHOTS, `t82-how-it-works-${k === "d" ? 1440 : 390}.png`) });

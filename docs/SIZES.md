@@ -102,3 +102,21 @@ Limit changes (smallest fitting value):
 | my boards (JS+CSS) | 10,938 | 10,500 → 11,000 (skeleton first paint) |
 
 Skeleton markup lives once in `app/shared/skeleton.js` and `skeleton.css`, used by the wishlist and My Second Opinions pages (server first paint and client views).
+
+## T85 First-user fixes (limits raised to the smallest fit)
+
+| Bundle | Old limit | New limit | Built |
+|---|---|---|---|
+| pvb-list-picker.js | 6,050 | 7,200 | 7,146 |
+| pvb-server-lazy.js | 8,500 | 8,750 | 8,730 |
+| pvb-launch-ui.js | 5,500 | 6,000 | 5,659 |
+| pvb-core.js | 10,000 | 10,850 | 10,844 |
+| pvb-button.js | | 8,050 | 8,021 |
+| pvb-plp.js | | 6,050 | 6,018 |
+| pvb-smart.js | | 2,050 | 2,009 |
+| pvb-hearts.js | | 2,850 | 2,830 |
+| wishlist.js | | 27,200 | 27,102 |
+| wishlist.js + css | | 47,000 | 46,912 |
+| wishlist-extra.js | | 22,000 | 21,247 |
+
+Reason: picker create/delete, exclude-tag checks (client list from `/apps/board/api/excluded`), How It Works example card, Saved in chip and Move to menu, variant redraw fix.

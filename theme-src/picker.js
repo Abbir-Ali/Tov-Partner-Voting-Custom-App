@@ -56,12 +56,11 @@
       '<h2 id="pvb-pk-h">Add to List</h2>' +
       '<p class="pvb-pk-t">' + esc(item.title) + '</p><p class="pvb-pk-s">' + esc(item.variantTitle && item.variantTitle !== 'Default Title' ? item.variantTitle : '') + '</p></div>' +
       '<button class="pvb-pk-x" type="button" data-x aria-label="Close"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div>' +
+      '<div class="pvb-pk-c"></div>' +
       '<ul class="pvb-pk-l"><li class="pvb-sk-line"></li><li class="pvb-sk-line"></li></ul>' +
       '<p class="pvb-pk-h" hidden>Uncheck a list to remove it.</p>' +
-      '<div class="pvb-pk-c"></div>' +
       '<p class="pvb-pk-e" role="alert"></p>' +
-      '<div class="pvb-pk-a"><button class="pvb-pk-b pvb-pk-g" type="button" data-x>Cancel</button>' +
-      '<button class="pvb-pk-b" type="button" data-ok disabled>Add to List</button></div></div>';
+      '<div class="pvb-pk-a"><button class="pvb-pk-b" type="button" data-ok disabled>Save</button></div></div>';
     document.body.appendChild(wrap);
     pvb.lockScroll();
     onKey = trap;
@@ -79,6 +78,8 @@
     var lists = [];
     var has = {};
     var touched = {};
+    var cx;
+    var cap = 0, ask = '', L0 = null;
 
     // Thumbnail, variant and price from the product JSON (cached); placeholder until then
     function fill() {
@@ -112,19 +113,21 @@
         // A full list takes no more pieces: say so before the tap
         var f = !l.checked && !has[l.id] && all >= max;
         if (f) fl++;
+        // At the list limit every own list can be deleted (asks first)
+        var del = cap && lists.length >= cap && l.id !== 'default' && !l.pending;
+        if (del && ask === l.id) return '<li class="pvb-pk-q"><span>Delete \u201C' + esc(l.name) + '\u201D? ' + (l.count ? 'It has ' + l.count + (l.count === 1 ? ' piece; it stays' : ' pieces; they stay') + ' in your other lists only if saved there.' : 'It has no pieces.') +
+          '</span><button type="button" class="pvb-pk-b pvb-pk-g" data-keep>Keep</button><button type="button" class="pvb-pk-b pvb-pk-dg" data-yes="' + esc(l.id) + '">Delete</button></li>';
         return '<li><label><input type="checkbox" value="' + esc(l.id) + '"' + (l.checked ? ' checked' : '') +
-          (l.pending || f ? ' disabled' : '') + '>' + esc(l.name) + '<em>' + (l.pending ? 'Saving…' : f ? 'Full' : l.count) + '</em></label></li>';
+          (l.pending || f ? ' disabled' : '') + '>' + esc(l.name) + '<em>' + (l.pending ? 'Saving…' : f ? 'Full' : l.count) + '</em></label>' +
+          (del ? '<button type="button" class="pvb-pk-del" data-del="' + esc(l.id) + '" aria-label="Delete list ' + esc(l.name) + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>' : '') + '</li>';
       }).join('');
       if (fl) err.textContent = 'This list is full (' + max + ' pieces). Remove a piece to add another.';
       sync();
     }
-
+    // Save stays enabled while something changed
     // Button label follows the change: add, remove or both
     function sync() {
       var c = changes();
-      var add = c.some(function (x) { return x.add; });
-      var rem = c.some(function (x) { return !x.add; });
-      okBtn.textContent = rem ? (add ? 'Save Changes' : 'Remove') : 'Add to List';
       okBtn.disabled = !ready || !c.length || lists.some(function (l) { return l.pending; });
       hint.hidden = !lists.some(function (l) { return has[l.id]; });
     }
@@ -148,26 +151,44 @@
     wrap.addEventListener('change', function (e) {
       var l = find(e.target.value);
       if (l) { l.checked = e.target.checked; touched[l.id] = true; }
+      wrap.classList.remove('pvb-pk-cm');
       sync();
     });
     wrap.addEventListener('click', function (e) {
-      if ((e.target === wrap || e.target.closest('[data-x]'))) close();
+      if ((e.target === wrap || e.target.closest('[data-x]'))) return close();
+      var b = e.target.closest('[data-del],[data-keep],[data-yes]');
+      if (!b) return;
+      ask = b.getAttribute('data-del') || '';
+      var id = b.getAttribute('data-yes');
+      if (!id) return draw();
+      b.disabled = true;
+      L0.del(id).then(function (ok) {
+        if (!wrap) return;
+        if (ok) { lists = lists.filter(function (l) { return l.id !== id; }); delete has[id]; ask = ''; L0.createForm(wrap.querySelector('.pvb-pk-c'), cx); }
+        else err.textContent = 'Could not delete the list. Try again.';
+        draw();
+      });
     });
 
     // Instant: render from the page's list cache, then refresh from the server.
     // core.openPicker loads the lazy chunk before open(), so this resolves at once.
     pvb._server.lazy().then(function (L) {
       if (!wrap) return;
+      L0 = L;
+      cap = L.maxLists();
       merge(L.getLists(vid));
-      // Create New List lives in the lazy chunk (keeps this bundle small)
-      L.createForm(wrap.querySelector('.pvb-pk-c'), {
+      // New list (create and save) and delete live in the lazy chunk (keeps this bundle small)
+      cx = {
         rows: function (v) { if (v) lists = v; return lists; },
         draw: draw,
         err: function (t) { err.textContent = t; },
         has: has,
         touched: touched,
+        save: function () { return save(true); },
+        mode: function (on) { wrap.classList.toggle('pvb-pk-cm', on); },
         alive: function () { return !!wrap; }
-      });
+      };
+      L.createForm(wrap.querySelector('.pvb-pk-c'), cx);
       var first = ul.querySelector('input');
       if (first) first.focus();
       Promise.resolve(item.pending).then(function (r) {
@@ -187,9 +208,9 @@
       });
     });
 
-    okBtn.addEventListener('click', function () {
+    function save(force) {
       var ch = changes();
-      if (!ch.length) return;
+      if (!ch.length || (!ready && force !== true)) return;
       // Instant: the dialog closes and every surface updates now; the save runs in the background
       var names = {};
       lists.forEach(function (l) { names[l.id] = l.name; });
@@ -198,7 +219,7 @@
       close();
       var added = ch.filter(function (c) { return c.add; });
       var removed = ch.filter(function (c) { return !c.add; });
-      if (added.length) pvb.toast('Added to ' + added.length + (added.length === 1 ? ' list' : ' lists'), added.length === 1 ? added[0].id : '');
+      if (added.length) pvb.toast(added.length === 1 ? 'Saved to ' + names[added[0].id] : 'Saved to ' + added.length + ' lists', added.length === 1 ? added[0].id : '');
       else {
         // Undo puts the piece back in the lists it just left, at once
         pvb.toast('Removed from ' + (removed.length === 1 ? names[removed[0].id] : removed.length + ' lists'), undefined, { variant: 'removed', action: { label: 'Undo', fn: function () {
@@ -216,7 +237,8 @@
         if (done.some(function (c) { return c.add; })) { pvb.publishEvent('wishlist_add', ev); if (item.onSaved) item.onSaved(); }
         if (done.some(function (c) { return !c.add; })) pvb.publishEvent('wishlist_remove', ev);
       });
-    });
+    }
+    okBtn.addEventListener('click', save);
   }
 
   window.__pvbPicker = { open: open, close: close };

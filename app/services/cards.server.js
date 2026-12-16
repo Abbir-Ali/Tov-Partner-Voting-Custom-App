@@ -11,7 +11,7 @@ const cache = new Map(); // "country:variantId" -> { ts, card }
 const FIELDS = `
   id title sku availableForSale
   image { url }
-  product { id handle title status featuredImage { url } variantsCount { count } variants(first: 1) { nodes { id } } }
+  product { id handle title status featuredImage { url } variantsCount { count } options { name } variants(first: 1) { nodes { id } } }
 `;
 
 const Q_PRICED = `#graphql
@@ -52,6 +52,7 @@ function toCard(n, price, compare) {
     c: cents(compare),
     a: !!n.availableForSale,
     n: p.variantsCount?.count || 1,
+    o: (p.options || []).map((x) => x.name),
     f: num(p.variants?.nodes?.[0]?.id),
     sku: n.sku || "",
     pid: n.product?.id,

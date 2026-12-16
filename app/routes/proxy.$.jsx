@@ -17,6 +17,7 @@
 import { authenticate } from "../shopify.server.js";
 import { getAdminClient } from "../services/admin-token.server.js";
 import { getSettings } from "../models/settings.server.js";
+import { getExcluded } from "../services/excluded.server.js";
 import { getActiveChips } from "../models/reasons.shared.js";
 import {
   getBoardByShareToken,
@@ -452,7 +453,7 @@ ${VOTE_CSS}
  * Lists come from the customer metafield; guests read localStorage on the client.
  * First name comes from Liquid, outside the JSON block.
  */
-async function buildWishlistPage({ url, admin, shopName, maxLists, browse }) {
+async function buildWishlistPage({ url, admin, shopName, maxLists, browse, exclude }) {
   const customerId = url.searchParams.get("logged_in_customer_id") || "";
   let lists = [];
   // Second Opinion status for the header button (newest 3 boards, first names only), read in parallel. Null means unknown.
@@ -463,7 +464,7 @@ async function buildWishlistPage({ url, admin, shopName, maxLists, browse }) {
     : Promise.resolve(null);
   if (customerId && admin) {
     try {
-      const wishlist = await getWishlist(admin, `gid://shopify/Customer/${customerId}`);
+      const wishlist = await getWishlist(admin, `gid://shopify/Customer/${customerId}`, exclude);
       lists = wishlist.lists.map((l) => ({
         id: l.id,
         name: l.name,
@@ -648,7 +649,7 @@ export const loader = async ({ request, params }) => {
     if (!settings.enabled) {
       return errorPage("This page is not available", "Check back soon.");
     }
-    const html = await buildWishlistPage({ url, admin, shopName, maxLists: settings.wishlistMaxLists || 10, browse: settings.browseLink });
+    const html = await buildWishlistPage({ url, admin, shopName, maxLists: settings.wishlistMaxLists || 10, browse: settings.browseLink, exclude: admin ? await getExcluded(admin, shop, settings) : null });
     return liquid(html, { layout: true, headers: NO_STORE });
   }
 

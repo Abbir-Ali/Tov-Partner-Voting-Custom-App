@@ -96,7 +96,7 @@ import { wlCard, wlViewShell } from "../shared/skeleton.js";
     return loggedIn && lists.filter(function (l) { return !l.sys; }).length >= (data.maxLists = data.maxLists || 10);
   }
 
-  var MSG_RM = "Could not remove. Try again.", MSG_LISTS = "Lists are not available right now.";
+  var MSG_RM = "Could not remove. Try again.";
   function qs(k) { return new URLSearchParams(location.search).get(k); }
 
   function isV(it, vid) { return String(it.variantId) === vid; }
@@ -135,7 +135,7 @@ import { wlCard, wlViewShell } from "../shared/skeleton.js";
     var vs = [v];
     if (c.f && String(c.f) !== String(c.v)) vs.unshift({ id: c.f });
     while (vs.length < c.n) vs.push({ id: 0 });
-    return (liteCache[c.v] = { handle: c.h, title: c.t, featured_image: c.i, price: c.p, compare_at_price: c.c, variants: vs });
+    return (liteCache[c.v] = { options: c.o, handle: c.h, title: c.t, featured_image: c.i, price: c.p, compare_at_price: c.c, variants: vs });
   }
 
   // Product for a card: the server card first, else the full product loaded on demand
@@ -329,7 +329,11 @@ import { wlCard, wlViewShell } from "../shared/skeleton.js";
         '<button class="wl-mn" data-menu aria-expanded="false" aria-label="List Options for ' + esc(l.name) + '">&hellip;</button>' +
         '<ul class="wl-ml" hidden><li><button data-rename>Rename</button></li><li><button data-share="opinion" data-pvb-so>Share</button></li>' +
         '<li><button data-share="' + (l.pub ? "priv" : "pub") + '">' + (l.pub ? "Make Private" : "Make Public") + "</button></li>" +
-        (l.id === "default" ? "" : '<li><button data-delete class="wl-del">Delete</button></li>') + "</ul></div>";
+        (l.id === "default" ? "" : '<li><button data-delete class="wl-del">Delete</button></li>') + "</ul>" +
+        '<div class="wl-ia">' + [["data-rename", "e", "Rename", ""], ['data-share="opinion" data-pvb-so', "s", "Share", ""],
+          ['data-share="' + (l.pub ? "priv" : "pub") + '"', l.pub ? "g" : "l", l.pub ? "Make Private" : "Make Public", ""], l.id === "default" ? 0 : ["data-delete", "x", "Delete", " wl-del"]].map(function (a) {
+          return a ? '<button type="button" class="wl-ib' + a[3] + '" ' + a[0] + ' title="' + a[2] + '" aria-label="' + a[2] + " " + esc(l.name) + '">' + ic(a[1]) + "</button>" : "";
+        }).join("") + "</div></div>";
     }).join("");
     root.innerHTML = '<p class="wl-eye">Saved Collections</p><div class="pvb-wl-head"><h1 class="pvb-wl-title">Your Wishlist</h1>' +
       '<div class="wl-acts"><button class="wl-mb" data-new' + newAttr() + '>+ New List</button>' + soPill() + '</div></div>' +
@@ -350,6 +354,7 @@ import { wlCard, wlViewShell } from "../shared/skeleton.js";
     l: "M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4",
     s: "M18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8.6 13.5l6.8 4M15.4 6.5l-6.8 4",
     t: "M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14",
+    g: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18",
     p: "M12 17v5M9 3h6l-1 6 3 3v2H7v-2l3-3z",
     x: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"
   };
@@ -388,7 +393,7 @@ import { wlCard, wlViewShell } from "../shared/skeleton.js";
         "<p>Share a private link so they can vote Love, Maybe or Pass. No account needed. <button class=\"wl-how\" data-pvb-how>How It Works</button></p></div>" + opinion + "</div>") +
         '<div class="pvb-wl-grid">' + list.items.map(function (it, i) {
           return wlCard(' data-i="' + i + '" data-vid="' + esc(it.variantId) + '" data-handle="' + esc(it.handle) + '"', it.saveType === "smart",
-            (loggedIn ? '<button class="wl-lists" data-lists>Move to List</button>' : "<span></span>") + '<button class="wl-rm" data-remove aria-label="Remove">' + ic("x") + "</button>");
+            (loggedIn ? '<span class="wl-sl"><span class="wl-sv">Saved in</span><button class="wl-lchip" data-lists aria-label="Move to another list, now in ' + esc(list.name) + '"><span>' + esc(list.name) + "</span>" + CHEV + "</button></span>" : "<span></span>") + '<button class="wl-rm" data-remove aria-label="Remove">' + ic("x") + "</button>");
         }).join("") + "</div>" +
         '<div class="wl-more" data-morebox' + (list.items.length > lim ? "" : " hidden") + '><p class="pvb-wl-muted" role="status" data-showing></p><button class="pvb-wl-btn wl-ghost" data-more>Load More</button></div>' +
         '<div class="wl-sticky"><span data-total>' + pieces(list.items.length) + '</span>' + (sys ? "" : opinion) + "</div>";
@@ -448,7 +453,9 @@ import { wlCard, wlViewShell } from "../shared/skeleton.js";
     card.classList.remove("is-loading");
     var btn = card.querySelector(".wl-add");
     if (!p) {
-      card.querySelector(".pvb-wl-ptitle").textContent = "This piece is no longer available";
+      // Whole product gone: keep the name (from the handle) and say why on its own line
+      card.querySelector(".pvb-wl-ptitle").textContent = (card.getAttribute("data-handle") || "").split("-").join(" ").replace(/\b\w/g, function (m) { return m.toUpperCase(); });
+      card.querySelector(".pvb-wl-var").innerHTML = '<span class="wl-na">This piece is no longer available.</span>';
       card.setAttribute("data-ok", "0");
       btn.textContent = "Out of Stock";
       return;
@@ -459,8 +466,12 @@ import { wlCard, wlViewShell } from "../shared/skeleton.js";
     card.querySelector(".pvb-wl-img").innerHTML = (src ? '<a data-view href="' + esc(url) + '"><img src="' + esc(src) + '" alt="' + esc(p.title) + '" loading="lazy"></a>' : "") + (sale ? '<span class="wl-badge">Sale</span>' : "");
     card.querySelector(".pvb-wl-ptitle").innerHTML = '<a data-view href="' + esc(url) + '">' + esc(p.title) + "</a>";
     var multi = p.variants.length > 1;
-    card.querySelector(".pvb-wl-var").innerHTML = esc(v && v.title !== "Default Title" ? v.title.split(" / ").join(" · ") : "") +
-      (multi ? ' <button class="wl-change" data-select>Change</button>' : "");
+    var on = p.options || [];
+    var one = on.length === 1 ? on[0].toLowerCase() : "";
+    var vtitle = v && v.title !== "Default Title" ? v.title.split(" / ").join(" · ") : "";
+    card.querySelector(".pvb-wl-var").innerHTML = esc(vtitle) +
+      (multi ? ' <button class="wl-change" data-select>Change ' + (one || "options") + "</button>" : "") +
+      (multi && !(v && v.available) ? '<span class="wl-na">' + (one ? esc(v && v.title) + " is sold out. Choose another " + one + "." : "This option is sold out. Choose other options.") + "</span>" : "");
     var price = v ? v.price : p.price;
     var cmp = v ? v.compare_at_price : p.compare_at_price;
     var pe = card.querySelector(".pvb-wl-price");
@@ -547,19 +558,6 @@ import { wlCard, wlViewShell } from "../shared/skeleton.js";
   }
 
   // Same picker as the storefront hearts (pvb-list-picker.js via core)
-  function openLists(btn) {
-    var card = btn.closest(".pvb-wl-item");
-    var p = pOf(card.getAttribute("data-vid"));
-    var v = variantOf(p, card.getAttribute("data-vid"));
-    var list = findList(currentListId());
-    var it = list && list.items.filter(function (x) { return isV(x, card.getAttribute("data-vid")); })[0];
-    if (!it || !window.__pvb || !window.__pvb.openPicker) return note(MSG_LISTS);
-    window.__pvb.openPicker({
-      variantId: it.variantId, productId: it.productId, handle: it.handle,
-      title: p ? p.title : it.handle, variantTitle: v && v.title !== "Default Title" ? v.title : ""
-    }, {}, btn).catch(function () { note(MSG_LISTS); });
-  }
-
   // Keep the page true after any add or remove (picker, heart, drawer, Undo, other tab):
   // read the server's lists and redraw only when something changed
   var syncTimer, moved;
@@ -653,9 +651,12 @@ import { wlCard, wlViewShell } from "../shared/skeleton.js";
     else if (t.hasAttribute("data-q")) {
       var n = t.parentNode.querySelector("span");
       n.textContent = Math.min(99, Math.max(1, +n.textContent + +t.getAttribute("data-q")));
+      // A new quantity is a new add: the button is ready again
+      var ab = t.closest(".pvb-wl-item").querySelector(".wl-add");
+      if (ab.textContent === "Added") { ab.textContent = "Add to Cart"; ab.disabled = false; }
     } else if (t.hasAttribute("data-remove")) removeItem(t.closest(".pvb-wl-item"));
     else if (t.hasAttribute("data-all")) use(share, function (S) { S.all(); });
-    else if (t.hasAttribute("data-lists")) openLists(t);
+    else if (t.hasAttribute("data-lists")) use(extra, function (X) { X.move(t.closest(".pvb-wl-item"), t); });
     else if (t.hasAttribute("data-select")) {
       use(extra, function (X) { X.select(t.closest(".pvb-wl-item"), t); });
     } else if (t.hasAttribute("data-rename") && list) {
@@ -768,6 +769,10 @@ import { wlCard, wlViewShell } from "../shared/skeleton.js";
       try { sessionStorage.setItem(CHOSEN_KEY, JSON.stringify(chosen)); } catch (e) { /* ignore */ }
     },
     addList: function (l) { lists.push(l); },
+    // Card data for a variant picked in Select Variant, so the card redraws at once
+    seed: function (vid, p, v) {
+      cardData[vid] = { v: String(vid), h: p.handle, t: p.title, vt: v.title === "Default Title" ? "" : v.title, i: (v.featured_image && v.featured_image.src) || p.featured_image || "", p: v.price, c: v.compare_at_price, a: v.available, n: p.variants.length, o: (p.options || []).map(function (o) { return o.name || o; }) };
+    },
     dropList: function (id) { lists = lists.filter(function (l) { return l.id !== id; }); }
   };
 

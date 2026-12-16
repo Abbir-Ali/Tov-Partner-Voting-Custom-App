@@ -1,6 +1,7 @@
 import { authenticate } from "../shopify.server.js";
 import { getAdminClient } from "../services/admin-token.server.js";
 import { getSettings } from "../models/settings.server.js";
+import { getExcluded } from "../services/excluded.server.js";
 import {
   updateSaverIndex,
   createList,
@@ -117,7 +118,7 @@ export const loader = async ({ request }) => {
     // Optional ?variantId= adds per-list membership (picker)
     const variantParam = url.searchParams.get("variantId") || "";
     const variantId = ID_PATTERN.test(variantParam) ? variantParam : null;
-    const result = await getLists(admin, customerGid, variantId);
+    const result = await getLists(admin, customerGid, variantId, await getExcluded(admin, shop, settings));
 
     if (!result.ok) {
       return json({ ok: false, error: result.error, code: result.error }, 500);

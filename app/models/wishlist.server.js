@@ -63,6 +63,17 @@ function savedList(wl) {
 // Pieces held by each wishlist object when it was read (after normalizing), for the write guard
 const readTotals = new WeakMap();
 const totalItems = (wl) => wl.lists.reduce((n, l) => n + l.items.length, 0);
+// Pieces that count toward the limit: excluded products are hidden, so they do not count
+const visibleItems = (wl, exclude) => (exclude
+  ? wl.lists.reduce((n, l) => n + l.items.filter((i) => !exclude.has(i.productId)).length, 0)
+  : totalItems(wl));
+
+// A copy of the wishlist without excluded pieces, for reads that show or count them.
+// Never written back: the stored list keeps them, so removing the tag brings them back.
+export function hideExcluded(wl, exclude) {
+  if (!exclude || !wl?.lists) return wl;
+  return { ...wl, lists: wl.lists.map((l) => ({ ...l, items: l.items.filter((i) => !exclude.has(i.productId)) })) };
+}
 
 // Digest races are retryable (409); any other write error is a hard failure (503)
 function failCode(lastError) {
@@ -361,7 +372,7 @@ async function fillMissingHandles(admin, customerId, wishlist) {
  * @param {string} customerId - Customer GID
  * @returns {Promise<Object>} - Wishlist data
  */
-export async function getWishlist(admin, customerId) {
+export async function getWishlist(admin, customerId, exclude = null) {
   const { data, migrated } = await getWishlistWithDigest(admin, customerId);
 
   // Return existing data only if it has valid v=1 shape
@@ -369,7 +380,7 @@ export async function getWishlist(admin, customerId) {
     // Old Smart Save pieces moved into Saved for You: save that once, in the background
     if (migrated) editWishlist(admin, customerId, () => ({ write: true, result: { ok: true } })).catch(() => {});
     await fillMissingHandles(admin, customerId, data);
-    return data;
+    return hideExcluded(data, exclude);
   }
 
   // Return default shape without creating (first add creates it)
@@ -413,7 +424,7 @@ function validateItem(item) {
  * @param {number} maxItems - Max items limit
  * @returns {Promise<{ok: boolean, data?: Object, error?: string}>}
  */
-export async function addItem(admin, customerId, item, listId = "default", maxItems = DEFAULT_MAX_ITEMS) {
+export async function addItem(admin, customerId, item, listId = "default", maxItems = DEFAULT_MAX_ITEMS, exclude = null) {
   // Validate item
   const validation = validateItem(item);
   if (!validation.ok) {
@@ -461,8 +472,7 @@ export async function addItem(admin, customerId, item, listId = "default", maxIt
 
       if (!existing) {
         // Check limit (total items across all lists; a move does not add a piece)
-        const totalItems = wl.lists.reduce((sum, l) => sum + l.items.length, 0);
-        if (totalItems >= maxItems && sfyIdx === -1) {
+        if (visibleItems(wl, exclude) >= maxItems && sfyIdx === -1) {
           return { ok: false, error: "LIST_FULL" };
         }
 
@@ -657,7 +667,7 @@ export async function removeItem(admin, customerId, variantId, listId = "default
  * @param {number} maxItems - Max items limit
  * @returns {Promise<{ok: boolean, data?: Object, error?: string}>}
  */
-export async function mergeItems(admin, customerId, items, maxItems = DEFAULT_MAX_ITEMS) {
+export async function mergeItems(admin, customerId, items, maxItems = DEFAULT_MAX_ITEMS, exclude = null) {
   if (!Array.isArray(items) || items.length === 0) {
     return { ok: false, error: "INVALID_ITEMS" };
   }
@@ -734,8 +744,7 @@ export async function mergeItems(admin, customerId, items, maxItems = DEFAULT_MA
         }
 
         // Check total limit
-        const totalItems = wl.lists.reduce((sum, l) => sum + l.items.length, 0);
-        if (totalItems >= maxItems) {
+        if (visibleItems(wl, exclude) >= maxItems) {
           break;
         }
 
@@ -1198,9 +1207,9 @@ export async function setUnpicked(admin, customerId, variantIds, on) {
  * @param {string|null} variantId - When set, each list gets `has` for this variant
  * @returns {Promise<{ok: boolean, data?: Object, error?: string}>}
  */
-export async function getLists(admin, customerId, variantId = null) {
+export async function getLists(admin, customerId, variantId = null, exclude = null) {
   const { data: wishlist } = await getWishlistWithDigest(admin, customerId);
-  const wl = isValidWishlistShape(wishlist) ? wishlist : buildDefaultWishlist();
+  const wl = hideExcluded(isValidWishlistShape(wishlist) ? wishlist : buildDefaultWishlist(), exclude);
   const vid = variantId ? String(variantId) : null;
 
   // The system list is not a target for the picker; `saved` tells the piece sits in it

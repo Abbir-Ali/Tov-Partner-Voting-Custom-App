@@ -13,6 +13,7 @@
     vote: S + '<path d="M12 20l-1-.9C6.6 15.2 4 12.8 4 9.8 4 7.7 5.7 6 7.800 6c1.8 0 3.3 1.100 4.200 2.400"/><path d="M15 15.500l2.200 2.200 4-4.400"/></svg>',
     cart: S + '<path d="M3 4h2.500l2 11h10.500l2-8H7"/><circle cx="9.500" cy="19.500" r="1.300"/><circle cx="17" cy="19.500" r="1.300"/></svg>',
     x: S + '<path d="M6 6l12 12M18 6L6 18"/></svg>',
+    pers: S + '<circle cx="9" cy="8" r="3.500"/><path d="M2.500 20c0-3.600 2.900-6 6.500-6 1.400 0 2.600.3 3.600.9"/><path d="M18 21s-3.500-2.200-3.500-5a2 2 0 0 1 3.500-1.300 2 2 0 0 1 3.500 1.300c0 2.800-3.500 5-3.500 5z"/></svg>',
     heart: S + '<path d="M12 20s-7-4.400-7-10a4 4 0 0 1 7-2.600A4 4 0 0 1 19 10c0 5.600-7 10-7 10z"/></svg>'
   };
   var STEPS = [
@@ -113,17 +114,18 @@
       var c = items[i] && cards[pvb.toNumericId(items[i].variantId)];
       var u = c && c.i ? pvb.safeImageUrl((String(c.i).indexOf('//') === 0 ? 'https:' : '') + c.i) : '';
       tiles += '<span class="pvb-so-tl' + (i > 2 ? ' is-fade' : '') + '">' + (u ? '<img alt="" src="' + pvb.escapeHtml(u + (u.indexOf('?') > -1 ? '&' : '?') + 'width=120') + '">' : '') +
-        (i < 3 ? '<i>' + ICON.heart + '</i>' : '') + '</span>';
+        '<i class="' + (i < 3 ? '' : i < 4 ? 'is-m' : 'is-p') + '">' + (i < 3 ? ICON.heart : i < 4 ? '?' : '\u00D7') + '</i></span>';
     }
-    return el('div', 'pvb-so-ex', '<div class="pvb-so-nt"><span class="pvb-so-av">A</span><span class="pvb-so-nm"><b>Alex</b> voted on your wishlist</span>' +
+    return el('div', 'pvb-so-exw', '<p class="pvb-so-wd">When they\u2019re done, you\u2019ll see:</p><div class="pvb-so-ex"><span class="pvb-so-tag">Example</span>' +
+      '<div class="pvb-so-nt"><span class="pvb-so-av">' + ICON.pers + '</span><span class="pvb-so-nm"><b>Your partner</b> voted on your wishlist</span>' +
       '<span class="pvb-so-sc"><b>3 of 5</b><span>loved</span></span></div><div class="pvb-so-tls">' + tiles + '</div>' +
-      '<p class="pvb-so-ok">' + ICON.cart + 'Cart ready with the 3 loved pieces</p>');
+      '<p class="pvb-so-lg">\u2661 Love it \u00B7 ? Maybe \u00B7 \u00D7 Not for us</p>' +
+      '<p class="pvb-so-ok">' + ICON.cart + 'Your cart is ready with the 3 loved pieces</p></div>');
   }
 
   function how(api) {
     api.ev('howitworks_open');
     sheet('How It Works', 'Second Opinion is part of your wishlist.', [
-      { label: 'Close', quiet: true, fn: function () {} },
       { label: 'Get a Second Opinion', primary: true, fn: function () { api.startShare(); } }
     ], example(api.pvb), function () {});
   }

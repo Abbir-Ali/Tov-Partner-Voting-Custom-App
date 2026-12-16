@@ -25,6 +25,7 @@
     "vite": "vite",
     "typecheck": "react-router typegen && tsc --noEmit",
     "check:gdpr": "node scripts/gdpr-check.mjs",
+    "check:excluded": "node scripts/excluded-check.mjs",
     "check:vote-variants": "node scripts/vote-variants-check.mjs"
   },
   "type": "module",

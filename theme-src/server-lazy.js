@@ -65,7 +65,6 @@
     }
 
     // ---------- picker: Create New List (optimistic row) ----------
-    var tmpId = 0;
     // Time of the last save from this page: the server read is a few seconds behind a write
     var wrote = 0, inflight = 0;
     // The wishlist page asks this before trusting a server read
@@ -89,45 +88,61 @@
       function full() {
         return ctx.rows().length >= max;
       }
-      function limitLine() {
-        box.innerHTML = '<p class="pvb-pk-lim">You have ' + max + ' lists, the maximum. Delete a list to make a new one.</p>';
-      }
-      if (full()) return limitLine();
-      box.innerHTML = '<p class="pvb-pk-lb">Create New List</p><form class="pvb-pk-n"><input maxlength="40" placeholder="Create New List" aria-label="New list name">' +
-        '<button class="pvb-pk-b pvb-pk-g" type="submit">Create</button></form>';
-      box.lastChild.addEventListener('submit', function (e) {
-        e.preventDefault();
-        var input = e.target.querySelector('input');
-        var name = input.value.trim();
-        if (!name) return;
-        var row = { id: 'tmp' + (++tmpId), name: name, count: 0, checked: true, pending: true };
-        ctx.rows(ctx.rows().concat([row]));
-        input.value = '';
-        ctx.err('');
+      ctx.mode(false);
+      // At the limit: no form, a note, and the picker shows a trash on every own list
+      if (full()) {
+        box.innerHTML = '<p class="pvb-pk-lim">' + max + ' of ' + max + ' lists. Delete an empty one to make room.</p>';
         ctx.draw();
-        fetch(i.url('api/wishlist/list'), {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-          body: JSON.stringify({ name: name })
-        }).then(function (r) { return r.json(); }).catch(function () { return { ok: false }; }).then(function (d) {
-          if (!ctx.alive()) return;
-          if (!d || !d.ok || !d.data || !d.data.list) {
-            ctx.rows(ctx.rows().filter(function (l) { return l !== row; }));
-            ctx.err(CREATE_ERRORS[d && d.error] || 'Could not create the list. Try again.');
-            ctx.draw();
-            return;
-          }
-          // The background refresh may already show this list: keep one row
-          ctx.rows(ctx.rows().filter(function (l) { return l === row || l.id !== d.data.list.id; }));
-          row.id = d.data.list.id;
-          row.name = d.data.list.name;
-          row.pending = false;
-          ctx.has[row.id] = false;
-          ctx.touched[row.id] = true;
-          addList(row.id, row.name);
-          ctx.draw();
-          if (full()) limitLine();
+        return;
+      }
+      box.innerHTML = '<button type="button" class="pvb-pk-new">+ New List</button>';
+      box.firstChild.addEventListener('click', function () {
+        box.innerHTML = '<form class="pvb-pk-n" novalidate><input maxlength="40" placeholder="List name" aria-label="New list name"><button class="pvb-pk-b" type="submit">Create and Save</button></form><p class="pvb-pk-ne" role="alert"></p>';
+        var form = box.firstChild, input = form.firstChild, msg = box.lastChild, btn = form.lastChild;
+        function bad(t) { input.classList.add('pvb-pk-bad'); msg.textContent = t; input.focus(); }
+        input.addEventListener('focus', function () { ctx.mode(true); });
+        input.addEventListener('blur', function () { if (!input.value) ctx.mode(false); });
+        input.addEventListener('input', function () { input.classList.remove('pvb-pk-bad'); msg.textContent = ''; });
+        input.focus();
+        form.addEventListener('submit', function (e) {
+          e.preventDefault();
+          var name = input.value.trim();
+          if (!name) return bad('Type a name first');
+          if (ctx.rows().some(function (l) { return l.name.toLowerCase() === name.toLowerCase(); })) return bad(CREATE_ERRORS.LIST_NAME_TAKEN);
+          btn.disabled = true;
+          fetch(i.url('api/wishlist/list'), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+            body: JSON.stringify({ name: name })
+          }).then(function (r) { return r.json(); }).catch(function () { return { ok: false }; }).then(function (d) {
+            if (!ctx.alive()) return;
+            if (!d || !d.ok || !d.data || !d.data.list) {
+              btn.disabled = false;
+              return bad(CREATE_ERRORS[d && d.error] || 'Could not create the list. Try again.');
+            }
+            var l = d.data.list;
+            ctx.rows(ctx.rows().filter(function (r) { return r.id !== l.id; }).concat([{ id: l.id, name: l.name, count: 0, checked: true }]));
+            ctx.has[l.id] = false;
+            ctx.touched[l.id] = true;
+            addList(l.id, l.name);
+            // Create and Save puts the piece in the new list only (other new ticks are dropped)
+            ctx.rows().forEach(function (r) { if (r.id !== l.id && !ctx.has[r.id]) r.checked = false; });
+            ctx.save();
+          });
         });
+      });
+    }
+
+    // Delete one own list (picker at the limit); true when the server did it
+    function del(id) {
+      return fetch(i.url('api/wishlist/list'), {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ id: id })
+      }).then(function (r) { return r.json(); }).catch(function () { return { ok: false }; }).then(function (d) {
+        if (!d || !d.ok) return false;
+        lists = loadLists().filter(function (l) { return l.id !== id; });
+        return true;
       });
     }
 
@@ -349,6 +364,8 @@
       removeFrom: removeFrom,
       addList: addList,
       createForm: createForm,
+      del: del,
+      maxLists: maxLists,
       setLists: setLists,
       why: why,
       check: check,
