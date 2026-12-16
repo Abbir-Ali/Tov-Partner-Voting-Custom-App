@@ -254,7 +254,7 @@
     // Ask Someone: the share sheet with this piece only (saved first when it is not)
     function openShare(vid) {
       var go = function () {
-        pvb.dispatchEvent('pvb:share-request', { items: [{ variantId: String(vid), handle: handle }] });
+        pvb.dispatchEvent('pvb:share-request', { pdp: true, items: [{ variantId: String(vid), handle: handle }] });
       };
       if (window.__pvbShare) return go();
       pvb.loadAsset('share').then(go, function () { pvb.toast('Something went wrong. Try again in a moment.', undefined, { variant: 'error' }); });

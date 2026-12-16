@@ -159,3 +159,22 @@ Reason: drawer image srcset and skeleton (`pvb.sized`, `pvb.imgSet` in core), ca
 | wishlist JS+CSS | 47,300 | 47,500 | 47,477 |
 
 pvb-share.js shrank by 2,741 B: one send screen replaces the send, links and sent screens. pvb-board.css lost 51 dead share rules (65,182 → 64,014 B incl. the new step rules). The share chunk grew for Select mode (checkboxes, bar, CSS); the wishlist page grew by the Select button and its click branch.
+
+## T87 One flow, one drawer, one spacing system
+
+| Bundle | Old | New limit | Built |
+|---|---|---|---|
+| pvb-panel.js | 9,100 | 11,000 | 10,962 |
+| pvb-share.js | 28,400 | 29,900 | 29,858 |
+| vote page (JS+CSS) | 40,200 | 41,300 | 41,225 |
+| results page | 29,500 | 30,100 | 30,009 |
+| wishlist JS | 27,700 | 28,200 | 28,161 |
+| wishlist JS+CSS | 47,500 | 50,400 | 50,333 |
+| wishlist-extra.js | 23,800 | 24,100 | 24,006 |
+| wishlist-recs.js | 10,500 | 10,600 | 10,575 |
+| wishlist-share.js | 7,600 | 4,500 | 4,470 |
+
+- Panel: the drawer now also draws Saved for You rows (sparkle badge) and the My Second Opinions pill, and keeps its rows between opens.
+- Share: three steps (pick the pieces, who, send), source switcher, board reuse and expire call.
+- Vote, results, wishlist: every raw px in spacing, radius, font size and offsets became a token alias (`--x4`, `--f13`, `--q2`, `--qp`), which is a few bytes longer than the number.
+- wishlist-share.js shrank because Select mode and its CSS are gone (limit lowered).

@@ -29,6 +29,7 @@
   var footer = q('.pvb-drawer-footer');
   var cartError = q('.pvb-cart-error');
   var shareBtn = q('.pvb-share-btn');
+  var sopBox = q('.pvb-drawer-sop');
   var shareError = q('.pvb-share-error');
 
   if (!pill || !panel || !overlay) return;
@@ -132,41 +133,33 @@
   }
 
   // ─── Render Items ─────────────────────────────────────────────────────────
-  // Small link to the Saved for You list; hidden when it is empty
-  var savedLink = null;
-  function updateSavedLink(n) {
-    if (!savedLink && n) {
-      savedLink = document.createElement('a');
-      savedLink.className = 'pvb-drawer-saved';
-      savedLink.href = pvb.wishlistUrl('saved-for-you');
-      if (itemsList && itemsList.parentNode) itemsList.parentNode.insertBefore(savedLink, itemsList);
-    }
-    if (savedLink) {
-      savedLink.hidden = !n;
-      savedLink.textContent = 'Saved for You (' + n + ')';
-    }
-  }
+  // The list is only redrawn when a piece or its card data changed: no blink on open
+  var drawnKey = '';
+  var seenImg = {};
+  var skTimer = 0;
+  var SPARK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.6L19.5 10.5l-5.6 1.9L12 18l-1.9-5.6L4.5 10.5l5.6-1.9z"/></svg>';
 
   function renderItems() {
+    var all = pvb.getItems();
     var items = pvb.getShownItems();
     var count = items.length;
-    var nSaved = pvb.getItems().length - count;
-    updateSavedLink(nSaved);
 
     if (pillBadge) pillBadge.textContent = count;
-    pill.hidden = count === 0 && nSaved === 0;
+    pill.hidden = all.length === 0;
     pill.setAttribute('aria-expanded', overlay.dataset.open === 'true' ? 'true' : 'false');
 
-    if (emptyState) emptyState.dataset.visible = count === 0 ? 'true' : 'false';
+    if (emptyState) emptyState.dataset.visible = all.length === 0 ? 'true' : 'false';
     if (footer) footer.hidden = count === 0;
     if (cartBtn) cartBtn.hidden = count === 0;
     if (shareBtn) shareBtn.hidden = count === 0;
     if (cartError) cartError.dataset.visible = 'false';
 
-    if (count === 0) {
+    if (all.length === 0) {
       ++renderGeneration;
+      clearTimeout(skTimer);
       setBusy(false);
       if (itemsList) itemsList.innerHTML = '';
+      drawnKey = '';
       currentPrices = {};
       updateSubline();
       return;
@@ -174,91 +167,135 @@
 
     var thisRender = ++renderGeneration;
 
-    // Card data (title, variant, image, shopper price) comes from one server request,
-    // kept for the session; cached pieces paint at once with no skeleton.
-    var need = items.filter(function (i) { return !cards[i.variantId]; });
-    if (need.length) {
-      showSkeletons(count);
-      updateSubline(true);
-      setBusy(true);
-    }
+    // Card data (title, variant, image, shopper price) comes from one server request, kept for the session.
+    // Cached pieces paint at once; the skeleton only shows if data is still missing after 300 ms.
+    var need = all.filter(function (i) { return !cards[i.variantId]; });
+    if (!need.length) return draw(all);
+    updateSubline(true);
+    setBusy(true);
+    clearTimeout(skTimer);
+    skTimer = setTimeout(function () {
+      if (thisRender === renderGeneration && !itemsList.children.length) showSkeletons(all.length);
+    }, 300);
 
     loadCards(need).then(function (ok) {
       if (thisRender !== renderGeneration) return;
+      clearTimeout(skTimer);
       if (!ok) {
         if (itemsList) {
           itemsList.innerHTML = '<li class="pvb-item pvb-item-gone pvb-item-err"><div class="pvb-item-details"><p class="pvb-item-title">Could not load your pieces</p></div>' +
             '<button type="button" class="pvb-item-heart pvb-item-remove pvb-item-retry">Try Again</button></li>';
         }
+        drawnKey = '';
         setBusy(false);
         return;
       }
-      // Newest first: the list keeps oldest first
-      var results = items.slice().reverse().map(function (item) { return { item: item, product: cards[item.variantId] }; });
+      draw(all);
+    }).catch(function () { clearTimeout(skTimer); setBusy(false); });
+  }
 
-      var fragment = document.createDocumentFragment();
-      currentPrices = {};
-
-      results.forEach(function (result) {
-        var item = result.item;
-        var product = result.product;
-
-        if (!product || product.gone) {
-          var gone = document.createElement('li');
-          gone.className = 'pvb-item pvb-item-gone';
-          gone.dataset.variantId = item.variantId;
-          gone.innerHTML =
-            '<div class="pvb-item-details"><p class="pvb-item-title">This piece is no longer available</p></div>' +
-            '<button type="button" class="pvb-item-heart pvb-item-remove" data-variant-id="' + pvb.escapeHtml(item.variantId) + '" data-title="" aria-label="Remove">Remove</button>';
-          fragment.appendChild(gone);
-          return;
-        }
-
-        var variant = { title: product.vt, price: product.p };
-        currentPrices[item.variantId] = variant.price;
-        var imgUrl = product.i;
-        product = { title: product.t };
-
-        var li = document.createElement('li');
-        li.className = 'pvb-item';
-        li.dataset.variantId = item.variantId;
-        var root = (window.Shopify && window.Shopify.routes && window.Shopify.routes.root) || '/';
-        var href = item.handle ? pvb.escapeHtml(root + 'products/' + encodeURIComponent(item.handle) + '?variant=' + encodeURIComponent(item.variantId)) : '';
-
-        li.innerHTML =
-          '<div class="pvb-item-image-wrap is-ld">' +
-            (href ? '<a class="pvb-item-link" href="' + href + '" tabindex="-1" aria-hidden="true">' : '') +
-            // Sized for a ~200px tile (not the original file); the first four load at once
-            '<img class="pvb-item-image" src="' + pvb.escapeHtml(pvb.sized(pvb.safeImageUrl(imgUrl), 400)) + '" srcset="' + pvb.escapeHtml(pvb.imgSet(pvb.safeImageUrl(imgUrl), [200, 400, 600])) + '" sizes="(min-width:750px) 200px, 45vw" alt=""' + (fragment.children.length < 4 ? '' : ' loading="lazy"') + '>' +
-            (href ? '</a>' : '') +
-            '<button type="button" class="pvb-item-heart" data-variant-id="' + pvb.escapeHtml(item.variantId) + '" data-title="' + pvb.escapeHtml(product.title) + '" title="Remove" aria-label="Remove ' + pvb.escapeHtml(product.title) + '">' +
-              '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>' +
-            '</button>' +
-          '</div>' +
-          '<div class="pvb-item-details">' +
-            '<p class="pvb-item-title">' + (href ? '<a href="' + href + '">' : '') + pvb.escapeHtml(product.title) + (href ? '</a>' : '') + '</p>' +
-            (variant.title && variant.title !== 'Default Title'
-              ? '<p class="pvb-item-variant">' + pvb.escapeHtml(variant.title) + '</p>'
-              : '') +
-            '<p class="pvb-item-price">' + pvb.formatMoney(variant.price, moneyFormat) + '</p>' +
-          '</div>';
-
-        // The tile shimmers (same skeleton as the page) until its image has arrived
-        var im = li.querySelector('img');
-        var unshimmer = function () { im.parentNode.closest('.pvb-item-image-wrap').classList.remove('is-ld'); };
-        if (im.complete) unshimmer(); else { im.addEventListener('load', unshimmer); im.addEventListener('error', unshimmer); }
-
-        fragment.appendChild(li);
-      });
-
-      if (itemsList) {
-        itemsList.innerHTML = '';
-        itemsList.appendChild(fragment);
-      }
-
+  function draw(all) {
+    clearTimeout(skTimer);
+    // Newest first: the list keeps oldest first
+    var rows = all.slice().reverse();
+    var key = rows.map(function (i) { var c = cards[i.variantId] || {}; return [i.variantId, c.t, c.vt, c.p, c.i, (i.smart || i.saveType === 'smart') ? 1 : 0].join('|'); }).join(';');
+    currentPrices = {};
+    rows.forEach(function (i) { if (cards[i.variantId] && !cards[i.variantId].gone) currentPrices[i.variantId] = cards[i.variantId].p; });
+    if (key === drawnKey && itemsList.children.length && !itemsList.querySelector('.pvb-sk')) {
       updateSubline();
       setBusy(false);
-    }).catch(function () { setBusy(false); });
+      return;
+    }
+    drawnKey = key;
+    var fragment = document.createDocumentFragment();
+
+    rows.forEach(function (item) {
+      var product = cards[item.variantId];
+      if (!product || product.gone) {
+        var gone = document.createElement('li');
+        gone.className = 'pvb-item pvb-item-gone';
+        gone.dataset.variantId = item.variantId;
+        gone.innerHTML =
+          '<div class="pvb-item-details"><p class="pvb-item-title">This piece is no longer available</p></div>' +
+          '<button type="button" class="pvb-item-heart pvb-item-remove" data-variant-id="' + pvb.escapeHtml(item.variantId) + '" data-title="" aria-label="Remove">Remove</button>';
+        fragment.appendChild(gone);
+        return;
+      }
+
+      var variant = { title: product.vt, price: product.p };
+      var imgUrl = pvb.safeImageUrl(product.i);
+      var title = product.t;
+      var li = document.createElement('li');
+      li.className = 'pvb-item';
+      li.dataset.variantId = item.variantId;
+      var root = (window.Shopify && window.Shopify.routes && window.Shopify.routes.root) || '/';
+      var href = item.handle ? pvb.escapeHtml(root + 'products/' + encodeURIComponent(item.handle) + '?variant=' + encodeURIComponent(item.variantId)) : '';
+      var seen = !!seenImg[imgUrl];
+
+      li.innerHTML =
+        '<div class="pvb-item-image-wrap' + (seen ? '' : ' is-ld') + '">' +
+          (href ? '<a class="pvb-item-link" href="' + href + '" tabindex="-1" aria-hidden="true">' : '') +
+          // Sized for a ~200px tile (not the original file); the first four load at once
+          '<img class="pvb-item-image" src="' + pvb.escapeHtml(pvb.sized(imgUrl, 400)) + '" srcset="' + pvb.escapeHtml(pvb.imgSet(imgUrl, [200, 400, 600])) + '" sizes="(min-width:750px) 200px, 45vw" alt=""' + (fragment.children.length < 4 ? '' : ' loading="lazy"') + '>' +
+          (href ? '</a>' : '') +
+          ((item.smart || item.saveType === 'smart') ? '<span class="pvb-sv" tabindex="0" role="img" aria-label="Saved for you">' + SPARK + '<span class="pvb-sv-tip" aria-hidden="true">Saved for you</span></span>' : '') +
+          '<button type="button" class="pvb-item-heart" data-variant-id="' + pvb.escapeHtml(item.variantId) + '" data-title="' + pvb.escapeHtml(title) + '" title="Remove" aria-label="Remove ' + pvb.escapeHtml(title) + '">' +
+            '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>' +
+          '</button>' +
+        '</div>' +
+        '<div class="pvb-item-details">' +
+          '<p class="pvb-item-title">' + (href ? '<a href="' + href + '">' : '') + pvb.escapeHtml(title) + (href ? '</a>' : '') + '</p>' +
+          (variant.title && variant.title !== 'Default Title'
+            ? '<p class="pvb-item-variant">' + pvb.escapeHtml(variant.title) + '</p>'
+            : '') +
+          '<p class="pvb-item-price">' + pvb.formatMoney(variant.price, moneyFormat) + '</p>' +
+        '</div>';
+
+      // A new tile shimmers until its image has arrived; one seen before does not
+      var im = li.querySelector('img');
+      var wrap = li.querySelector('.pvb-item-image-wrap');
+      var done = function () { seenImg[imgUrl] = true; wrap.classList.remove('is-ld'); };
+      if (im.complete) done(); else { im.addEventListener('load', done); im.addEventListener('error', done); }
+
+      fragment.appendChild(li);
+    });
+
+    if (itemsList) {
+      itemsList.innerHTML = '';
+      itemsList.appendChild(fragment);
+    }
+
+    updateSubline();
+    setBusy(false);
+  }
+
+  // ─── My Second Opinions pill (same data as the list page) ────────────────
+  var sopHtml = '';
+  function loadSop() {
+    if (!sopBox) return;
+    var root = (window.Shopify && window.Shopify.routes && window.Shopify.routes.root) || '/';
+    fetch(root + 'apps/board/api/my-boards?limit=3&votes=1', { headers: { Accept: 'application/json' } })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) { if (d && d.ok && d.data) drawSop(d.data.boards || []); }, function () { /* no pill */ });
+  }
+
+  function drawSop(boards) {
+    var vs = [], voted = [];
+    boards.forEach(function (b) { (b.vs || []).forEach(function (v) { vs.push(v); if (v.d > 0) voted.push(v); }); });
+    var av = function (v, c) { return '<i class="pvb-av pvb-av' + c + '">' + pvb.escapeHtml(v.n.charAt(0).toUpperCase()) + '</i>'; };
+    var html = '';
+    if (voted.length) {
+      voted.sort(function (a, b) { return (b.c || '').localeCompare(a.c || ''); });
+      var v0 = voted[0];
+      html = av(v0, 2) + (voted[1] ? av(voted[1], 3) : '') + (voted.length > 2 ? '<i class="pvb-av pvb-av4">+' + (voted.length - 2) + '</i>' : '');
+      html = [html, '<em class="pvb-dot"></em>' + pvb.escapeHtml(v0.n) + ' voted' + (v0.l > 0 && v0.t ? ' ' + v0.l + ' of ' + v0.t : '')];
+    } else if (vs.length) {
+      html = [av(vs[0], 3) + (vs[1] ? av(vs[1], 3) : ''), 'Waiting for ' + (vs.length === 1 ? pvb.escapeHtml(vs[0].n) : vs.length + ' people')];
+    }
+    sopBox.hidden = !html;
+    if (!html) return;
+    var out = '<a class="pvb-sop" href="' + pvb.escapeHtml(sopBox.dataset.mine) + '"><span class="pvb-sop-a">' + html[0] + '</span><span class="pvb-sop-t"><b>My Second Opinions</b><small>' + html[1] + '</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>';
+    if (out !== sopHtml) { sopHtml = out; sopBox.innerHTML = out; }
   }
 
   // ─── Open / Close ─────────────────────────────────────────────────────────
@@ -272,6 +309,7 @@
     pvb.publishEvent('drawer_open', { count: pvb.getCount() });
     pvb.lockScroll();
     renderItems();
+    loadSop();
   }
 
   function closeDrawer() {

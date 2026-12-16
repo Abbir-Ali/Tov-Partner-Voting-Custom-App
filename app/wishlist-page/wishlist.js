@@ -11,6 +11,8 @@ import { wlCard, wlViewShell } from "../shared/skeleton.js";
   var root = document.querySelector(".pvb-wl");
   var dataEl = document.getElementById("pvb-wl-data");
   if (!root || !dataEl) return;
+  // Spacing audit: a 4px grid over the page, on the dev store only
+  if (/[?&]pvb_grid=1/.test(location.search) && /\.myshopify\.com$/.test(location.hostname)) root.classList.add("wl-grid");
 
   var data;
   try {
@@ -22,14 +24,15 @@ import { wlCard, wlViewShell } from "../shared/skeleton.js";
 
   // Header pill with live Second Opinion status (owner only). No data: plain link.
   var CHEV = '<svg class="wl-sc" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5h6L6 8z" fill="currentColor" stroke="none"/></svg>';
+  var RCHEV = '<svg class="wl-sc" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   function soPill() {
     var plain = '<a class="wl-mb" href="' + shopRoot + 'apps/board/my-boards">My Second Opinions</a>';
     if (!loggedIn || !data.so) return plain;
     var vs = [], voted = [];
     data.so.forEach(function (b) { (b.vs || []).forEach(function (v) { vs.push(v); if (v.d > 0) voted.push(v); }); });
     var av = function (v, c) { return '<i class="wl-a' + c + '">' + esc(v.n.charAt(0).toUpperCase()) + "</i>"; };
-    var link = function (stack, top, sub) { return '<a class="wl-sop" href="' + shopRoot + 'apps/board/my-boards"><span class="wl-sa">' + stack + '</span><span class="wl-st"><b>My Second Opinions</b><small>' + sub + "</small></span>" + CHEV + "</a>"; };
-    if (!data.so.length) return '<button type="button" class="wl-sop wl-so0" data-so0><span class="wl-sa"><i class="wl-a0">+</i><i class="wl-a1"></i></span><span class="wl-st"><b>Get a Second Opinion</b><small>Ask someone to vote</small></span>' + CHEV + "</button>";
+    var link = function (stack, top, sub) { return '<a class="wl-sop" href="' + shopRoot + 'apps/board/my-boards"><span class="wl-sa">' + stack + '</span><span class="wl-st"><b>My Second Opinions</b><small>' + sub + "</small></span>" + RCHEV + "</a>"; };
+    if (!data.so.length) return '<button type="button" class="wl-sop wl-so0" data-so0><span class="wl-sa"><i class="wl-a0">+</i><i class="wl-a1"></i></span><span class="wl-st"><b>Get a Second Opinion</b><small>Ask someone to vote</small></span>' + RCHEV + "</button>";
     if (voted.length) {
       voted.sort(function (a, b) { return (b.c || "").localeCompare(a.c || ""); });
       var v0 = voted[0];
@@ -400,11 +403,11 @@ import { wlCard, wlViewShell } from "../shared/skeleton.js";
         }).join("") + "</ul></div></div>" +
         '<label class="wl-sw"><input class="wl-s" type="checkbox" role="switch" data-stock' + (stockOnly ? " checked" : "") + ">In Stock Only</label>" +
         '<span class="pvb-wl-muted" data-total>' + pieces(list.items.length) + "</span>" +
-        (sys ? "" : '<button class="pvb-wl-btn pvb-wl-ghost" data-pickmode aria-pressed="false">Select</button>') + '<button class="pvb-wl-btn" data-all>Add All to Cart</button></div>' +
+        '<button class="pvb-wl-btn" data-all>Add All to Cart</button></div>' +
         (sys ? '<p class="pvb-wl-muted">Pieces you viewed a few times. Move one into a list to keep it.</p>' : '<div class="wl-ban"><span class="wl-heart">' + ic("h") + "</span><div><h2>Get a Second Opinion</h2>" +
         "<p>Share a private link so they can vote Love, Maybe or Pass. No account needed. <button class=\"wl-how\" data-pvb-how>How It Works</button></p></div>" + opinion + "</div>") +
         '<div class="pvb-wl-grid">' + list.items.map(function (it, i) {
-          return wlCard(' data-i="' + i + '" data-vid="' + esc(it.variantId) + '" data-handle="' + esc(it.handle) + '"', it.saveType === "smart",
+          return wlCard(' data-smart="' + (it.saveType === "smart" ? 1 : 0) + '" data-i="' + i + '" data-vid="' + esc(it.variantId) + '" data-handle="' + esc(it.handle) + '"', it.saveType === "smart",
             (loggedIn ? '<span class="wl-sl"><span class="wl-sv">Saved in</span><button class="wl-lchip" data-lists aria-label="Move to another list, now in ' + esc(list.name) + '"><span>' + esc(list.name) + "</span>" + CHEV + "</button></span>" : "<span></span>") + '<button class="wl-rm" data-remove aria-label="Remove">' + ic("x") + "</button>");
         }).join("") + "</div>" +
         '<div class="wl-more" data-morebox' + (list.items.length > lim ? "" : " hidden") + '><p class="pvb-wl-muted" role="status" data-showing></p><button class="pvb-wl-btn wl-ghost" data-more>Load More</button></div>' +
@@ -474,8 +477,9 @@ import { wlCard, wlViewShell } from "../shared/skeleton.js";
     }
     var src = imgUrl(p, v);
     var url = shopRoot + "products/" + p.handle + (v ? "?variant=" + v.id : "");
+    var smart = card.getAttribute("data-smart") === "1";
     var sale = (v ? v.compare_at_price : p.compare_at_price) > (v ? v.price : p.price);
-    card.querySelector(".pvb-wl-img").innerHTML = (src ? '<a data-view href="' + esc(url) + '"><img src="' + esc(src) + '" srcset="' + esc(imgSet(p, v, [320, 640, 960])) + '" sizes="(min-width:1000px) 330px, 50vw" alt="' + esc(p.title) + '" loading="lazy"></a>' : "") + (sale ? '<span class="wl-badge">Sale</span>' : "");
+    card.querySelector(".pvb-wl-img").innerHTML = (src ? '<a data-view href="' + esc(url) + '"><img src="' + esc(src) + '" srcset="' + esc(imgSet(p, v, [320, 640, 960])) + '" sizes="(min-width:1000px) 330px, 50vw" alt="' + esc(p.title) + '" loading="lazy"></a>' : "") + (smart ? '<span class="wl-sfy" tabindex="0" role="img" aria-label="Saved for you"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.6L19.5 10.5l-5.6 1.9L12 18l-1.9-5.6L4.5 10.5l5.6-1.9z"/></svg><span class="wl-svt" aria-hidden="true">Saved for you</span></span>' : "") + (sale ? '<span class="wl-badge' + (smart ? " wl-bn" : "") + '">Sale</span>' : "");
     card.querySelector(".pvb-wl-ptitle").innerHTML = '<a data-view href="' + esc(url) + '">' + esc(p.title) + "</a>";
     var multi = p.variants.length > 1;
     var on = p.options || [];
@@ -679,8 +683,6 @@ import { wlCard, wlViewShell } from "../shared/skeleton.js";
     } else if (t.hasAttribute("data-so0")) {
       var tl = list && !list.sys ? list : lists.filter(function (l) { return !l.sys; })[0];
       if (tl) use(share, function (S) { S.opinion(tl); });
-    } else if (t.hasAttribute("data-pickmode") && list) {
-      use(share, function (S) { S.pick(list); });
     } else if (t.hasAttribute("data-share") && list) {
       var how = t.getAttribute("data-share");
       use(share, function (S) { S[how](list); });
@@ -723,7 +725,7 @@ import { wlCard, wlViewShell } from "../shared/skeleton.js";
     root.addEventListener(ev, function (e) {
       var t = e.target.closest ? e.target : root;
       if (t.closest("[data-select], a[data-view], [data-rename], [data-new]")) extra().catch(function () {});
-      if (t.closest("[data-share], [data-delete], [data-all], [data-pickmode]")) share().catch(function () {});
+      if (t.closest("[data-share], [data-delete], [data-all]")) share().catch(function () {});
     }, { passive: true });
   });
 

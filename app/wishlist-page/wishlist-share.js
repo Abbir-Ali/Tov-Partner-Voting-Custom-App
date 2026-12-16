@@ -3,8 +3,6 @@
  * Loaded on demand from /apps/board/wishlist/share.js. Uses window.__pvbWl and the
  * modal from the extra chunk.
  */
-import PICK_CSS from "./wishlist-pick.css";
-
 (function () {
   "use strict";
 
@@ -115,7 +113,7 @@ import PICK_CSS from "./wishlist-pick.css";
   }
 
   // "Get a Second Opinion": the drawer's share sheet with this list's items (newest last)
-  function opinion(list, picked) {
+  function opinion(list) {
     var pvb = window.__pvb;
     if (!pvb || !list.items.length) return W.note("Sharing is not available right now.");
     var open = function () {
@@ -123,7 +121,10 @@ import PICK_CSS from "./wishlist-pick.css";
         items: list.items.map(function (it) { return { variantId: String(it.variantId), handle: it.handle }; }),
         source: "list",
         listRef: list.ref || null,
-        picked: picked || null
+        // The flow lets the shopper switch list; Saved for You is never a source
+        lists: W.lists().filter(function (l) { return !l.sys; }).map(function (l) { return { id: l.id, name: l.name, ref: l.ref || null, items: l.items }; }),
+        current: list.id,
+        order: [].map.call(W.root.querySelectorAll(".pvb-wl-item"), function (c) { return c.getAttribute("data-vid"); })
       });
     };
     if (window.__pvbShare) return open();
@@ -160,78 +161,5 @@ import PICK_CSS from "./wishlist-pick.css";
     });
   }
 
-  // Select mode: tick cards, then open the share sheet with just those pieces.
-  // Nothing is removed from the list.
-  var pm = null;
-  function stopPick() {
-    if (!pm) return;
-    pm.obs.disconnect();
-    W.root.removeEventListener("click", pm.h, true);
-    W.root.classList.remove("wl-pm");
-    pm.bar.remove();
-    W.root.querySelectorAll(".wl-pk").forEach(function (b) { b.remove(); });
-    var t = W.root.querySelector("[data-pickmode]");
-    if (t) t.setAttribute("aria-pressed", "false");
-    pm = null;
-  }
-  function picked() {
-    return [].slice.call(W.root.querySelectorAll('.pvb-wl-item[data-pk="1"]:not([hidden])')).map(function (c) { return c.getAttribute("data-vid"); });
-  }
-  function pick(list) {
-    if (pm) return stopPick();
-    if (!document.getElementById("pvb-wl-pick-css")) {
-      var st = document.createElement("style");
-      st.id = "pvb-wl-pick-css";
-      st.textContent = PICK_CSS;
-      document.head.appendChild(st);
-    }
-    var root = W.root;
-    var bar = document.createElement("div");
-    bar.className = "wl-pb";
-    bar.innerHTML = '<span role="status" data-pn></span><button type="button" class="pvb-wl-btn" data-pgo disabled>Get a Second Opinion</button><button type="button" class="pvb-wl-btn pvb-wl-ghost" data-pcancel>Cancel</button>';
-    root.appendChild(bar);
-    root.classList.add("wl-pm");
-    root.querySelectorAll(".pvb-wl-item").forEach(function (c) {
-      var b = document.createElement("button");
-      b.type = "button";
-      b.className = "wl-pk";
-      b.setAttribute("role", "checkbox");
-      b.setAttribute("aria-checked", "false");
-      b.setAttribute("aria-label", "Select this piece");
-      c.insertBefore(b, c.firstChild);
-    });
-    var sync = function () {
-      var n = picked().length;
-      bar.querySelector("[data-pn]").textContent = n + " selected";
-      bar.querySelector("[data-pgo]").disabled = !n;
-    };
-    var h = function (e) {
-      var t = e.target;
-      if (t.closest(".wl-pb")) return;
-      var card = t.closest && t.closest(".pvb-wl-item");
-      if (!card) return;
-      e.preventDefault();
-      e.stopPropagation();
-      var on = card.getAttribute("data-pk") !== "1";
-      if (on) card.setAttribute("data-pk", "1"); else card.removeAttribute("data-pk");
-      card.querySelector(".wl-pk").setAttribute("aria-checked", on ? "true" : "false");
-      sync();
-    };
-    root.addEventListener("click", h, true);
-    bar.addEventListener("click", function (e) {
-      var b = e.target.closest("button");
-      if (!b) return;
-      if (b.hasAttribute("data-pcancel")) stopPick();
-      else if (b.hasAttribute("data-pgo")) opinion(list, picked());
-    });
-    // A redraw of the page (new list view) ends the mode
-    var obs = new MutationObserver(function () { if (!root.querySelector(".wl-pb")) stopPick(); });
-    obs.observe(root, { childList: true });
-    pm = { h: h, bar: bar, obs: obs };
-    var t = root.querySelector("[data-pickmode]");
-    if (t) t.setAttribute("aria-pressed", "true");
-    sync();
-  }
-
-  window.__pvbWlShare = { pick: pick, pub: makePublic, priv: makePrivate, rotate: rotate, sheet: sheet, opinion: opinion, remove: remove, all: all, limit: limit };
+  window.__pvbWlShare = { pub: makePublic, priv: makePrivate, rotate: rotate, sheet: sheet, opinion: opinion, remove: remove, all: all, limit: limit };
 })();

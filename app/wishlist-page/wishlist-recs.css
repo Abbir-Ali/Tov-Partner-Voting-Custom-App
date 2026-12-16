@@ -1,22 +1,22 @@
-.wl-rc{grid-column:1/-1;margin-top:40px;padding-top:28px;border-top:1px solid var(--d,#E5DFD7)}
-.wl-rc-hd{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
-.wl-rc-hd h2{margin:0;font-family:'GT Ultra Fine','GT Ultra',Georgia,serif;font-weight:400;font-size:26px;line-height:1.2;color:var(--n,#3F3D3E)}
-.wl-rc-ar{display:flex;gap:8px}.wl-rc-ar[hidden]{display:none}
+.wl-rc{grid-column:1/-1;margin-top:var(--x10);padding-top:var(--x6);border-top:1px solid var(--d,#E5DFD7)}
+.wl-rc-hd{display:flex;align-items:center;justify-content:space-between;gap:var(--x3);margin-bottom:var(--x4)}
+.wl-rc-hd h2{margin:0;font-family:'GT Ultra Fine','GT Ultra',Georgia,serif;font-weight:400;font-size:var(--f26);line-height:1.2;color:var(--n,#3F3D3E)}
+.wl-rc-ar{display:flex;gap:var(--x2)}.wl-rc-ar[hidden]{display:none}
 .wl-rc-ar button{display:flex;align-items:center;justify-content:center;width:36px;height:36px;padding:0;border:1px solid var(--d,#E5DFD7);border-radius:50%;background:var(--s,#fff);color:var(--n,#3F3D3E);cursor:pointer}
 .wl-rc-ar button:hover{border-color:var(--b,#82736C)}.wl-rc-ar svg{width:18px;height:18px}
-.wl-rc-tr{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding-bottom:4px}.wl-rc-tr::-webkit-scrollbar{display:none}
+.wl-rc-tr{display:flex;gap:var(--x4);overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding-bottom:var(--x1)}.wl-rc-tr::-webkit-scrollbar{display:none}
 .wl-rc-i,.wl-rc-c{flex:0 0 calc((100% - 48px)/4);min-width:0;scroll-snap-align:start;position:relative;transition:opacity .25s,transform .25s}
 .wl-rc-i.is-out{opacity:0;transform:scale(.96)}
 .wl-rc-i>*{width:100%}
-@media (max-width:749px){.wl-rc-i,.wl-rc-c{flex-basis:72%}.wl-rc-ar{display:none}.wl-rc-hd h2{font-size:22px}}
+@media (max-width:749px){.wl-rc-i,.wl-rc-c{flex-basis:72%}.wl-rc-ar{display:none}.wl-rc-hd h2{font-size:var(--f22)}}
 /* The app's own card */
-.wl-rc-c{display:flex;flex-direction:column;gap:6px}
-.wl-rc-m{display:block;aspect-ratio:4/5;border-radius:14px;overflow:hidden;background:var(--f,#F1ECE5)}.wl-rc-m img{width:100%;height:100%;object-fit:cover;display:block}
+.wl-rc-c{display:flex;flex-direction:column;gap:var(--x2)}
+.wl-rc-m{display:block;aspect-ratio:4/5;border-radius:var(--q2);overflow:hidden;background:var(--f,#F1ECE5)}.wl-rc-m img{width:100%;height:100%;object-fit:cover;display:block}
 .wl-rc[data-ratio=square] .wl-rc-m{aspect-ratio:1/1}.wl-rc[data-ratio=adapt] .wl-rc-m{aspect-ratio:auto}
-.wl-rc-h{position:absolute;top:10px;right:10px;display:flex;align-items:center;justify-content:center;width:36px;height:36px;padding:0;border:0;border-radius:50%;background:rgba(255,255,255,.92);color:var(--a,#A5505A);cursor:pointer}.wl-rc-h svg{width:20px;height:20px}
-.wl-rc-t{margin:6px 0 0;font-size:14px;line-height:1.3}.wl-rc-t a{color:var(--n,#3F3D3E);text-decoration:none}
-.wl-rc-p{margin:0;font-size:14px;font-weight:600;color:var(--n,#3F3D3E)}.wl-rc-p .is-sale{color:var(--sp,#A85A60)}.wl-rc-p s{margin-left:8px;font-weight:400;color:var(--t,#82736C)}
-.wl-rc-sk{gap:10px}.wl-rc-sm{display:block;aspect-ratio:4/5;border-radius:14px}
+.wl-rc-h{position:absolute;top:var(--x3);right:var(--x3);display:flex;align-items:center;justify-content:center;width:36px;height:36px;padding:0;border:0;border-radius:50%;background:rgba(255,255,255,.92);color:var(--a,#A5505A);cursor:pointer}.wl-rc-h svg{width:20px;height:20px}
+.wl-rc-t{margin:var(--x2) 0 0;font-size:var(--f13);line-height:1.3}.wl-rc-t a{color:var(--n,#3F3D3E);text-decoration:none}
+.wl-rc-p{margin:0;font-size:var(--f13);font-weight:600;color:var(--n,#3F3D3E)}.wl-rc-p .is-sale{color:var(--sp,#A85A60)}.wl-rc-p s{margin-left:var(--x2);font-weight:400;color:var(--t,#82736C)}
+.wl-rc-sk{gap:var(--x3)}.wl-rc-sm{display:block;aspect-ratio:4/5;border-radius:var(--q2)}
 /* Card look from the theme editor, applied to the theme's card inside the row only (best effort, TOV card classes) */
 .wl-rc[data-ratio=portrait] :is(.card__media,.media){aspect-ratio:4/5;padding-bottom:0!important}
 .wl-rc[data-ratio=square] :is(.card__media,.media){aspect-ratio:1/1;padding-bottom:0!important}

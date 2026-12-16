@@ -626,6 +626,21 @@ export async function setPartnerOpenedAt(shop, boardHandle) {
 
 
 /**
+ * Close a board the owner replaced while still in the share flow (old links stop working).
+ * Needs the board handle and its owner token (both are in the owner's results link).
+ * @returns {Promise<boolean>} true when the board was closed
+ */
+export async function expireBoardByOwner(shop, handle, ownerToken) {
+  if (typeof handle !== "string" || typeof ownerToken !== "string" || !handle || !ownerToken) return false;
+  const admin = await getAdminClient(shop);
+  const board = await getByHandle(admin, "pvb_board", handle);
+  if (!board || board.shop !== shop || !tokensMatch(board.ownerToken, ownerToken)) return false;
+  await update(admin, "pvb_board", board.id, { expiresAt: new Date() });
+  invalidateBoardCache(shop, board.shareToken || board.handle || handle);
+  return true;
+}
+
+/**
  * List boards for a customer (for "Shared with..." row).
  * Filters SHARED/VOTED, sorts by sharedAt desc, returns newest `limit` boards.
  * Loads voters only for returned boards (fast path when limit=1).
@@ -698,6 +713,9 @@ export async function listCustomerBoards({ admin, customerId, pathPrefix, limit 
         continue;
       }
 
+      // A closed board (replaced before it was sent) is not live status
+      if (withVotes && board.expiresAt && new Date(board.expiresAt) <= new Date()) continue;
+
       const voters = await getBoardVoters(admin, board.handle, board.voterHandles || []);
       const personalVoters = voters.filter((v) => v.kind === "PERSONAL");
 
@@ -710,6 +728,7 @@ export async function listCustomerBoards({ admin, customerId, pathPrefix, limit 
           n: v.firstName,
           l: Object.values(v.votes || {}).filter((x) => x && x.verdict === "LOVE").length,
           d: Object.keys(v.votes || {}).length,
+          t: board.items.length,
           c: v.completedAt ? new Date(v.completedAt).toISOString() : null,
         })) } : {}),
         hasGroupLink: !!board.groupToken,
