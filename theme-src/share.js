@@ -19,6 +19,8 @@
   // Module state
   var sheetOverlay = null;
   var formElement = null;
+  // Form state kept while the sheet is open: names, picked pieces
+  var S = { names: [], picked: {} };
   var submitButton = null;
   var lastFocusedElement = null;
   var isSubmitting = false;
@@ -50,7 +52,6 @@
       '<symbol id="pvb-i-sms" viewBox="0 0 24 24"><path d="M4 5.5h16v10.5H10l-5 4v-4H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8 10.5h.01M12 10.5h.01M16 10.5h.01" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>' +
       '<symbol id="pvb-i-mail" viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4 7l8 6 8-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>' +
       '<symbol id="pvb-i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3A4 4 0 0 0 13 5.3l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>' +
-      '<symbol id="pvb-i-more" viewBox="0 0 24 24"><path d="M12 3.5v11M8 7.5l4-4 4 4M5.5 12v7.5h13V12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>' +
       '<symbol id="pvb-i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M16 8V5.5a1.5 1.5 0 0 0-1.5-1.5h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>' +
       '<symbol id="pvb-i-chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>' +
       '<symbol id="pvb-i-back" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>' +
@@ -124,9 +125,7 @@
     var input = e.target;
     if (window.innerWidth >= 750) return;
     setTimeout(function () {
-      if (document.activeElement === input) {
-        input.scrollIntoView({ block: 'center', behavior: 'smooth' });
-      }
+      if (document.activeElement === input) input.scrollIntoView({ block: 'center', behavior: 'smooth' });
     }, 300);
   }
 
@@ -137,21 +136,27 @@
     var drawer = document.querySelector('[data-pvb-drawer]');
     if (!drawer) return null;
 
-    var prefillOwnerName = config.customerFirstName || getOwnerName();
-    var prefillEmail = config.customerEmail || '';
+    var ownerName = config.customerFirstName || getOwnerName();
     var emailRequired = !config.isLoggedIn;
+    var known = config.isLoggedIn && !!config.customerFirstName;
 
     var overlay = el('div', 'pvb-share-overlay');
     overlay.dataset.open = 'false';
-
     var panel = el('div', 'pvb-share-panel', { role: 'dialog', 'aria-modal': 'true', tabindex: '-1' });
     panel.appendChild(el('div', 'pvb-share-handle'));
 
-    // Header (will be updated dynamically)
-    var header = el('div', 'pvb-share-header pvb-sh-main');
-    var title = el('h2', 'pvb-share-title');
-    title.textContent = 'Get a Second Opinion';
-    header.appendChild(title);
+    var header = el('div', 'pvb-share-header');
+    var back = el('button', 'pvb-share-close pvb-sh-back', { type: 'button', 'aria-label': 'Back' });
+    back.innerHTML = icon('back', 16, 16, '#3F3D3E');
+    back.style.display = 'none';
+    header.appendChild(back);
+    var hd = el('div', 'pvb-sh-hd');
+    hd.appendChild(el('p', 'pvb-sh-eyebrow'));
+    hd.appendChild(el('h2', 'pvb-share-title'));
+    header.appendChild(hd);
+    var how = el('button', 'pvb-share-how', { type: 'button', 'data-pvb-how': '' });
+    how.textContent = 'How It Works';
+    header.appendChild(how);
     var closeBtn = el('button', 'pvb-share-close pvb-sh-close', { type: 'button', 'aria-label': 'Close' });
     closeBtn.innerHTML = icon('x', 16, 16, '#3F3D3E');
     header.appendChild(closeBtn);
@@ -159,251 +164,192 @@
 
     var body = el('div', 'pvb-share-body');
     var form = el('form', 'pvb-share-form', { id: 'pvb-share-form', novalidate: '' });
-    var howLink = el('button', 'pvb-share-how', { type: 'button', 'data-pvb-how': '' });
-    howLink.textContent = 'How It Works';
-    body.appendChild(howLink);
-
-    // Names list section
-    var namesSection = el('div', 'pvb-field pvb-names-section');
-    var namesLabel = el('label', 'pvb-field-label');
-    namesLabel.dataset.required = '';
-    namesLabel.textContent = 'Who should vote?';
-    namesSection.appendChild(namesLabel);
-    namesSection.appendChild(el('div', 'pvb-names-list', { id: 'pvb-names-list' }));
-    namesSection.appendChild(el('span', 'pvb-field-error', { id: 'pvb-voter-names-error' }));
-    var addBtn = el('button', 'pvb-names-add', { type: 'button', id: 'pvb-add-name' });
-    addBtn.textContent = 'Add Another Person';
-    namesSection.appendChild(addBtn);
-    form.appendChild(namesSection);
-
-    // Note field
-    var noteField = el('div', 'pvb-field');
-    var noteLabelEl = el('label', 'pvb-field-label', { for: 'pvb-note' });
-    noteLabelEl.textContent = 'Add a note';
-    noteField.appendChild(noteLabelEl);
-    var noteInput = el('textarea', 'pvb-field-input pvb-field-textarea', { id: 'pvb-note', name: 'note', maxlength: '280', rows: '2' });
-    noteField.appendChild(noteInput);
-    var hintSpan = el('span', 'pvb-field-hint');
-    hintSpan.innerHTML = '<span></span><span class="pvb-char-counter">0/280</span>';
-    noteField.appendChild(hintSpan);
-    form.appendChild(noteField);
-
-    // Board name
-    var boardNameField = el('div', 'pvb-field');
-    var boardNameLabel = el('label', 'pvb-field-label', { for: 'pvb-board-name' });
-    boardNameLabel.textContent = 'Name this wishlist';
-    boardNameField.appendChild(boardNameLabel);
-    var boardNameInput = el('input', 'pvb-field-input', { type: 'text', id: 'pvb-board-name', name: 'boardName', maxlength: '60', placeholder: 'Living Room Ideas' });
-    boardNameField.appendChild(boardNameInput);
-    form.appendChild(boardNameField);
-
-    // Group link toggle
-    var groupField = el('div', 'pvb-field pvb-field-toggle', { id: 'pvb-group-field' });
-    if (!config.allowGroupLinks) groupField.style.display = 'none';
-    groupField.innerHTML =
-      '<label class="pvb-toggle-row"><span class="pvb-toggle-text">Also make a group link</span>' +
-      '<input type="checkbox" name="groupVoting" id="pvb-group-voting" class="pvb-toggle-input">' +
-      '<span class="pvb-toggle-switch"></span></label>' +
-      '<span class="pvb-toggle-hint" id="pvb-group-hint">Anyone with it can vote once.</span>';
-    form.appendChild(groupField);
-
-    // Hide prices toggle
-    var hidePricesField = el('div', 'pvb-field pvb-field-toggle', { id: 'pvb-hide-prices-field' });
-    if (!config.allowHidePrices) hidePricesField.style.display = 'none';
-    hidePricesField.innerHTML =
-      '<label class="pvb-toggle-row"><span class="pvb-toggle-text">Hide prices from voters</span>' +
-      '<input type="checkbox" name="hidePrices" id="pvb-hide-prices" class="pvb-toggle-input"' + (config.hidePricesDefault ? ' checked' : '') + '>' +
-      '<span class="pvb-toggle-switch"></span></label>' +
-      '<span class="pvb-toggle-hint">They see the pieces, not the prices.</span>';
-    form.appendChild(hidePricesField);
-
-    // Owner name
-    var ownerField = el('div', 'pvb-field');
-    var ownerLabel = el('label', 'pvb-field-label', { for: 'pvb-owner-name' });
-    ownerLabel.dataset.required = '';
-    ownerLabel.textContent = 'Your first name';
-    ownerField.appendChild(ownerLabel);
-    var ownerInput = el('input', 'pvb-field-input', { type: 'text', id: 'pvb-owner-name', name: 'ownerFirstName', maxlength: '40', required: '' });
-    ownerInput.value = prefillOwnerName;
-    ownerField.appendChild(ownerInput);
-    ownerField.appendChild(el('span', 'pvb-field-error', { id: 'pvb-owner-first-name-error' }));
-    form.appendChild(ownerField);
-
-    // Owner email
-    var emailField = el('div', 'pvb-field');
-    var emailLabel = el('label', 'pvb-field-label', { for: 'pvb-owner-email' });
-    if (emailRequired) emailLabel.dataset.required = '';
-    emailLabel.textContent = 'Your email';
-    emailField.appendChild(emailLabel);
-    var emailInput = el('input', 'pvb-field-input', { type: 'email', id: 'pvb-owner-email', name: 'ownerEmail', maxlength: '254' });
-    if (emailRequired) emailInput.required = true;
-    emailInput.value = prefillEmail;
-    emailField.appendChild(emailInput);
-    emailField.appendChild(el('span', 'pvb-field-error', { id: 'pvb-owner-email-error' }));
-    form.appendChild(emailField);
-
-    form.appendChild(el('div', 'pvb-share-error', { id: 'pvb-general-error' }));
-    form.appendChild(el('div', 'pvb-share-limit-note', { id: 'pvb-limit-note' }));
-    form.appendChild(el('div', 'pvb-ineligible-list', { id: 'pvb-ineligible' }));
+    form.innerHTML =
+      '<div class="pvb-field"><label class="pvb-field-label" for="pvb-name-input" data-required>Who should vote?</label>' +
+      '<div class="pvb-chips" id="pvb-chips"><input class="pvb-chip-in" id="pvb-name-input" name="voterNames" type="text" maxlength="31" placeholder="Add a first name" autocomplete="off">' +
+      '<button type="button" class="pvb-chip-add" id="pvb-add-name">Add</button></div>' +
+      '<span class="pvb-field-hint"><span>Up to 5 people. Each gets their own vote.</span></span>' +
+      '<span class="pvb-field-error" id="pvb-voter-names-error"></span></div>' +
+      '<div class="pvb-field"><label class="pvb-field-label" for="pvb-note">Add a note</label>' +
+      '<textarea class="pvb-field-input pvb-field-textarea" id="pvb-note" name="note" maxlength="280" rows="2" placeholder="Which one works for the living room?"></textarea>' +
+      '<span class="pvb-field-hint"><span></span><span class="pvb-char-counter" id="pvb-char-counter">0/280</span></span></div>' +
+      '<div class="pvb-field" id="pvb-pcs"><div class="pvb-pcs-h"><span class="pvb-field-label">Pieces to share</span><span id="pvb-pcs-n"></span></div>' +
+      '<div class="pvb-pcs-row" id="pvb-pcs-row"></div>' +
+      '<span class="pvb-field-hint"><span>Only the pieces you pick are sent. Your wishlist stays the same.</span></span></div>' +
+      '<div class="pvb-mo"><button type="button" class="pvb-mo-h" id="pvb-mo-h" aria-expanded="false"><span><b>More options</b><i>Hide prices, group link, name</i></span>' + icon('chev', 18, 18) + '</button>' +
+      '<div class="pvb-mo-b" id="pvb-mo-b" hidden>' +
+      '<div class="pvb-field"><label class="pvb-field-label" for="pvb-board-name">Name this wishlist</label>' +
+      '<input class="pvb-field-input" type="text" id="pvb-board-name" name="boardName" maxlength="60" placeholder="Living Room Ideas"></div>' +
+      '<div class="pvb-field pvb-field-toggle" id="pvb-group-field"' + (config.allowGroupLinks ? '' : ' style="display:none"') + '><label class="pvb-toggle-row"><span class="pvb-toggle-text">Also make a group link</span>' +
+      '<input type="checkbox" name="groupVoting" id="pvb-group-voting" class="pvb-toggle-input"><span class="pvb-toggle-switch"></span></label>' +
+      '<span class="pvb-toggle-hint" id="pvb-group-hint">Anyone with it can vote once.</span></div>' +
+      '<div class="pvb-field pvb-field-toggle"' + (config.allowHidePrices ? '' : ' style="display:none"') + '><label class="pvb-toggle-row"><span class="pvb-toggle-text">Hide prices from voters</span>' +
+      '<input type="checkbox" name="hidePrices" id="pvb-hide-prices" class="pvb-toggle-input"' + (config.hidePricesDefault ? ' checked' : '') + '><span class="pvb-toggle-switch"></span></label>' +
+      '<span class="pvb-toggle-hint">They see the pieces, not the prices.</span></div></div></div>' +
+      '<p class="pvb-sh-as" id="pvb-owner-as"' + (known ? '' : ' style="display:none"') + '>Sending as <b></b> · <button type="button" id="pvb-owner-change">Change</button></p>' +
+      '<div id="pvb-owner-edit"' + (known ? ' style="display:none"' : '') + '>' +
+      '<div class="pvb-field"><label class="pvb-field-label" for="pvb-owner-name" data-required>Your first name</label>' +
+      '<input class="pvb-field-input" type="text" id="pvb-owner-name" name="ownerFirstName" maxlength="40" required>' +
+      '<span class="pvb-field-error" id="pvb-owner-first-name-error"></span></div>' +
+      '<div class="pvb-field"><label class="pvb-field-label" for="pvb-owner-email"' + (emailRequired ? ' data-required' : '') + '>Your email</label>' +
+      '<input class="pvb-field-input" type="email" id="pvb-owner-email" name="ownerEmail" maxlength="254"' + (emailRequired ? ' required' : '') + '>' +
+      '<span class="pvb-field-error" id="pvb-owner-email-error"></span></div></div>' +
+      '<div class="pvb-share-error" id="pvb-general-error"></div><div class="pvb-share-limit-note" id="pvb-limit-note"></div><div class="pvb-ineligible-list" id="pvb-ineligible"></div>';
     body.appendChild(form);
-
-    // Channels section (single-link flow)
     body.appendChild(el('div', 'pvb-share-channels', { id: 'pvb-channels' }));
-    // Links screen (multi-link flow)
-    body.appendChild(el('div', 'pvb-links-screen', { id: 'pvb-links-screen' }));
-    // Sent confirmation
-    var sentSection = el('div', 'pvb-share-sent', { id: 'pvb-sent' });
-    sentSection.dataset.visible = 'false';
-    sentSection.innerHTML =
-      '<div class="pvb-sent-icon">' + icon('check', 28, 28, '#485B59') + '</div>' +
-      '<h3 class="pvb-sent-title">Sent to <span id="pvb-sent-name"></span></h3>' +
-      '<p class="pvb-sent-text" id="pvb-sent-body"></p>' +
-      '<div class="pvb-sent-buttons"><button type="button" class="pvb-sent-share-again">Share Again</button>' +
-      '<button type="button" class="pvb-sent-done">Done</button></div>' +
-      '<a href="#" class="pvb-sent-more" id="pvb-sent-more">More ways to share</a>';
-    body.appendChild(sentSection);
-
     panel.appendChild(body);
 
-    // Footer
     var footer = el('div', 'pvb-share-footer', { id: 'pvb-footer' });
     var submit = el('button', 'pvb-share-submit', { type: 'submit', form: 'pvb-share-form', id: 'pvb-submit' });
     submit.textContent = 'Create Link';
     footer.appendChild(submit);
     panel.appendChild(footer);
-
     overlay.appendChild(panel);
     drawer.appendChild(overlay);
 
     sheetOverlay = overlay;
     formElement = form;
     submitButton = submit;
+    $('pvb-owner-name').value = ownerName;
+    $('pvb-owner-email').value = config.customerEmail || '';
+    if (known) form.querySelector('.pvb-sh-as b').textContent = config.customerFirstName;
 
-    // Event listeners
     overlay.addEventListener('click', function (e) { if (e.target === overlay) closeSheet(); });
     closeBtn.addEventListener('click', closeSheet);
-    sentSection.querySelector('.pvb-sent-done').addEventListener('click', closeSheet);
-    sentSection.querySelector('.pvb-sent-share-again').addEventListener('click', handleShareAgain);
-    sentSection.querySelector('.pvb-sent-more').addEventListener('click', function(e) {
-      e.preventDefault();
-      showSendScreen(currentShareData.links[0]);
+    back.addEventListener('click', function () { goStep(1); });
+    $('pvb-note').addEventListener('input', function () { $('pvb-char-counter').textContent = this.value.length + '/280'; });
+    $('pvb-owner-change').addEventListener('click', function () {
+      $('pvb-owner-as').style.display = 'none';
+      $('pvb-owner-edit').style.display = '';
+      $('pvb-owner-name').focus();
     });
-
-    noteInput.addEventListener('input', function () {
-      body.querySelector('.pvb-char-counter').textContent = noteInput.value.length + '/280';
+    $('pvb-mo-h').addEventListener('click', function () {
+      var open = this.getAttribute('aria-expanded') !== 'true';
+      this.setAttribute('aria-expanded', open ? 'true' : 'false');
+      $('pvb-mo-b').hidden = !open;
     });
-
-    addNameField();
-    addBtn.addEventListener('click', function() {
-      addNameField();
-      updateGroupToggleState();
-      updateSubmitButtonText();
+    var nameIn = $('pvb-name-input');
+    nameIn.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); addName(); }
+      else if (e.key === 'Backspace' && !nameIn.value && S.names.length) { S.names.pop(); renderChips(); }
     });
-
-    var groupToggle = document.getElementById('pvb-group-voting');
-    if (groupToggle) groupToggle.addEventListener('change', updateSubmitButtonText);
-
-    form.querySelectorAll('input, textarea').forEach(function (input) {
-      input.addEventListener('focus', handleInputFocus);
+    nameIn.addEventListener('input', function () {
+      if (nameIn.value.indexOf(',') !== -1) addName(false);
+      else clearFieldErrors();
     });
+    $('pvb-add-name').addEventListener('click', function () { addName(); nameIn.focus(); });
+    $('pvb-group-voting').addEventListener('change', updateSubmitText);
+    form.querySelectorAll('input, textarea').forEach(function (i) { i.addEventListener('focus', handleInputFocus); });
     form.addEventListener('submit', function (e) { e.preventDefault(); submitShare(); });
-
     document.addEventListener('keydown', function (e) {
       if (sheetOverlay && sheetOverlay.dataset.open === 'true') {
         if (e.key === 'Escape') { e.stopPropagation(); closeSheet(); }
         if (e.key === 'Tab') trapFocus(e);
       }
     });
-
     return sheetOverlay;
   }
 
-  // Names list functions
-  function addNameField() {
-    var list = document.getElementById('pvb-names-list');
-    if (!list) return;
-    var count = list.querySelectorAll('.pvb-name-row').length;
-    if (count >= 5) return;
+  function $(id) { return sheetOverlay.querySelector('#' + id); }
+  function nid(v) { return pvb.toNumericId(v); }
 
-    var row = el('div', 'pvb-name-row');
-    var input = el('input', 'pvb-field-input pvb-name-input', {
-      type: 'text', name: 'voterName',
-      placeholder: count === 0 ? 'Their first name' : 'First name',
-      maxlength: '30'
+  // ---- Step 1: names as chips ----
+  function renderChips() {
+    var box = $('pvb-chips');
+    box.querySelectorAll('.pvb-chip').forEach(function (c) { c.remove(); });
+    var input = $('pvb-name-input');
+    S.names.forEach(function (n, i) {
+      var c = el('span', 'pvb-chip');
+      c.appendChild(document.createTextNode(n));
+      var x = el('button', '', { type: 'button', 'aria-label': 'Remove ' + n });
+      x.innerHTML = icon('x', 12, 12);
+      x.addEventListener('click', function () { S.names.splice(i, 1); renderChips(); });
+      c.appendChild(x);
+      box.insertBefore(c, input);
     });
-    row.appendChild(input);
+    var full = S.names.length >= 5;
+    input.style.display = full ? 'none' : '';
+    $('pvb-add-name').disabled = full;
+    var g = $('pvb-group-voting');
+    g.disabled = full;
+    if (full) g.checked = false;
+    $('pvb-group-field').classList.toggle('pvb-toggle-disabled', full);
+    $('pvb-group-hint').textContent = full ? 'Remove a name to add a group link.' : 'Anyone with it can vote once.';
+    updateSubmitText();
+  }
 
-    if (count > 0) {
-      var removeBtn = el('button', 'pvb-name-remove', { type: 'button', 'aria-label': 'Remove' });
-      removeBtn.innerHTML = '&times;';
-      removeBtn.addEventListener('click', function() {
-        row.remove();
-        updateGroupToggleState();
-        updateSubmitButtonText();
-      });
-      row.appendChild(removeBtn);
-    }
-    list.appendChild(row);
-    updateAddButtonState();
-    input.focus();
-    input.addEventListener('input', function() {
-      updateSubmitButtonText();
-      var errorEl = document.getElementById('pvb-voter-names-error');
-      if (errorEl && errorEl.textContent.indexOf('different name') !== -1) {
-        errorEl.textContent = '';
-        errorEl.dataset.visible = 'false';
+  // Turns typed text into chips. A comma ends a name; unless `all`, the text after the last comma stays typed.
+  function addName(all) {
+    var input = $('pvb-name-input');
+    var parts = input.value.split(',');
+    var keep = all === false ? parts.pop() : '';
+    var good = true;
+    parts.forEach(function (raw) {
+      var v = raw.trim().slice(0, 30);
+      if (!v || !good) return;
+      if (S.names.length >= 5) { showFieldError('voterNames', 'Up to 5 people.'); good = false; return; }
+      if (S.names.some(function (n) { return n.toLowerCase() === v.toLowerCase(); })) {
+        showFieldError('voterNames', 'Use a different name for each person.');
+        good = false;
+        return;
       }
+      S.names.push(v);
     });
+    input.value = good ? keep.replace(/^\s+/, '') : input.value;
+    if (good) clearFieldErrors();
+    renderChips();
+    return good;
   }
 
-  function updateAddButtonState() {
-    var list = document.getElementById('pvb-names-list');
-    var addBtn = document.getElementById('pvb-add-name');
-    if (!list || !addBtn) return;
-    addBtn.style.display = list.querySelectorAll('.pvb-name-row').length >= 5 ? 'none' : '';
+  function updateSubmitText() {
+    var g = $('pvb-group-voting');
+    var n = (S.names.length || 1) + (g && g.checked ? 1 : 0);
+    submitButton.textContent = n === 1 ? 'Create Link' : 'Create ' + n + ' Links';
   }
 
-  function updateGroupToggleState() {
-    var list = document.getElementById('pvb-names-list');
-    var groupField = document.getElementById('pvb-group-field');
-    var groupInput = document.getElementById('pvb-group-voting');
-    var groupHint = document.getElementById('pvb-group-hint');
-    if (!list || !groupField || !groupInput) return;
-    var count = list.querySelectorAll('.pvb-name-row').length;
-    if (count >= 5) {
-      groupInput.checked = false;
-      groupInput.disabled = true;
-      groupField.classList.add('pvb-toggle-disabled');
-      if (groupHint) groupHint.textContent = 'Remove a name to add a group link.';
-    } else {
-      groupInput.disabled = false;
-      groupField.classList.remove('pvb-toggle-disabled');
-      if (groupHint) groupHint.textContent = 'Anyone with it can vote once.';
-    }
-  }
-
-  function getVoterNames() {
-    var list = document.getElementById('pvb-names-list');
-    if (!list) return [];
-    var names = [];
-    list.querySelectorAll('.pvb-name-input').forEach(function(input) {
-      var name = input.value.trim();
-      if (name) names.push(name);
+  // ---- Step 1: pieces to share (this share only, the wishlist is never changed) ----
+  function renderPieces() {
+    var row = $('pvb-pcs-row');
+    row.innerHTML = '';
+    var all = its();
+    all.forEach(function (it) {
+      var id = nid(it.variantId);
+      var b = el('button', 'pvb-pc', { type: 'button', 'aria-pressed': S.picked[id] ? 'true' : 'false', 'aria-label': 'Piece' });
+      b.dataset.vid = id;
+      var im = el('span', 'pvb-pc-img');
+      b.appendChild(im);
+      var ck = el('span', 'pvb-pc-ck');
+      ck.innerHTML = icon('check', 12, 12);
+      b.appendChild(ck);
+      b.addEventListener('click', function () {
+        if (S.picked[id] && pickedCount() === 1) return;
+        S.picked[id] = !S.picked[id];
+        b.setAttribute('aria-pressed', S.picked[id] ? 'true' : 'false');
+        countPieces();
+      });
+      row.appendChild(b);
+      pvb.fetchProduct(it.handle).then(function (p) {
+        if (!p) return;
+        b.setAttribute('aria-label', p.title || 'Piece');
+        var v = pvb.findVariant(p, it.variantId);
+        var u = pvb.safeImageUrl((v && v.featured_image && v.featured_image.src) || p.featured_image);
+        if (!u) return;
+        var i = el('img');
+        i.src = pvb.sized ? pvb.sized(u, 160) : u;
+        i.alt = '';
+        im.appendChild(i);
+      });
     });
-    return names;
+    countPieces();
+  }
+  function pickedCount() {
+    return its().filter(function (it) { return S.picked[nid(it.variantId)]; }).length;
+  }
+  function countPieces() {
+    $('pvb-pcs-n').textContent = pickedCount() + ' of ' + its().length;
   }
 
-  function updateSubmitButtonText() {
-    if (!submitButton) return;
-    var names = getVoterNames();
-    var groupOn = document.getElementById('pvb-group-voting');
-    var linkCount = names.length + (groupOn && groupOn.checked ? 1 : 0);
-    if (linkCount === 0) linkCount = 1;
-    submitButton.textContent = linkCount === 1 ? 'Create Link' : 'Create ' + linkCount + ' Links';
-  }
-
-  // Open / close
-  // Product page: which piece is being shared (not for the drawer board or a list)
+  // ---- Open / close ----
   function showPiece() {
     var body = sheetOverlay.querySelector('.pvb-share-body');
     var old = body.querySelector('.pvb-share-piece');
@@ -444,15 +390,41 @@
     loadConfig();
     buildSheet();
     showPiece();
+    resetForm();
+    S.picked = {};
+    var want = src && src.picked && src.picked.length ? src.picked.map(nid) : null;
+    its().forEach(function (it) {
+      var id = nid(it.variantId);
+      S.picked[id] = !want || want.indexOf(id) !== -1;
+    });
+    if (!pickedCount()) its().forEach(function (it) { S.picked[nid(it.variantId)] = true; });
+    var multi = its().length > 1 && (!src || src.source);
+    $('pvb-pcs').style.display = multi ? '' : 'none';
+    renderPieces();
+    renderChips();
     sheetOverlay.dataset.open = 'true';
     sheetIsOpen = true;
-    resetToForm();
+    goStep(1);
     lastFocusedElement = document.activeElement;
     sheetOverlay.querySelector('.pvb-share-panel').focus();
     pvb.lockScroll();
-    updateSubmitButtonText();
     pvb.dispatchEvent('pvb:share-open', { count: its().length });
     pvb.publishEvent('share_open', { count: its().length });
+  }
+
+  function resetForm() {
+    S.names = [];
+    currentShareData = null;
+    formElement.reset();
+    // reset() clears the values set from script
+    $('pvb-owner-name').value = config.customerFirstName || getOwnerName();
+    $('pvb-owner-email').value = config.customerEmail || '';
+    $('pvb-char-counter').textContent = '0/280';
+    $('pvb-hide-prices').checked = config.hidePricesDefault;
+    $('pvb-mo-b').hidden = true;
+    $('pvb-mo-h').setAttribute('aria-expanded', 'false');
+    clearFieldErrors();
+    ['pvb-general-error', 'pvb-limit-note', 'pvb-ineligible'].forEach(function (id) { $(id).dataset.visible = 'false'; });
   }
 
   function closeSheet() {
@@ -463,54 +435,44 @@
     if (lastFocusedElement) { lastFocusedElement.focus(); lastFocusedElement = null; }
   }
 
-  function resetToForm() {
-    formElement.style.display = '';
-    sheetOverlay.querySelector('#pvb-channels').dataset.visible = 'false';
-    sheetOverlay.querySelector('#pvb-links-screen').dataset.visible = 'false';
-    sheetOverlay.querySelector('#pvb-sent').dataset.visible = 'false';
-    sheetOverlay.querySelector('#pvb-general-error').dataset.visible = 'false';
-    sheetOverlay.querySelector('#pvb-ineligible').dataset.visible = 'false';
-    sheetOverlay.querySelector('#pvb-footer').style.display = '';
-    setHeader('Get a Second Opinion', false);
-    clearFieldErrors();
+  // Step 1 = form, step 2 = send
+  function goStep(n) {
+    var one = n === 1;
+    formElement.style.display = one ? '' : 'none';
+    $('pvb-channels').dataset.visible = one ? 'false' : 'true';
+    $('pvb-footer').style.display = one ? '' : 'none';
+    sheetOverlay.querySelector('.pvb-sh-back').style.display = one ? 'none' : '';
+    sheetOverlay.querySelector('.pvb-share-how').style.display = one ? '' : 'none';
+    sheetOverlay.querySelector('.pvb-sh-eyebrow').textContent = 'Step ' + n + ' of 2';
+    sheetOverlay.querySelector('.pvb-share-title').textContent = one ? "Who's helping you decide?" : sendTitle();
+    sheetOverlay.querySelector('.pvb-share-body').scrollTop = 0;
   }
 
-  function setHeader(title, showBack, backFn) {
-    var header = sheetOverlay.querySelector('.pvb-share-header');
-    var closeBtn = header.querySelector('.pvb-sh-close');
-    var existingBack = header.querySelector('.pvb-sh-back');
-    if (existingBack) existingBack.remove();
-
-    if (showBack) {
-      var backBtn = el('button', 'pvb-share-close pvb-sh-back', { type: 'button', 'aria-label': 'Back' });
-      backBtn.innerHTML = icon('back', 16, 16, '#3F3D3E');
-      backBtn.addEventListener('click', backFn);
-      header.insertBefore(backBtn, header.firstChild);
-      closeBtn.style.display = '';
-    }
-
-    header.querySelector('.pvb-share-title').textContent = title;
+  function sendTitle() {
+    var n = currentShareData ? currentShareData.links.filter(function (l) { return l.kind === 'personal'; }).map(function (l) { return l.name; }) : [];
+    if (n.length === 1) return 'Send it to ' + n[0];
+    if (n.length === 2) return 'Send it to ' + n[0] + ' and ' + n[1];
+    return 'Send it to ' + n.length + ' people';
   }
 
   function trapFocus(e) {
     var panel = sheetOverlay.querySelector('.pvb-share-panel');
-    var focusable = panel.querySelectorAll('button:not([disabled]), input:not([disabled]), textarea:not([disabled])');
+    var focusable = Array.prototype.filter.call(panel.querySelectorAll('button:not([disabled]), input:not([disabled]), textarea:not([disabled]), a[href]'), function (n) { return n.offsetParent !== null; });
     var firstEl = focusable[0];
     var lastEl = focusable[focusable.length - 1];
+    if (!firstEl) return;
     if (e.shiftKey && document.activeElement === firstEl) { e.preventDefault(); lastEl.focus(); }
     else if (!e.shiftKey && document.activeElement === lastEl) { e.preventDefault(); firstEl.focus(); }
   }
 
-  // Validation
+  // ---- Validation ----
   function clearFieldErrors() {
     if (!formElement) return;
-    formElement.querySelectorAll('.pvb-field-error').forEach(function (el) {
-      el.textContent = '';
-      el.dataset.visible = 'false';
+    formElement.querySelectorAll('.pvb-field-error').forEach(function (n) {
+      n.textContent = '';
+      n.dataset.visible = 'false';
     });
-    formElement.querySelectorAll('.pvb-field-input').forEach(function (el) {
-      el.removeAttribute('aria-invalid');
-    });
+    formElement.querySelectorAll('[aria-invalid]').forEach(function (n) { n.removeAttribute('aria-invalid'); });
   }
 
   function showFieldError(fieldName, message) {
@@ -518,136 +480,115 @@
     if (errorEl) { errorEl.textContent = message; errorEl.dataset.visible = 'true'; }
     var input = formElement.querySelector('[name="' + fieldName + '"]');
     if (input) input.setAttribute('aria-invalid', 'true');
-  }
-
-  function scrollToFirstError() {
-    var firstError = formElement.querySelector('[aria-invalid="true"]');
-    if (firstError) {
-      firstError.scrollIntoView({ block: 'center', behavior: 'smooth' });
-      setTimeout(function() { firstError.focus(); }, 300);
-    }
+    if (fieldName === 'ownerFirstName' || fieldName === 'ownerEmail') $('pvb-owner-edit').style.display = '';
   }
 
   function validateForm() {
     clearFieldErrors();
-    var isValid = true;
-    var names = getVoterNames();
-    if (names.length === 0) { showFieldError('voterNames', "Add at least one person's name."); isValid = false; }
-    else {
-      var seen = {};
-      for (var i = 0; i < names.length; i++) {
-        var lower = names[i].toLowerCase();
-        if (seen[lower]) { showFieldError('voterNames', 'Use a different name for each person.'); isValid = false; break; }
-        seen[lower] = true;
-      }
-    }
+    var ok = addName();
+    if (!S.names.length) { showFieldError('voterNames', "Add at least one person's name."); ok = false; }
+    if (!pickedCount()) { showGeneralError('Pick at least one piece to share.'); ok = false; }
     var ownerName = formElement.querySelector('[name="ownerFirstName"]').value.trim();
-    if (!ownerName) { showFieldError('ownerFirstName', 'Enter your name'); isValid = false; }
+    if (!ownerName) { showFieldError('ownerFirstName', 'Enter your name'); ok = false; }
     var emailInput = formElement.querySelector('[name="ownerEmail"]');
     var emailValue = emailInput.value.trim();
-    if (emailInput.required && !emailValue) { showFieldError('ownerEmail', 'Enter your email'); isValid = false; }
-    else if (emailValue && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailValue)) { showFieldError('ownerEmail', 'Enter a valid email'); isValid = false; }
-    return isValid;
+    if (emailInput.required && !emailValue) { showFieldError('ownerEmail', 'Enter your email'); ok = false; }
+    else if (emailValue && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailValue)) { showFieldError('ownerEmail', 'Enter a valid email'); ok = false; }
+    return ok;
   }
 
-  // Submit share
+  function scrollToFirstError() {
+    var f = formElement.querySelector('[aria-invalid="true"]');
+    if (!f) return;
+    f.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    setTimeout(function () { f.focus(); }, 300);
+  }
+
+  // ---- Submit ----
+  function setBusy(on) {
+    isSubmitting = on;
+    submitButton.disabled = on;
+    submitButton.dataset.loading = on ? 'true' : '';
+    if (on) submitButton.textContent = 'Creating...';
+    else updateSubmitText();
+  }
+
   function submitShare() {
     if (isSubmitting) return;
     if (!validateForm()) { scrollToFirstError(); return; }
-    isSubmitting = true;
-    submitButton.disabled = true;
-    submitButton.dataset.loading = 'true';
-    submitButton.textContent = 'Creating...';
-    sheetOverlay.querySelector('#pvb-general-error').dataset.visible = 'false';
-    sheetOverlay.querySelector('#pvb-ineligible').dataset.visible = 'false';
+    setBusy(true);
+    $('pvb-general-error').dataset.visible = 'false';
+    $('pvb-ineligible').dataset.visible = 'false';
 
-    var allItems = its();
-    var items = allItems;
-    var limitNote = sheetOverlay.querySelector('#pvb-limit-note');
-
-    // Share the newest maxItemsPerBoard items
-    if (allItems.length > config.maxItemsPerBoard) {
-      items = allItems.slice(-config.maxItemsPerBoard);
-      if (limitNote) {
-        limitNote.textContent = 'Sharing your newest ' + config.maxItemsPerBoard + ' pieces.';
-        limitNote.dataset.visible = 'true';
-      }
-    } else if (limitNote) {
+    // Only the pieces ticked; over the limit, the newest ones
+    var items = its().filter(function (it) { return S.picked[nid(it.variantId)]; });
+    var limitNote = $('pvb-limit-note');
+    if (items.length > config.maxItemsPerBoard) {
+      items = items.slice(-config.maxItemsPerBoard);
+      limitNote.textContent = 'Sharing your newest ' + config.maxItemsPerBoard + ' pieces.';
+      limitNote.dataset.visible = 'true';
+    } else {
       limitNote.dataset.visible = 'false';
     }
 
-    var voterNames = getVoterNames();
-    var groupVoting = formElement.querySelector('[name="groupVoting"]').checked;
+    var f = formElement;
     var payload = {
-      voterNames: voterNames,
-      ownerFirstName: formElement.querySelector('[name="ownerFirstName"]').value.trim(),
-      ownerEmail: formElement.querySelector('[name="ownerEmail"]').value.trim() || null,
-      name: formElement.querySelector('[name="boardName"]').value.trim() || null,
-      note: formElement.querySelector('[name="note"]').value.trim() || null,
-      groupVoting: groupVoting,
-      hidePrices: formElement.querySelector('[name="hidePrices"]').checked,
+      voterNames: S.names.slice(),
+      ownerFirstName: f.querySelector('[name="ownerFirstName"]').value.trim(),
+      ownerEmail: f.querySelector('[name="ownerEmail"]').value.trim() || null,
+      name: f.querySelector('[name="boardName"]').value.trim() || null,
+      note: f.querySelector('[name="note"]').value.trim() || null,
+      groupVoting: f.querySelector('[name="groupVoting"]').checked,
+      hidePrices: f.querySelector('[name="hidePrices"]').checked,
       items: items.map(function (item) { return { variantId: item.variantId }; }),
       source: src && src.source,
       listRef: src && src.listRef
     };
 
-    var apiUrl = ((window.Shopify && window.Shopify.routes && window.Shopify.routes.root) || '/') + 'apps/board/api/boards';
-    fetch(apiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
-      .then(function (response) { return response.json().then(function (data) { return { status: response.status, data: data }; }); })
+    fetch(root() + 'apps/board/api/boards', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
+      .then(function (r) { return r.json().then(function (data) { return { status: r.status, data: data }; }); })
       .then(function (result) {
-        isSubmitting = false;
-        submitButton.disabled = false;
-        submitButton.dataset.loading = '';
-        updateSubmitButtonText();
+        setBusy(false);
         if (result.status === 201) handleSuccess(result.data, payload);
         else handleError(result.data);
       })
       .catch(function () {
-        isSubmitting = false;
-        submitButton.disabled = false;
-        submitButton.dataset.loading = '';
-        updateSubmitButtonText();
+        setBusy(false);
         showGeneralError('Something went wrong.');
       });
   }
 
-  // Success handler
-  function handleSuccess(responseData, payload) {
+  function root() { return (window.Shopify && window.Shopify.routes && window.Shopify.routes.root) || '/'; }
+
+  function handleSuccess(res, payload) {
     saveOwnerName(payload.ownerFirstName);
     // Pieces the server left out (the list page shows a line, the drawer only reports it)
-    var skipped = (responseData.skipped || []).length;
-    // Pieces on the board: what was sent minus what was left out
+    var skipped = (res.skipped || []).length;
     var shared = payload.items.length - skipped;
-    var voterAvatars = (responseData.links || [])
-      .filter(function(l) { return l.kind === 'personal'; })
-      .map(function(l) { return l.avatarKey; })
-      .filter(Boolean);
+    var links = res.links || [];
     saveShareToHistory({
       voterNames: payload.voterNames,
-      voterAvatars: voterAvatars,
+      voterAvatars: links.filter(function (l) { return l.kind === 'personal'; }).map(function (l) { return l.avatarKey; }).filter(Boolean),
       hasGroupLink: payload.groupVoting,
-      resultsUrl: responseData.resultsUrl,
+      resultsUrl: res.resultsUrl,
       count: shared
     });
     currentShareData = {
-      boardId: responseData.boardRef,
-      links: responseData.links || [],
-      shareUrl: responseData.shareUrl,
+      boardId: res.boardRef,
+      links: links,
       ownerFirstName: payload.ownerFirstName,
       note: payload.note,
-      itemCount: shared
+      itemCount: shared,
+      skipped: skipped,
+      expiresAt: res.expiresAt,
+      notify: res.notify !== false
     };
-    pvb.dispatchEvent('pvb:shared', { count: shared, resultsUrl: responseData.resultsUrl, skipped: skipped });
-    // The count is on pvb:shared (detail.skipped)
+    pvb.dispatchEvent('pvb:shared', { count: shared, resultsUrl: res.resultsUrl, skipped: skipped });
     if (skipped && !src) pvb.dispatchEvent('pvb:info', { code: 'SHARE_SKIPPED' });
-    if (currentShareData.links.length === 1 && currentShareData.links[0].kind === 'personal') {
-      showSendScreen(currentShareData.links[0]);
-    } else {
-      showLinksScreen();
-    }
+    renderSend(0);
+    goStep(2);
   }
 
-  // Error handler
   function handleError(data) {
     var err = data.error || data;
     if (err.code === 'invalid' && err.fields) { clearFieldErrors(); for (var field in err.fields) showFieldError(field, err.fields[field]); return; }
@@ -657,370 +598,187 @@
     showGeneralError('Something went wrong. Try again in a moment.');
   }
 
-  function getReasonText(reason) {
+  function showGeneralError(message) {
+    var errorEl = $('pvb-general-error');
+    errorEl.textContent = message;
+    errorEl.dataset.visible = 'true';
+  }
+
+  function reasonText(reason) {
     if (reason === 'excluded_tag' || reason === 'gift_card') return 'Not available for sharing';
     if (reason === 'not_available') return 'Sold out';
     if (reason === 'product_not_active' || reason === 'not_found') return 'No longer available';
     return 'Not available';
   }
 
-  function showGeneralError(message) {
-    var errorEl = sheetOverlay.querySelector('#pvb-general-error');
-    errorEl.textContent = message;
-    errorEl.dataset.visible = 'true';
-  }
-
+  // "Leave Out" only unticks the piece for this share; nothing is removed from the wishlist
   function showIneligibleItems(items) {
-    var container = sheetOverlay.querySelector('#pvb-ineligible');
-    container.innerHTML = "<p>Some pieces can't be shared right now:</p>";
+    var box = $('pvb-ineligible');
+    box.innerHTML = "<p>Some pieces can't be shared right now:</p>";
     items.forEach(function (item) {
-      var numericId = pvb.toNumericId(item.variantId);
-      var boardItems = its();
-      var title = 'A saved piece';
-      var boardItem = null;
-      for (var i = 0; i < boardItems.length; i++) {
-        if (pvb.toNumericId(boardItems[i].variantId) === numericId) { boardItem = boardItems[i]; break; }
-      }
-      if (boardItem && boardItem.handle) {
-        pvb.fetchProduct(boardItem.handle).then(function (product) {
-          if (product && product.title) {
-            var titleEl = itemDiv.querySelector('.pvb-ineligible-title');
-            if (titleEl) titleEl.textContent = product.title;
-          }
+      var id = nid(item.variantId);
+      var found = its().filter(function (i) { return nid(i.variantId) === id; })[0];
+      var row = el('div', 'pvb-ineligible-item');
+      row.innerHTML = '<span class="pvb-ineligible-title">A saved piece</span><span class="pvb-ineligible-reason">' + pvb.escapeHtml(reasonText(item.reason)) + '</span><button type="button" class="pvb-ineligible-remove">Leave Out</button>';
+      if (found && found.handle) {
+        pvb.fetchProduct(found.handle).then(function (p) {
+          if (p && p.title) row.querySelector('.pvb-ineligible-title').textContent = p.title;
         });
       }
-      var itemDiv = el('div', 'pvb-ineligible-item');
-      itemDiv.dataset.variantId = numericId;
-      var reason = getReasonText(item.reason);
-      itemDiv.innerHTML =
-        '<span class="pvb-ineligible-title">' + pvb.escapeHtml(title) + '</span>' +
-        '<span class="pvb-ineligible-reason">' + pvb.escapeHtml(reason) + '</span>' +
-        '<button type="button" class="pvb-ineligible-remove">Remove</button>';
-      itemDiv.querySelector('button').onclick = function () {
-        // List share: drop from this share only, not from the drawer board
-        if (src) src.items = src.items.filter(function (i) { return pvb.toNumericId(i.variantId) !== numericId; });
-        else pvb.removeItem(numericId);
-        itemDiv.remove();
-        if (!container.querySelector('.pvb-ineligible-item')) container.dataset.visible = 'false';
+      row.querySelector('button').onclick = function () {
+        S.picked[id] = false;
+        row.remove();
+        renderPieces();
+        if (!box.querySelector('.pvb-ineligible-item')) box.dataset.visible = 'false';
       };
-      container.appendChild(itemDiv);
+      box.appendChild(row);
     });
-    container.dataset.visible = 'true';
+    box.dataset.visible = 'true';
   }
 
-  // Share message builder
+  // ---- Step 2: send ----
   function buildShareMessage(link) {
     var count = currentShareData.itemCount;
     var pieces = count === 1 ? '1 piece' : count + ' pieces';
-    var shopName = config.shopName.trim();
-    var message;
-    if (link && link.kind === 'personal' && link.name) {
-      message = currentShareData.ownerFirstName + ' wants your take on ' + pieces + ' from ' + shopName + ', ' + link.name + '.';
-    } else {
-      message = currentShareData.ownerFirstName + ' wants your vote on ' + pieces + ' from ' + shopName + '.';
-    }
-    if (currentShareData.note) message += ' "' + currentShareData.note + '"';
-    return message;
+    var shop = config.shopName.trim();
+    var me = currentShareData.ownerFirstName;
+    var m = link && link.kind === 'personal' && link.name
+      ? me + ' wants your take on ' + pieces + ' from ' + shop + ', ' + link.name + '.'
+      : me + ' wants your vote on ' + pieces + ' from ' + shop + '.';
+    if (currentShareData.note) m += ' "' + currentShareData.note + '"';
+    return m;
   }
 
-  // Single-person send screen (phone 1 design)
-  function showSendScreen(link) {
-    formElement.style.display = 'none';
-    sheetOverlay.querySelector('#pvb-footer').style.display = 'none';
-    sheetOverlay.querySelector('#pvb-links-screen').dataset.visible = 'false';
-    sheetOverlay.querySelector('#pvb-sent').dataset.visible = 'false';
+  function tile(iconId, label, cls, fn) {
+    var b = el('button', 'pvb-sh-tile', { type: 'button' });
+    b.innerHTML = '<span class="pvb-sh-ic' + (cls ? ' ' + cls : '') + '">' + icon(iconId, 24, 24) + '</span><span class="pvb-sh-tilelbl">' + label + '</span>';
+    b.addEventListener('click', fn);
+    return b;
+  }
 
-    var channels = sheetOverlay.querySelector('#pvb-channels');
-    channels.innerHTML = '';
-    setHeader('Send to ' + link.name, false);
+  function toastIn(text) {
+    var t = $('pvb-sh-toast');
+    t.textContent = text;
+    t.dataset.on = 'true';
+    clearTimeout(toastIn.t);
+    toastIn.t = setTimeout(function () { t.dataset.on = 'false'; }, 2000);
+  }
 
-    // Icon tiles grid
+  function renderSend(idx) {
+    var data = currentShareData;
+    var links = data.links;
+    var link = links[idx] || links[0];
+    var box = $('pvb-channels');
+    box.innerHTML = '';
+    if (data.skipped && src && src.source) {
+      var sk = el('p', 'pvb-share-limit-note', { 'data-visible': 'true' });
+      sk.textContent = data.skipped === 1 ? "1 piece can't be shared and was left out." : data.skipped + " pieces can't be shared and were left out.";
+      box.appendChild(sk);
+    }
+
+    // Person switcher (one link each, plus the group link)
+    if (links.length > 1) {
+      var sw = el('div', 'pvb-sw', { role: 'tablist' });
+      links.forEach(function (l, i) {
+        var b = el('button', 'pvb-sw-b', { type: 'button', role: 'tab', 'aria-selected': i === idx ? 'true' : 'false' });
+        b.textContent = l.kind === 'group' ? 'Group Link' : l.name;
+        b.addEventListener('click', function () { renderSend(i); });
+        sw.appendChild(b);
+      });
+      box.appendChild(sw);
+    }
+
     var tiles = el('div', 'pvb-sh-tiles');
-    var isTouch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
-    var hasShare = !!navigator.share;
+    var emailBox = el('div', 'pvb-sh-emails');
+    emailBox.style.display = 'none';
+    tiles.appendChild(tile('wa', 'WhatsApp', 'pvb-sh-ic-wa', function () { shareChannel('whatsapp', link); }));
+    tiles.appendChild(tile('sms', 'Messages', '', function () { shareChannel('sms', link); }));
+    tiles.appendChild(tile('mail', 'Email', '', function () {
+      emailBox.style.display = emailBox.style.display === 'none' ? '' : 'none';
+    }));
+    tiles.appendChild(tile('link', 'Copy Link', '', function () { copyLink(link); }));
+    box.appendChild(tiles);
 
-    // WhatsApp tile
-    tiles.appendChild(makeTile('wa', 'WhatsApp', '#25D366', '#FFFFFF', function() { shareChannel('whatsapp', link); }));
-    // Messages tile (touch only)
-    if (isTouch) tiles.appendChild(makeTile('sms', 'Messages', '#FFFFFF', '#3F3D3E', function() { shareChannel('sms', link); }));
-    // Email tile
-    tiles.appendChild(makeTile('mail', 'Email', '#FFFFFF', '#3F3D3E', function() { showEmailStep(link); }));
-    // More tile (if navigator.share)
-    if (hasShare) tiles.appendChild(makeTile('more', 'More', '#FFFFFF', '#3F3D3E', function() { shareNative(link); }));
-    channels.appendChild(tiles);
+    // Email choices
+    var subject = data.ownerFirstName + ' wants your vote';
+    var body = buildShareMessage(link) + ' ' + link.url;
+    var q = 'subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
+    [['Open in Gmail', function () { window.open('https://mail.google.com/mail/?view=cm&fs=1&su=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body), '_blank'); }],
+     ['Open in Outlook', function () { window.open('https://outlook.live.com/mail/0/deeplink/compose?' + q, '_blank'); }],
+     ['Default email app', function () { window.location.href = 'mailto:?' + q; }]].forEach(function (o) {
+      var r = el('button', 'pvb-sh-row', { type: 'button' });
+      r.innerHTML = '<span>' + o[0] + '</span>' + icon('chev', 18, 18, '#82736C');
+      r.addEventListener('click', function () { o[1](); sendChannelEvent('email', data.boardId); });
+      emailBox.appendChild(r);
+    });
+    var cm = el('button', 'pvb-sh-row', { type: 'button' });
+    cm.innerHTML = '<span>Copy message</span><em>Paste anywhere</em>';
+    cm.addEventListener('click', function () {
+      copyText(subject + '\n\n' + body, function () { toastIn('Message copied'); });
+      sendChannelEvent('copy', data.boardId);
+    });
+    emailBox.appendChild(cm);
+    box.appendChild(emailBox);
 
     // Link box
-    var linkBox = el('div', 'pvb-sh-linkbox');
-    linkBox.innerHTML = icon('link', 16, 16, '#82736C') +
-      '<span class="pvb-sh-linkurl">' + pvb.escapeHtml(link.url.replace(/^https?:\/\//, '').substring(0, 35)) + '...</span>' +
-      '<button type="button" class="pvb-sh-copybtn" aria-label="Copy Link">Copy Link</button>';
-    var copyBtn = linkBox.querySelector('.pvb-sh-copybtn');
-    copyBtn.addEventListener('click', function() {
-      copyText(link.url, copyBtn, 'Copy Link');
-      sendChannelEvent('copy', currentShareData.boardId);
-    });
-    channels.appendChild(linkBox);
+    var lb = el('div', 'pvb-sh-linkbox');
+    lb.innerHTML = icon('link', 16, 16, '#82736C') + '<span class="pvb-sh-linkurl">' + pvb.escapeHtml(link.url.replace(/^https?:\/\//, '')) + '</span>';
+    var cb = el('button', 'pvb-sh-copybtn', { type: 'button', 'aria-label': 'Copy Link' });
+    cb.textContent = 'Copy';
+    cb.addEventListener('click', function () { copyLink(link); });
+    lb.appendChild(cb);
+    box.appendChild(lb);
 
-    // Note
-    var note = el('p', 'pvb-sh-note');
-    note.textContent = "Only " + link.name + "'s link. It opens their own voting page.";
-    channels.appendChild(note);
-
-    // Done button (outline)
-    var doneBtn = el('button', 'pvb-sh-doneghost', { type: 'button' });
-    doneBtn.textContent = 'Done';
-    doneBtn.addEventListener('click', closeSheet);
-    channels.appendChild(doneBtn);
-
-    channels.dataset.visible = 'true';
-  }
-
-  function makeTile(iconId, label, bg, color, onClick) {
-    var tile = el('button', 'pvb-sh-tile', { type: 'button', 'aria-label': label });
-    var icWrap = el('span', 'pvb-sh-ic');
-    icWrap.style.background = bg;
-    if (bg === '#25D366') icWrap.classList.add('pvb-sh-ic-wa');
-    icWrap.innerHTML = icon(iconId, iconId === 'wa' ? 26 : 24, iconId === 'wa' ? 26 : 24, color);
-    tile.appendChild(icWrap);
-    var lbl = el('span', 'pvb-sh-tilelbl');
-    lbl.textContent = label;
-    tile.appendChild(lbl);
-    tile.addEventListener('click', onClick);
-    return tile;
-  }
-
-  // Email step (phone 2 design - replaces screen)
-  function showEmailStep(link) {
-    var channels = sheetOverlay.querySelector('#pvb-channels');
-    channels.innerHTML = '';
-    setHeader('Send by email', true, function() { showSendScreen(link); });
-
-    var noteEl = el('p', 'pvb-sh-note');
-    noteEl.textContent = "Pick where you write email. We'll fill in the message and link.";
-    channels.appendChild(noteEl);
-
-    var subject = currentShareData.ownerFirstName + ' wants your vote';
-    var body = buildShareMessage(link) + ' ' + link.url;
-
-    // Gmail row
-    channels.appendChild(makeEmailRow('Open in Gmail', function() {
-      window.open('https://mail.google.com/mail/?view=cm&fs=1&su=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body), '_blank');
-      sendChannelEvent('email', currentShareData.boardId);
-      showSentScreen(link);
-    }));
-    // Outlook row
-    channels.appendChild(makeEmailRow('Open in Outlook', function() {
-      window.open('https://outlook.live.com/mail/0/deeplink/compose?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body), '_blank');
-      sendChannelEvent('email', currentShareData.boardId);
-      showSentScreen(link);
-    }));
-    // Default email app
-    channels.appendChild(makeEmailRow('Default email app', function() {
-      window.location.href = 'mailto:?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
-      sendChannelEvent('email', currentShareData.boardId);
-      showSentScreen(link);
-    }));
-    channels.appendChild(makeCopyRow(subject, body));
-
-    channels.dataset.visible = 'true';
-  }
-
-  function makeEmailRow(label, onClick) {
-    var row = el('button', 'pvb-sh-row', { type: 'button' });
-    row.innerHTML = '<span class="pvb-sh-rowic">' + icon('mail', 18, 18, '#3F3D3E') + '</span>' +
-      '<span class="pvb-sh-rowlbl">' + label + '</span>' +
-      icon('chev', 18, 18, '#82736C');
-    row.addEventListener('click', onClick);
-    return row;
-  }
-
-  // Avatar backgrounds (reuse from panel.js)
-  var AVATAR_BG = {ava:'#F9D2D2',omar:'#E8EEF2',mei:'#F1ECE5',lily:'#F9D2D2',jay:'#DCE3E1',leo:'#F1ECE5',sara:'#F9D2D2',sam:'#DCE3E1'};
-
-  // Group links screen (phone 3 design)
-  function showLinksScreen() {
-    formElement.style.display = 'none';
-    sheetOverlay.querySelector('#pvb-footer').style.display = 'none';
-    sheetOverlay.querySelector('#pvb-channels').dataset.visible = 'false';
-    sheetOverlay.querySelector('#pvb-sent').dataset.visible = 'false';
-
-    var linksScreen = sheetOverlay.querySelector('#pvb-links-screen');
-    linksScreen.innerHTML = '';
-    setHeader('Send the links', false);
-
-    // Personal links first, then group
-    var personal = currentShareData.links.filter(function(l) { return l.kind === 'personal'; });
-    var group = currentShareData.links.filter(function(l) { return l.kind === 'group'; });
-
-    // Ensure avatar sprite
-    if (personal.length && !document.getElementById('pvb-av-ava')) {
-      // panel.js injects the sprite; we'll just use colored circles as fallback
+    if (navigator.share) {
+      var more = el('button', 'pvb-sh-more', { type: 'button' });
+      more.textContent = 'More Ways to Share';
+      more.addEventListener('click', function () { shareNative(link); });
+      box.appendChild(more);
     }
 
-    personal.forEach(function(link) {
-      linksScreen.appendChild(makePersonRow(link));
-    });
+    // Lock line + info card
+    var days = data.expiresAt ? Math.max(1, Math.ceil((new Date(data.expiresAt) - Date.now()) / 864e5)) : 0;
+    var lock = el('p', 'pvb-sh-lock');
+    lock.textContent = 'Private link.' + (days ? ' It expires in ' + days + (days === 1 ? ' day.' : ' days.') : '');
+    box.appendChild(lock);
 
-    group.forEach(function(link) {
-      linksScreen.appendChild(makeGroupRow(link));
-    });
+    var who = link.kind === 'personal' && link.name ? link.name + "'s" : 'their';
+    var info = el('p', 'pvb-sh-info');
+    info.appendChild(document.createTextNode("You'll see " + who + ' votes in '));
+    var a = el('a', '', { href: root() + 'apps/board/my-boards' });
+    a.textContent = 'My Second Opinions';
+    info.appendChild(a);
+    info.appendChild(document.createTextNode(data.notify ? (link.kind === 'personal' && link.name ? ", and we'll email you when " + link.name + " is done." : ", and we'll email you when voting is done.") : '.'));
+    box.appendChild(info);
 
-    // Done button (filled)
-    var doneBtn = el('button', 'pvb-sh-donefill', { type: 'button' });
-    doneBtn.textContent = 'Done';
-    doneBtn.addEventListener('click', closeSheet);
-    linksScreen.appendChild(doneBtn);
-
-    linksScreen.dataset.visible = 'true';
+    var done = el('button', 'pvb-sh-donefill', { type: 'button' });
+    done.textContent = 'Done';
+    done.addEventListener('click', closeSheet);
+    box.appendChild(done);
+    box.appendChild(el('div', 'pvb-sh-toast', { id: 'pvb-sh-toast', role: 'status' }));
+    sheetOverlay.querySelector('.pvb-share-title').textContent = sendTitle();
   }
 
-  function makePersonRow(link) {
-    var row = el('div', 'pvb-sh-prow');
-    // Avatar
-    var av = el('span', 'pvb-sh-av');
-    var bg = AVATAR_BG[link.avatarKey] || '#F9D2D2';
-    av.style.background = bg;
-    // Try to use avatar sprite if available
-    if (link.avatarKey && document.getElementById('pvb-av-' + link.avatarKey)) {
-      av.innerHTML = '<svg viewBox="0 0 96 96" width="36" height="36" style="border-radius:999px"><use href="#pvb-av-' + link.avatarKey + '"/></svg>';
-    }
-    row.appendChild(av);
-    // Name
-    var name = el('span', 'pvb-sh-pname');
-    name.textContent = link.name;
-    row.appendChild(name);
-    // Buttons
-    row.appendChild(makeMiniBtn('wa', '#25D366', '#FFFFFF', 'WhatsApp', function() { shareChannel('whatsapp', link); }));
-    row.appendChild(makeMiniBtn('mail', '#FFFFFF', '#3F3D3E', 'Email', function() { showEmailStepForPerson(link); }));
-    row.appendChild(makeCopyMini(link));
-    if (navigator.share) row.appendChild(makeMiniBtn('more', '#FFFFFF', '#3F3D3E', 'More options', function() { shareNative(link); }));
-    return row;
+  function copyLink(link) {
+    copyText(link.url, function () { toastIn('Link copied'); });
+    sendChannelEvent('copy', currentShareData.boardId);
   }
 
-  function makeGroupRow(link) {
-    var row = el('div', 'pvb-sh-grow');
-    // Link icon in circle
-    var av = el('span', 'pvb-sh-gav');
-    av.innerHTML = icon('link', 18, 18, '#3F3D3E');
-    row.appendChild(av);
-    // Text
-    var textWrap = el('span', 'pvb-sh-gtxt');
-    var lbl = el('span', 'pvb-sh-glbl');
-    lbl.textContent = 'Group link';
-    textWrap.appendChild(lbl);
-    var hint = el('span', 'pvb-sh-ghint');
-    hint.textContent = 'Anyone can vote once';
-    textWrap.appendChild(hint);
-    row.appendChild(textWrap);
-    // Buttons
-    row.appendChild(makeMiniBtn('wa', '#25D366', '#FFFFFF', 'WhatsApp', function() { shareChannel('whatsapp', link); }));
-    row.appendChild(makeCopyMini(link));
-    if (navigator.share) row.appendChild(makeMiniBtn('more', '#FFFFFF', '#3F3D3E', 'More options', function() { shareNative(link); }));
-    return row;
-  }
-
-  // "Copy message" row (no chevron, has hint)
-  function makeCopyRow(subject, body) {
-    var row = el('button', 'pvb-sh-row pvb-sh-row-copy', { type: 'button' });
-    row.innerHTML = '<span class="pvb-sh-rowic">' + icon('copy', 18, 18, '#3F3D3E') + '</span>' +
-      '<span class="pvb-sh-rowlbl">Copy message</span>' +
-      '<span class="pvb-sh-rowhint">Paste anywhere</span>';
-    row.addEventListener('click', function() {
-      copyText(subject + '\n\n' + body, row.querySelector('.pvb-sh-rowhint'), 'Paste anywhere');
-      sendChannelEvent('copy', currentShareData.boardId);
-    });
-    return row;
-  }
-
-  // Copy-link mini button: shows a green check for two seconds
-  function makeCopyMini(link) {
-    var btn = makeMiniBtn('link', '#FFFFFF', '#3F3D3E', 'Copy link', function() {
-      btn.innerHTML = icon('check', 18, 18, '#FFFFFF');
-      btn.style.background = '#485B59';
-      btn.style.boxShadow = 'none';
-      sendChannelEvent('copy', currentShareData.boardId);
-      copyText(link.url, null, null);
-      setTimeout(function() {
-        btn.innerHTML = icon('link', 18, 18, '#3F3D3E');
-        btn.style.background = '#FFFFFF';
-        btn.style.boxShadow = '';
-      }, 2000);
-    });
-    return btn;
-  }
-
-  function makeMiniBtn(iconId, bg, color, label, onClick) {
-    var btn = el('button', 'pvb-sh-mini', { type: 'button', 'aria-label': label });
-    btn.style.background = bg;
-    if (bg === '#25D366') btn.style.boxShadow = 'none';
-    btn.innerHTML = icon(iconId, iconId === 'wa' ? 20 : 18, iconId === 'wa' ? 20 : 18, color);
-    btn.addEventListener('click', onClick);
-    return btn;
-  }
-
-  // Email step for person in group view
-  function showEmailStepForPerson(link) {
-    var linksScreen = sheetOverlay.querySelector('#pvb-links-screen');
-    linksScreen.dataset.visible = 'false';
-    var channels = sheetOverlay.querySelector('#pvb-channels');
-    channels.innerHTML = '';
-    setHeader('Send by email', true, function() {
-      channels.dataset.visible = 'false';
-      showLinksScreen();
-    });
-
-    var noteEl = el('p', 'pvb-sh-note');
-    noteEl.textContent = "Pick where you write email. We'll fill in the message and link.";
-    channels.appendChild(noteEl);
-
-    var subject = currentShareData.ownerFirstName + ' wants your vote';
-    var body = buildShareMessage(link) + ' ' + link.url;
-
-    channels.appendChild(makeEmailRow('Open in Gmail', function() {
-      window.open('https://mail.google.com/mail/?view=cm&fs=1&su=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body), '_blank');
-      sendChannelEvent('email', currentShareData.boardId);
-      showSentScreen(link);
-    }));
-    channels.appendChild(makeEmailRow('Open in Outlook', function() {
-      window.open('https://outlook.live.com/mail/0/deeplink/compose?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body), '_blank');
-      sendChannelEvent('email', currentShareData.boardId);
-      showSentScreen(link);
-    }));
-    channels.appendChild(makeEmailRow('Default email app', function() {
-      window.location.href = 'mailto:?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
-      sendChannelEvent('email', currentShareData.boardId);
-      showSentScreen(link);
-    }));
-    channels.appendChild(makeCopyRow(subject, body));
-
-    channels.dataset.visible = 'true';
-  }
-
-  // Channel sharing helpers
   function shareChannel(channel, link) {
-    var message = buildShareMessage(link);
-    var fullText = message + ' ' + link.url;
+    var fullText = buildShareMessage(link) + ' ' + link.url;
     sendChannelEvent(channel, currentShareData.boardId);
-    if (channel === 'whatsapp') {
-      window.open('https://wa.me/?text=' + encodeURIComponent(fullText), '_blank');
-      showSentScreen(link);
-    } else if (channel === 'sms') {
-      window.location.href = 'sms:?&body=' + encodeURIComponent(fullText);
-      showSentScreen(link);
-    }
+    if (channel === 'whatsapp') window.open('https://wa.me/?text=' + encodeURIComponent(fullText), '_blank');
+    else window.location.href = 'sms:?&body=' + encodeURIComponent(fullText);
   }
 
   function shareNative(link) {
-    if (!navigator.share) return;
-    var message = buildShareMessage(link);
-    navigator.share({ title: config.shopName, text: message, url: link.url })
-      .then(function() { sendChannelEvent('native', currentShareData.boardId); })
-      .catch(function() {});
+    navigator.share({ title: config.shopName, text: buildShareMessage(link), url: link.url })
+      .then(function () { sendChannelEvent('native', currentShareData.boardId); })
+      .catch(function () {});
   }
 
   function sendChannelEvent(channel, boardId) {
-    var apiUrl = ((window.Shopify && window.Shopify.routes && window.Shopify.routes.root) || '/') + 'apps/board/api/e';
-    fetch(apiUrl, {
+    fetch(root() + 'apps/board/api/e', {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain' },
       body: JSON.stringify({ type: 'share_channel', boardId: boardId, meta: { channel: channel } }),
@@ -1028,53 +786,19 @@
     }).catch(function () {});
   }
 
-  function copyText(text, labelEl, originalText) {
-    if (navigator.clipboard) {
-      navigator.clipboard.writeText(text).then(function() {
-        if (labelEl) { labelEl.textContent = 'Copied'; setTimeout(function() { labelEl.textContent = originalText; }, 2000); }
-      }).catch(function() { copyFallback(text, labelEl, originalText); });
-    } else {
-      copyFallback(text, labelEl, originalText);
-    }
+  function copyText(text, ok) {
+    var fallback = function () {
+      var ta = el('textarea');
+      ta.value = text;
+      ta.style.cssText = 'position:fixed;opacity:0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { if (document.execCommand('copy')) ok(); } catch (e) { /* copy blocked */ }
+      document.body.removeChild(ta);
+    };
+    if (navigator.clipboard) navigator.clipboard.writeText(text).then(ok, fallback);
+    else fallback();
   }
 
-  function copyFallback(text, labelEl, originalText) {
-    var ta = el('textarea');
-    ta.value = text;
-    ta.style.cssText = 'position:fixed;opacity:0';
-    document.body.appendChild(ta);
-    ta.select();
-    try { document.execCommand('copy'); if (labelEl) { labelEl.textContent = 'Copied'; setTimeout(function() { labelEl.textContent = originalText; }, 2000); } }
-    catch (e) { if (labelEl) labelEl.textContent = 'Failed'; }
-    document.body.removeChild(ta);
-  }
-
-  // Share again handler
-  function handleShareAgain() {
-    if (!currentShareData) return;
-    if (currentShareData.links.length > 1 || (currentShareData.links[0] && currentShareData.links[0].kind === 'group')) {
-      showLinksScreen();
-    } else {
-      showSendScreen(currentShareData.links[0]);
-    }
-  }
-
-  // Sent screen
-  function showSentScreen(link) {
-    formElement.style.display = 'none';
-    sheetOverlay.querySelector('#pvb-channels').dataset.visible = 'false';
-    sheetOverlay.querySelector('#pvb-footer').style.display = 'none';
-    sheetOverlay.querySelector('#pvb-links-screen').dataset.visible = 'false';
-    setHeader('Sent to ' + (link && link.name ? link.name : currentShareData.links[0].name), false);
-
-    var sentSection = sheetOverlay.querySelector('#pvb-sent');
-    var name = link && link.name ? link.name : currentShareData.links[0].name;
-    document.getElementById('pvb-sent-name').textContent = name;
-    document.getElementById('pvb-sent-body').textContent = "We'll let you know the moment " + name + " votes. Your wishlist stays saved here.";
-    document.getElementById('pvb-sent-more').style.display = '';
-    sentSection.dataset.visible = 'true';
-  }
-
-  // Initialize
   window.addEventListener('pvb:share-request', openSheet);
 })();

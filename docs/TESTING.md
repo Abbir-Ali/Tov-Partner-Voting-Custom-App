@@ -1715,3 +1715,15 @@ Manual on the dev store (abbirali113; undo every save):
 3. Phone width: the row swipes, the next card peeks, no arrows. Desktop: arrows appear only when there is more to scroll.
 4. Wishlist drawer: images load at tile size (Network tab: `width=200/400/600` in the image URLs, no original files) and tiles shimmer while loading.
 5. Moon Twin Bed, pick Rose: the thumbnail rail never shows half a thumbnail at the top or bottom.
+
+## T84 Share sheet in two steps, Select mode
+
+Automated: `node scripts/share-check.mjs` (118 checks; run `npm run build:theme` and `npm run build:vote` first). Covers one name, five names, duplicates, group link, hide prices, piece toggle (13 of 15 sent, last piece stays ticked), logged-in "Change", guest required fields, step 2 tiles (WhatsApp, Messages, Email, Copy Link), person switcher, Back keeping values, and Select mode (3 of 15 picked, exact items sent, no wishlist write). Screenshots: `.kiro/handoff/screens/t84-*.png`. API change: the 201 response of `POST /apps/board/api/boards` has `notify` (true when notification emails are on).
+
+Manual on the dev store (abbirali113; undo every change):
+1. Wishlist page, tap Get a Second Opinion. Expected: "Step 1 of 2", "Who's helping you decide?", "Sending as <first name> · Change", all pieces ticked ("N of N").
+2. Type a name, press Enter or comma: a pink chip appears. Add up to 5. Expected: a 6th cannot be added; "Create N Links" follows the chip count (plus one for a group link).
+3. Untick two pieces and press Create Link. Expected: the wishlist still holds every piece; the Second Opinion has only the ticked ones (check My Second Opinions).
+4. Step 2: "Send it to <name>", four tiles, link box with Copy ("Link copied"), "Private link. It expires in N days.", info card with My Second Opinions. Back returns to step 1 with names and note kept. Close mid-way asks nothing.
+5. Wishlist list page, Select: tick 3 cards, then Get a Second Opinion. Expected: the sheet opens with exactly those 3 ticked; Cancel leaves select mode; nothing leaves the list.
+6. Phone width: the sheet is a bottom sheet, the sticky Create Link button stays visible, thumbnails scroll sideways.
