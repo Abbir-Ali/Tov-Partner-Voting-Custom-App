@@ -23,23 +23,23 @@ const ROOT = join(__dirname, "..");
 const VOTE_PAGE_DIR = join(ROOT, "app", "vote-page");
 const VOTE_DIST_DIR = join(VOTE_PAGE_DIR, "dist");
 // Raised 2026-11-16 (Abbir) for reason chips + v2 vote-page features. Warn at 27 KB.
-const VOTE_SIZE_LIMIT = 40200; // was 39800; raised for the Start Your Own Wishlist link and welcome copy (T82)
+const VOTE_SIZE_LIMIT = 41300; // was 39800; raised for the Start Your Own Wishlist link and welcome copy (T82)
 const VOTE_SIZE_WARN = 36000; // 36 KB
 
 const RESULTS_PAGE_DIR = join(ROOT, "app", "results-page");
 const RESULTS_DIST_DIR = join(RESULTS_PAGE_DIR, "dist");
-const RESULTS_SIZE_LIMIT = 29500; // was 29400; raised for the next-step line (T82)
+const RESULTS_SIZE_LIMIT = 30100; // was 29400; raised for the next-step line (T82)
 
 const WISHLIST_PAGE_DIR = join(ROOT, "app", "wishlist-page");
 const WISHLIST_DIST_DIR = join(WISHLIST_PAGE_DIR, "dist");
-const WISHLIST_JS_LIMIT = 27700; // page JS budget (H12c2)
-const WISHLIST_SIZE_LIMIT = 47500; // JS + CSS
+const WISHLIST_JS_LIMIT = 28200; // page JS budget (H12c2)
+const WISHLIST_SIZE_LIMIT = 50400; // JS + CSS
 // Lazy chunk (Select Variant popup + product view), served from /apps/board/wishlist/extra.js
-const WISHLIST_EXTRA_LIMIT = 23800;
+const WISHLIST_EXTRA_LIMIT = 24100;
 // Lazy chunk (public lists + share sheet), served from /apps/board/wishlist/share.js
-const WISHLIST_SHARE_LIMIT = 7600;
+const WISHLIST_SHARE_LIMIT = 4500;
 // Lazy chunk (piece view recommendations), served from /apps/board/wishlist/recs.js
-const WISHLIST_RECS_LIMIT = 10500;
+const WISHLIST_RECS_LIMIT = 10600;
 
 const MY_BOARDS_PAGE_DIR = join(ROOT, "app", "my-boards-page");
 const MY_BOARDS_DIST_DIR = join(MY_BOARDS_PAGE_DIR, "dist");

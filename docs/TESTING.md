@@ -1727,3 +1727,13 @@ Manual on the dev store (abbirali113; undo every change):
 4. Step 2: "Send it to <name>", four tiles, link box with Copy ("Link copied"), "Private link. It expires in N days.", info card with My Second Opinions. Back returns to step 1 with names and note kept. Close mid-way asks nothing.
 5. Wishlist list page, Select: tick 3 cards, then Get a Second Opinion. Expected: the sheet opens with exactly those 3 ticked; Cancel leaves select mode; nothing leaves the list.
 6. Phone width: the sheet is a bottom sheet, the sticky Create Link button stays visible, thumbnails scroll sideways.
+
+## T87 One Second Opinion flow, drawer, one count, spacing system
+
+- `npm run check` = lint + `css-tokens-check` (no raw px in spacing, radius, font size, offsets outside `pvb-tokens.css`) + routes import check.
+- `node scripts/share-check.mjs` (154): 3 steps at 1440 and 390, no Select mode, thumbnails 3 columns with the check at the top-right, ticked pieces first, one piece, source switcher with two lists, product page pre-tick, CREATE LINK again with nothing changed makes no second board, a changed board expires the earlier unshared one, rose pills with white text, input focus ring, glass overlay. Screenshots `t87-*`.
+- `node scripts/drawer-check.mjs` (41): eyebrow and title, one count (badge 4 = drawer 4 = share default 4 of 4, Saved for You not counted), sparkle badge and tooltip, My Second Opinions pill, no fade on reopen, skeleton only after 300 ms.
+- `node scripts/wishlist-ui-check.mjs` (67): sparkle on a Saved for You list page, right-chevron pill without a dropdown, Quick View forced off in the recs row.
+- Live (dev store): open `/apps/board/wishlist?list=<id>&pvb_grid=1` on the myshopify domain for the 4px grid overlay. Expected: cards, toolbar and banner sit on the grid.
+- Live: drawer > Get a Second Opinion opens step 1 with all pieces ticked; Next, add a name, Create Link; Back, Create Link again: same links, no new board in My Second Opinions.
+- Live: Theme editor > App embeds > Wishlist no longer has Show Quick View (the row never shows it).

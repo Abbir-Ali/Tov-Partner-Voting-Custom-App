@@ -5,9 +5,8 @@
 
 {% comment %} Old default copy saved in the theme editor counts as not customised {% endcomment %}
 {% assign pvb_pill_label = block.settings.pill_label %}{% if pvb_pill_label == 'Your Board' %}{% assign pvb_pill_label = 'Your Wishlist' %}{% endif %}
-{% assign pvb_drawer_title = block.settings.drawer_title %}{% if pvb_drawer_title == 'Saved pieces' or pvb_drawer_title == 'Your Board' %}{% assign pvb_drawer_title = 'TOV Wishlist' %}{% endif %}
-{% assign pvb_drawer_eyebrow = block.settings.drawer_eyebrow %}{% if pvb_drawer_eyebrow == 'Your Board' or pvb_drawer_eyebrow == 'Saved pieces' %}{% assign pvb_drawer_eyebrow = 'Your Wishlist' %}{% endif %}
-{% assign pvb_mine_label = block.settings.my_boards_link_label %}{% if pvb_mine_label == 'My Boards' %}{% assign pvb_mine_label = 'My Second Opinions' %}{% endif %}
+{% assign pvb_drawer_title = block.settings.drawer_title %}{% if pvb_drawer_title == 'Saved pieces' or pvb_drawer_title == 'Your Board' or pvb_drawer_title == 'TOV Wishlist' %}{% assign pvb_drawer_title = 'Your Wishlist' %}{% endif %}
+{% assign pvb_drawer_eyebrow = block.settings.drawer_eyebrow %}{% if pvb_drawer_eyebrow == 'Your Board' or pvb_drawer_eyebrow == 'Your Wishlist' %}{% assign pvb_drawer_eyebrow = 'Saved pieces' %}{% endif %}
 
 {% assign config_raw = app.metafields.pvb.config.value %}
 {% if config_raw != blank and config_raw.enabled %}
@@ -67,7 +66,6 @@
     data-recs-intent="{{ block.settings.recs_intent | default: 'related' }}"
     data-recs-ratio="{{ block.settings.recs_ratio | default: 'portrait' }}"
     data-recs-swatches="{% if block.settings.recs_swatches == false %}0{% else %}1{% endif %}"
-    data-recs-qv="{% if block.settings.recs_qv == false %}0{% else %}1{% endif %}"
     data-recs-hover="{% if block.settings.recs_hover == false %}0{% else %}1{% endif %}"
     data-recs-section="{{ block.settings.recs_section | escape }}"
     data-cart-url="{{ routes.cart_url }}"
@@ -125,19 +123,17 @@
         <div class="pvb-drawer-handle" aria-hidden="true"></div>
 
         <header class="pvb-drawer-header">
-          <p class="pvb-drawer-eyebrow">{{ pvb_drawer_eyebrow | escape }}</p>
+          <p class="pvb-drawer-eyebrow pvb-eyebrow">{{ pvb_drawer_eyebrow | escape }}</p>
           <h2 class="pvb-drawer-title">{{ pvb_drawer_title | escape }}</h2>
           <div class="pvb-drawer-meta">
             <p class="pvb-drawer-subline">
               <span class="pvb-subline-count">0 pieces</span> · <span class="pvb-subline-total">$0.00</span>
             </p>
             {% if block.settings.wishlist_link_label != blank %}
-            <a class="pvb-drawer-wl" href="{% if routes.root_url == '/' %}/apps/board/wishlist{% else %}{{ routes.root_url }}/apps/board/wishlist{% endif %}">{{ block.settings.wishlist_link_label | escape }}</a>
-            {% endif %}
-            {% if pvb_mine_label != blank and customer %}
-            <a class="pvb-drawer-wl" href="{% if routes.root_url == '/' %}/apps/board/my-boards{% else %}{{ routes.root_url }}/apps/board/my-boards{% endif %}">{{ pvb_mine_label | escape }}</a>
+            <a class="pvb-link pvb-drawer-wl" href="{% if routes.root_url == '/' %}/apps/board/wishlist{% else %}{{ routes.root_url }}/apps/board/wishlist{% endif %}">{{ block.settings.wishlist_link_label | escape }}</a>
             {% endif %}
           </div>
+          {% if customer %}<div class="pvb-drawer-sop" hidden data-mine="{% if routes.root_url == '/' %}/apps/board/my-boards{% else %}{{ routes.root_url }}/apps/board/my-boards{% endif %}"></div>{% endif %}
           <button type="button" class="pvb-drawer-close" aria-label="Close">
             <svg viewBox="0 0 20 20" aria-hidden="true">
               <path fill="currentColor" d="M15.8 4.2a.75.75 0 010 1.06L11.06 10l4.74 4.74a.75.75 0 11-1.06 1.06L10 11.06l-4.74 4.74a.75.75 0 01-1.06-1.06L8.94 10 4.2 5.26a.75.75 0 011.06-1.06L10 8.94l4.74-4.74a.75.75 0 011.06 0z"/>
@@ -163,11 +159,11 @@
         </div>
 
         <footer class="pvb-drawer-footer">
-          <button type="button" class="pvb-share-btn" data-pvb-so disabled>
+          <button type="button" class="pvb-btn pvb-btn--rose pvb-share-btn" data-pvb-so disabled>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>
             {{ block.settings.share_label | escape }}
           </button>
-          <button type="button" class="pvb-cart-btn" hidden>
+          <button type="button" class="pvb-btn pvb-btn--outline pvb-cart-btn" hidden>
             {{ block.settings.cart_label | escape }}
           </button>
           <p class="pvb-cart-error" data-visible="false">{{ block.settings.cart_error | escape }}</p>
@@ -237,13 +233,13 @@
       "type": "text",
       "id": "drawer_eyebrow",
       "label": "Eyebrow text",
-      "default": "Your Wishlist"
+      "default": "Saved pieces"
     },
     {
       "type": "text",
       "id": "drawer_title",
       "label": "Drawer title",
-      "default": "TOV Wishlist"
+      "default": "Your Wishlist"
     },
     {
       "type": "header",
@@ -265,7 +261,7 @@
       "type": "text",
       "id": "wishlist_link_label",
       "label": "Wishlist page link",
-      "info": "Link to /apps/board/wishlist in the drawer header. Leave empty to hide.",
+      "info": "Text link next to the piece count in the drawer. Leave empty to hide.",
       "default": "View Wishlist"
     },
     {
@@ -278,13 +274,6 @@
         { "value": "off", "label": "Never show" }
       ],
       "default": "auto"
-    },
-    {
-      "type": "text",
-      "id": "my_boards_link_label",
-      "label": "My Second Opinions page link",
-      "info": "Link to /apps/board/my-boards in the drawer header. Leave empty to hide.",
-      "default": "My Second Opinions"
     },
     {
       "type": "header",
@@ -366,12 +355,6 @@
       "type": "checkbox",
       "id": "recs_swatches",
       "label": "Show color swatches",
-      "default": true
-    },
-    {
-      "type": "checkbox",
-      "id": "recs_qv",
-      "label": "Show Quick View",
       "default": true
     },
     {

@@ -27,7 +27,6 @@ import CSS from "./wishlist-recs.css";
       intent: d.recsIntent === "complementary" ? "complementary" : "related",
       ratio: ["adapt", "portrait", "square"].indexOf(d.recsRatio) > -1 ? d.recsRatio : "portrait",
       swatches: on(d.recsSwatches),
-      qv: on(d.recsQv),
       hover: on(d.recsHover),
       section: d.recsSection === undefined ? "tov-wishlist-recommended-items" : String(d.recsSection).replace(/[^a-z0-9_-]/gi, "")
     };
@@ -114,7 +113,8 @@ import CSS from "./wishlist-recs.css";
     box.setAttribute("data-ratio", c.ratio);
     box.setAttribute("aria-label", c.title);
     if (!c.swatches) box.classList.add("no-sw");
-    if (!c.qv) box.classList.add("no-qv");
+    // Quick View needs theme popup scripts that only collection pages load
+    box.classList.add("no-qv");
     if (!c.hover) box.classList.add("no-hv");
     box.innerHTML = '<div class="wl-rc-hd"><h2>' + esc(c.title) + '</h2><div class="wl-rc-ar" hidden>' +
       '<button type="button" data-rc="-1" aria-label="Previous pieces">' + CARET + '15 6l-6 6 6 6"/></svg></button>' +

@@ -1,3 +1,14 @@
+/* SPACING AND ALIGNMENT RULES (one system for the whole app; npm run check:css enforces them)
+   Spacing: only 4, 8, 12, 16, 20, 24, 32, 40, 48, 64 (--pvb-space-*). Radius: 8 (sm), 12, 20 (lg), pill. Font sizes: --pvb-fs-* only.
+   Heights: pill 44 (36 small), round icon button 36 (44 tap area), input 44, chip 32.
+   Card: padding 16, image to text 12, row gap 8, footer divider with 12 above and below. Card grid gap 16 at 390, 24 at 1440.
+   Modal, sheet, drawer: padding 20 (24 desktop), header to content 16, field gap 16, label to input 8, helper 4.
+   Section gap 32 (48 desktop). Page title block to toolbar 24. Toolbar or bar: padding 12 16, gap 12. Icon and text gap in buttons 8. Badge offset 8.
+   Alignment: one left edge per container, centered flex rows, price column right-aligned, equal card internals across a grid row
+   (reserve the variant line, clamp titles to 2 lines), centered icon buttons, modal close centered on the heading's first line, tabular numbers.
+   Raw px in margin, padding, gap, border-radius, font-size and offsets is not allowed outside this file (0, 1px and 2px excepted).
+   Theme-card overrides scoped to .pvb-recs may use raw px with a theme comment. */
+
 /* PVB design tokens (Stitch). Tokens only: no rule here styles an element.
    Light is the default. Dark follows the OS, or class "dark" / data-theme="dark" on the page.
    Same file is bundled into the vote, results and wishlist pages.
@@ -6,7 +17,7 @@
 :root{
   --pvb-accent:#A5505A;--pvb-on-accent:#FFFFFF;--pvb-accent-hover:#8E434C;--pvb-accent-pressed:#79373F;
   --pvb-accent-tint:#F9E1E1;--pvb-on-accent-tint:#62222D;
-  --pvb-bg:#FEFBF6;--pvb-surface:#FAFAFA;--pvb-surface-low:#F6F6F6;--pvb-surface-high:#FFFFFF;
+  --pvb-bg:#FEFBF6;--pvb-truffle:#82736C;--pvb-surface:#FAFAFA;--pvb-surface-low:#F6F6F6;--pvb-surface-high:#FFFFFF;
   --pvb-text:#3F3D3E;--pvb-text-2:#5A5758;--pvb-text-muted:#767374;--pvb-divider:#E8E8E8;
   --pvb-border-strong:#BBBBBB;--pvb-brand-pink:#F9D2D2;--pvb-sale:#CC3A00;--pvb-sale-price:#A85A60;
   --pvb-love:#1F6B4E;--pvb-love-tint:#E3F2EC;--pvb-love-on-tint:#134733;

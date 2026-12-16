@@ -32,7 +32,9 @@ const PRODUCTS = { "moon-twin-bed": MOON, "pero-table": PERO, "tristine-sofa": S
 const card = (p, v, n, o) => ({ v: String(v.id), h: p.handle, t: p.title, vt: v.title === "Default Title" ? "" : v.title, i: (v.featured_image && v.featured_image.src) || p.featured_image, p: v.price, c: v.compare_at_price, a: v.available, n, o, f: String(p.variants[0].id) });
 const CARDS = [card(MOON, MOON.variants[0], 2, ["Color"]), card(PERO, PERO.variants[0], 1, ["Title"]), card(SOFA, SOFA.variants[0], 2, ["Color", "Size"])];
 const it = (v, p) => ({ variantId: String(v.id), productId: String(p.id), handle: p.handle });
+let SFY = false;
 const LISTS = () => [
+  ...(SFY ? [{ id: "saved-for-you", name: "Saved for You", sys: true, items: [{ ...it(PERO.variants[0], PERO), saveType: "smart" }] }] : []),
   { id: "default", name: "My Wishlist", items: [it(MOON.variants[0], MOON), it(PERO.variants[0], PERO), it(SOFA.variants[0], SOFA)] },
   { id: "wl_bed", name: "Bedroom with a very long list name here", items: [] },
 ];
@@ -248,6 +250,7 @@ async function recsRow(attrs, recs) {
     ok((await own.page.locator(".wl-rc-hd h2").textContent()) === "More To Love", "recs own: title from the embed");
     ok((await own.page.locator(".wl-rc-c:not(.wl-rc-sk)").count()) === 4, "recs own: max pieces setting");
     ok(!own.calls.some((c) => c.path === "recs-section"), "recs own: no section request when blank");
+    ok((await own.page.locator(".wl-rc.no-qv").count()) === 1, "recs: Quick View is always off in the row");
     ok((await own.page.locator(".wl-rc-h").first().getAttribute("aria-label")).startsWith("Save "), "recs own: heart labelled");
     await own.page.screenshot({ path: join(SHOTS, "t86-recs-own-d.png"), fullPage: true });
   } catch (e) { ok(false, "recs own: " + String(e.message).split("\n")[0]); }
@@ -266,6 +269,33 @@ async function recsRow(attrs, recs) {
   await m.page.locator(".wl-rc").scrollIntoViewIfNeeded();
   await m.page.screenshot({ path: join(SHOTS, "t86-recs-own-m.png") });
   await m.ctx.close();
+}
+
+// T87: Saved for You badge, My Second Opinions pill without a dropdown, no Select mode
+{
+  SFY = true;
+  const { ctx, page } = await open(browser, { url: "/apps/board/wishlist?list=saved-for-you" });
+  try {
+    await page.waitForSelector(".wl-add", { timeout: 8000 });
+    ok((await page.locator(".wl-sfy").count()) === 1, "Saved for You piece carries the sparkle badge");
+    await page.locator(".wl-sfy").hover();
+    await page.waitForTimeout(100);
+    ok((await page.locator(".wl-svt").evaluate((e) => getComputedStyle(e).opacity)) === "1" && (await page.locator(".wl-svt").textContent()) === "Saved for you", "badge tooltip says Saved for you");
+    const b = await page.locator(".wl-sfy").boundingBox();
+    const i = await page.locator(".pvb-wl-img").first().boundingBox();
+    ok(b.x - i.x <= 10 && b.y - i.y <= 10, "badge at the top-left of the image");
+    ok((await page.locator("[data-pickmode]").count()) === 0, "no Select button on a list page");
+  } catch (e) { ok(false, "saved for you badge: " + String(e.message).split("\n")[0]); }
+  await ctx.close();
+  SFY = false;
+  const d = await open(browser);
+  try {
+    await d.page.waitForSelector(".wl-add", { timeout: 8000 });
+    const sop = d.page.locator(".wl-sop").first();
+    ok((await sop.locator("svg path").getAttribute("d")).startsWith("M9 6"), "My Second Opinions pill has a right chevron");
+    ok((await d.page.locator(".wl-sop ~ ul, .wl-sop + .wl-mm").count()) === 0, "pill has no dropdown");
+  } catch (e) { ok(false, "pill: " + String(e.message).split("\n")[0]); }
+  await d.ctx.close();
 }
 
 await browser.close();

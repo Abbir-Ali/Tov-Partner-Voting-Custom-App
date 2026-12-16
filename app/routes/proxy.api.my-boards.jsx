@@ -76,11 +76,13 @@ export const loader = async ({ request }) => {
 
     // Page refresh after a new share: same owner-only data as the My Boards page
     const extended = url.searchParams.get("extended") === "1";
+    // The drawer's My Second Opinions pill: first-name vote status per partner
+    const withVotes = url.searchParams.get("votes") === "1";
 
     let boards;
     try {
       const admin = await getAdminClient(shop);
-      ({ boards } = await listCustomerBoards({ admin, customerId, pathPrefix, limit, extended, shop }));
+      ({ boards } = await listCustomerBoards({ admin, customerId, pathPrefix, limit, extended, shop, withVotes }));
     } catch (err) {
       log.error("my-boards.list_failed", { shop, code: err.code || "unknown" });
       return json({ ok: false, error: "server_error", code: "SERVER" }, 500);
