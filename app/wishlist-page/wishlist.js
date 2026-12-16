@@ -400,7 +400,7 @@ import { wlCard, wlViewShell } from "../shared/skeleton.js";
         }).join("") + "</ul></div></div>" +
         '<label class="wl-sw"><input class="wl-s" type="checkbox" role="switch" data-stock' + (stockOnly ? " checked" : "") + ">In Stock Only</label>" +
         '<span class="pvb-wl-muted" data-total>' + pieces(list.items.length) + "</span>" +
-        '<button class="pvb-wl-btn" data-all>Add All to Cart</button></div>' +
+        (sys ? "" : '<button class="pvb-wl-btn pvb-wl-ghost" data-pickmode aria-pressed="false">Select</button>') + '<button class="pvb-wl-btn" data-all>Add All to Cart</button></div>' +
         (sys ? '<p class="pvb-wl-muted">Pieces you viewed a few times. Move one into a list to keep it.</p>' : '<div class="wl-ban"><span class="wl-heart">' + ic("h") + "</span><div><h2>Get a Second Opinion</h2>" +
         "<p>Share a private link so they can vote Love, Maybe or Pass. No account needed. <button class=\"wl-how\" data-pvb-how>How It Works</button></p></div>" + opinion + "</div>") +
         '<div class="pvb-wl-grid">' + list.items.map(function (it, i) {
@@ -679,6 +679,8 @@ import { wlCard, wlViewShell } from "../shared/skeleton.js";
     } else if (t.hasAttribute("data-so0")) {
       var tl = list && !list.sys ? list : lists.filter(function (l) { return !l.sys; })[0];
       if (tl) use(share, function (S) { S.opinion(tl); });
+    } else if (t.hasAttribute("data-pickmode") && list) {
+      use(share, function (S) { S.pick(list); });
     } else if (t.hasAttribute("data-share") && list) {
       var how = t.getAttribute("data-share");
       use(share, function (S) { S[how](list); });
@@ -721,7 +723,7 @@ import { wlCard, wlViewShell } from "../shared/skeleton.js";
     root.addEventListener(ev, function (e) {
       var t = e.target.closest ? e.target : root;
       if (t.closest("[data-select], a[data-view], [data-rename], [data-new]")) extra().catch(function () {});
-      if (t.closest("[data-share], [data-delete], [data-all]")) share().catch(function () {});
+      if (t.closest("[data-share], [data-delete], [data-all], [data-pickmode]")) share().catch(function () {});
     }, { passive: true });
   });
 

@@ -148,3 +148,14 @@ Reason: shared variant swap (`swapVariant`), piece view quantity/chip/swatch sav
 | wishlist-extra.js | 23,000 | 23,800 | 23,735 |
 
 Reason: drawer image srcset and skeleton (`pvb.sized`, `pvb.imgSet` in core), card and gallery srcset, rail snap, row hook. The recs chunk includes its CSS.
+
+## T84 Share sheet: two steps, Select mode
+
+| Bundle | Old | New limit | Built |
+|---|---|---|---|
+| pvb-share.js (after T83 = 28,313) | 28,400 | 28,400 | 25,572 |
+| wishlist-share.js (Select mode + its CSS) | 4,900 | 7,600 | 7,550 |
+| wishlist JS | 27,500 | 27,700 | 27,668 |
+| wishlist JS+CSS | 47,300 | 47,500 | 47,477 |
+
+pvb-share.js shrank by 2,741 B: one send screen replaces the send, links and sent screens. pvb-board.css lost 51 dead share rules (65,182 → 64,014 B incl. the new step rules). The share chunk grew for Select mode (checkboxes, bar, CSS); the wishlist page grew by the Select button and its click branch.

@@ -186,6 +186,7 @@ export const action = async ({ request }) => {
     shareUrl:   buildVoterUrl({ shop, pathPrefix, voterToken: shareToken }), // First voter's link for backward compat
     resultsUrl: buildOwnerResultsUrl({ shop, pathPrefix, shareToken, ownerToken }),
     expiresAt:  board.expiresAt,
+    notify:     settings.notificationsEnabled !== false,
     links,
     skipped, // Pieces left out (excluded, sold out, gone); empty when all were shared
   };
