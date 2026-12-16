@@ -135,3 +135,16 @@ Reason: picker create/delete, exclude-tag checks (client list from `/apps/board/
 | wishlist-extra.js | 22,000 | 23,000 | 22,998 |
 
 Reason: shared variant swap (`swapVariant`), piece view quantity/chip/swatch save, guest exclusion filter.
+
+## T86 Piece view recommendations (limits raised to the smallest fit)
+
+| Bundle | Old | New | Built |
+|---|---|---|---|
+| wishlist-recs.js (new lazy chunk, piece view only) | none | 10,500 | 10,491 |
+| pvb-core.js | 11,300 | 11,500 | 11,461 |
+| pvb-panel.js | 8,750 | 9,100 | 9,081 |
+| wishlist JS | 27,300 | 27,500 | 27,477 |
+| wishlist JS+CSS | 47,100 | 47,300 | 47,286 |
+| wishlist-extra.js | 23,000 | 23,800 | 23,735 |
+
+Reason: drawer image srcset and skeleton (`pvb.sized`, `pvb.imgSet` in core), card and gallery srcset, rail snap, row hook. The recs chunk includes its CSS.

@@ -57,6 +57,9 @@ register(({ analytics, init, settings }) => {
     pvb_second_opinion_howitworks_open: "second_opinion_howitworks_open",
     pvb_second_opinion_moment_prompt_shown: "second_opinion_moment_prompt_shown",
     pvb_second_opinion_moment_prompt_click: "second_opinion_moment_prompt_click",
+    pvb_rec_shown: "rec_shown",
+    pvb_rec_click: "rec_click",
+    pvb_rec_save: "rec_save",
   };
 
   for (const [customEvent, eventType] of Object.entries(eventMap)) {
@@ -66,6 +69,7 @@ register(({ analytics, init, settings }) => {
 
       if (data.boardId) payload.boardId = data.boardId;
       if (data.channel) payload.meta = { channel: data.channel };
+      if (Number.isInteger(data.count)) payload.meta = { ...payload.meta, count: data.count };
       // Smart Save: source and product only
       if (data.source || data.productId) {
         payload.meta = { ...payload.meta, source: data.source, productId: data.productId ? String(data.productId) : undefined };

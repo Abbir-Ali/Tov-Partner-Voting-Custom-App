@@ -64,7 +64,7 @@ import CSS from "./wishlist-extra.css";
             var t = sel.slice();
             t[idx] = val;
             var iv = bySel(p, t) || p.variants.filter(function (v) { return optsOf(v)[idx] === val; })[0];
-            var u = W.imgUrl(p, iv);
+            var u = W.imgUrl(p, iv, 200);
             pic = u ? '<img src="' + esc(u) + '" alt="">' : "";
           }
           return '<button type="button" class="pvb-wx-p' + (na ? " is-na" : "") + '" data-o="' + idx + '" data-v="' + esc(val) +
@@ -241,7 +241,7 @@ import CSS from "./wishlist-extra.css";
 
   // ---------- View C: in-page product view ----------
 
-  var onLists;
+  var onLists, onFit;
 
   function view(list, handle) {
     var root = W.root;
@@ -278,11 +278,12 @@ import CSS from "./wishlist-extra.css";
       root.innerHTML = '<div class="wl-bar"><button class="wl-back" data-back-c>&lsaquo; Back to ' + esc(list.name) + "</button></div>" +
         '<div class="pvb-wc"><div class="pvb-wc-md"><div class="pvb-wc-m"><div class="pvb-wc-gal" tabindex="0" aria-label="Images">' +
         imgs.map(function (src, i) {
-          return '<img src="' + esc(W.imgUrl({ featured_image: src }, null)) + '" alt="' + esc(p.title) + " " + (i + 1) + '" loading="lazy">';
+          var fi = { featured_image: src };
+          return '<img src="' + esc(W.imgUrl(fi, null, 800)) + '" srcset="' + esc(W.imgSet(fi, null, [500, 800, 1200])) + '" sizes="(min-width:750px) 45vw, 100vw" alt="' + esc(p.title) + " " + (i + 1) + '"' + (i ? ' loading="lazy"' : "") + ">";
         }).join("") + "</div>" + (imgs.length > 1 ? arrows : "") + "</div>" +
         (imgs.length > 1 ? '<div class="pvb-wc-th">' + imgs.map(function (src, i) {
           return '<button type="button" data-img="' + i + '" aria-label="Image ' + (i + 1) + '" aria-current="' + (i === 0) + '"><img src="' +
-            esc(W.imgUrl({ featured_image: src }, null)) + '" alt=""></button>';
+            esc(W.imgUrl({ featured_image: src }, null, 160)) + '" alt=""></button>';
         }).join("") + "</div>" : "") + "</div>" +
         '<div class="pvb-wc-i"><h1>' + esc(p.title) + '</h1><p class="pvb-wx-pr" data-price>' + priceHtml(v) + "</p>" +
         (p.variants.length > 1 ? "<div data-pills></div>" : "") +
@@ -294,6 +295,26 @@ import CSS from "./wishlist-extra.css";
       var gal = root.querySelector(".pvb-wc-gal");
       var th = root.querySelector(".pvb-wc-th") || document.createElement("div");
       var cart = root.querySelector("[data-cart]");
+      // Distance from one thumbnail to the next (size + gap)
+      function railStep() {
+        var bs = th.querySelectorAll("button");
+        if (bs.length < 2) return 0;
+        var col = getComputedStyle(th).flexDirection === "column";
+        return col ? bs[1].offsetTop - bs[0].offsetTop : bs[1].offsetLeft - bs[0].offsetLeft;
+      }
+      // Size the rail to a whole number of thumbnails, so no half thumbnail shows at either end
+      function fit() {
+        var st = railStep();
+        if (!st) return;
+        var col = getComputedStyle(th).flexDirection === "column";
+        th.style.height = th.style.width = "";
+        var mn = root.querySelector(".pvb-wc-m");
+        var room = (col ? mn.clientHeight : mn.clientWidth) - 6 + 8;
+        var n = Math.max(1, Math.floor(room / st));
+        if (n >= imgs.length) return;
+        th.style[col ? "height" : "width"] = n * st - 8 + 6 + "px";
+        th.style.alignSelf = "start";
+      }
       function mark(i) {
         cur = i;
         root.querySelectorAll("[data-img]").forEach(function (b) {
@@ -301,12 +322,14 @@ import CSS from "./wishlist-extra.css";
           b.setAttribute("aria-current", String(on));
           if (on) {
             // Rail is vertical on wide screens, a row on phones
-            // Centre the selected thumbnail so it shows whole, border included (clamped at both ends)
-            var col = getComputedStyle(th).flexDirection === "column";
-            var r = b.getBoundingClientRect();
-            var t = th.getBoundingClientRect();
-            th.scrollTo(col ? { top: Math.max(0, th.scrollTop + r.top - t.top - (th.clientHeight - r.height) / 2), behavior: "smooth" }
-              : { left: Math.max(0, th.scrollLeft + r.left - t.left - (th.clientWidth - r.width) / 2), behavior: "smooth" });
+            // The rail moves in whole thumbnails: show a window that starts on one (see fit)
+            var st = railStep();
+            if (st) {
+              var col = getComputedStyle(th).flexDirection === "column";
+              var win = Math.max(1, Math.round(((col ? th.clientHeight : th.clientWidth) - 6 + 8) / st));
+              var first = Math.max(0, Math.min(imgs.length - win, i - Math.floor(win / 2)));
+              th.scrollTo(col ? { top: first * st, behavior: "smooth" } : { left: first * st, behavior: "smooth" });
+            }
           }
         });
         root.querySelectorAll("[data-d]").forEach(function (a) { a.disabled = i + +a.getAttribute("data-d") < 0 || i + +a.getAttribute("data-d") >= imgs.length; });
@@ -316,6 +339,11 @@ import CSS from "./wishlist-extra.css";
         gal.scrollTo({ left: i * gal.clientWidth, behavior: now ? "auto" : "smooth" });
         mark(i);
       }
+      // Re-fit whenever the main image changes size (it loads late, or the window resizes)
+      if (onFit) onFit.disconnect();
+      onFit = new ResizeObserver(function () { fit(); mark(cur); });
+      onFit.observe(root.querySelector(".pvb-wc-m"));
+      fit();
       mark(0);
       // Swipe / drag scrolls the gallery; keep the thumbnails in step
       var tick;
@@ -393,6 +421,8 @@ import CSS from "./wishlist-extra.css";
         }
       });
       root.querySelector("[data-back-c]").addEventListener("click", function () { history.back(); });
+      // Recommended pieces (own chunk, only on the piece view)
+      W.recs().then(function (R) { R.show(root, p); }, function () { /* optional */ });
     });
   }
 

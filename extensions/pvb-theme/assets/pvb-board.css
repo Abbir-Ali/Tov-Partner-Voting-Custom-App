@@ -2016,3 +2016,5 @@
 @media (prefers-reduced-motion:reduce){.pvb-so-overlay,.pvb-so-box,.pvb-so-mo{transition:none}}
 .pvb-share-how{display:block;margin:0 0 12px auto;padding:0;border:0;background:none;color:#A5505A;font:700 13px/1.4 Montserrat,Helvetica,Arial,sans-serif;text-decoration:underline;cursor:pointer}
 .pvb-so-row .pvb-ui-btn{text-transform:uppercase;font-family:Montserrat,Helvetica,Arial,sans-serif;font-weight:700;letter-spacing:.045em;white-space:nowrap}
+.pvb-item-image-wrap.is-ld{background:var(--pvb-surface-low) linear-gradient(90deg,var(--pvb-surface-low) 0%,var(--pvb-surface) 50%,var(--pvb-surface-low) 100%) 0 0/200% 100%;animation:pvb-sk 1.4s ease-in-out infinite}.pvb-item-image-wrap.is-ld .pvb-item-image{opacity:0}.pvb-item-image{transition:transform .2s,opacity .2s}
+@media (prefers-reduced-motion:reduce){.pvb-item-image-wrap.is-ld{animation:none}}

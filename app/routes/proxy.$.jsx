@@ -38,6 +38,7 @@ import { wlShell, mbShell } from "../shared/skeleton.js";
 import { WISHLIST_JS, WISHLIST_CSS } from "../wishlist-page/dist/wishlist-assets.server.js";
 import { WISHLIST_EXTRA_JS, WISHLIST_EXTRA_VERSION } from "../wishlist-page/dist/wishlist-extra-assets.server.js";
 import { WISHLIST_SHARE_JS, WISHLIST_SHARE_VERSION } from "../wishlist-page/dist/wishlist-share-assets.server.js";
+import { WISHLIST_RECS_JS, WISHLIST_RECS_VERSION } from "../wishlist-page/dist/wishlist-recs-assets.server.js";
 import { MYBOARDS_JS, MYBOARDS_CSS } from "../my-boards-page/dist/myboards-assets.server.js";
 import { getWishlist } from "../models/wishlist.server.js";
 import { SAVED_FOR_YOU_ID } from "../lib/validation.shared.js";
@@ -62,6 +63,7 @@ const NO_STORE = { "Cache-Control": "no-store" };
 const LAZY_CHUNKS = {
   "wishlist/extra.js": { js: WISHLIST_EXTRA_JS, version: WISHLIST_EXTRA_VERSION },
   "wishlist/share.js": { js: WISHLIST_SHARE_JS, version: WISHLIST_SHARE_VERSION },
+  "wishlist/recs.js": { js: WISHLIST_RECS_JS, version: WISHLIST_RECS_VERSION },
 };
 
 /**
@@ -514,7 +516,7 @@ async function buildWishlistPage({ url, admin, shopName, maxLists, browse, exclu
     }
   }
 
-  const dataBase64 = encodeDataAsBase64({ loggedIn: !!customerId, shopName, lists, cards, img, so, maxLists, browse, extraV: WISHLIST_EXTRA_VERSION, shareV: WISHLIST_SHARE_VERSION });
+  const dataBase64 = encodeDataAsBase64({ loggedIn: !!customerId, shopName, lists, cards, img, so, maxLists, browse, extraV: WISHLIST_EXTRA_VERSION, shareV: WISHLIST_SHARE_VERSION, recsV: WISHLIST_RECS_VERSION });
 
   return `<meta name="robots" content="noindex,nofollow">
 {% raw %}<style>${WISHLIST_CSS}</style>{% endraw %}

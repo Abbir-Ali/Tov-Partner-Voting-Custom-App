@@ -226,9 +226,10 @@
         var href = item.handle ? pvb.escapeHtml(root + 'products/' + encodeURIComponent(item.handle) + '?variant=' + encodeURIComponent(item.variantId)) : '';
 
         li.innerHTML =
-          '<div class="pvb-item-image-wrap">' +
+          '<div class="pvb-item-image-wrap is-ld">' +
             (href ? '<a class="pvb-item-link" href="' + href + '" tabindex="-1" aria-hidden="true">' : '') +
-            '<img class="pvb-item-image" src="' + pvb.escapeHtml(pvb.safeImageUrl(imgUrl)) + '" alt="" loading="lazy">' +
+            // Sized for a ~200px tile (not the original file); the first four load at once
+            '<img class="pvb-item-image" src="' + pvb.escapeHtml(pvb.sized(pvb.safeImageUrl(imgUrl), 400)) + '" srcset="' + pvb.escapeHtml(pvb.imgSet(pvb.safeImageUrl(imgUrl), [200, 400, 600])) + '" sizes="(min-width:750px) 200px, 45vw" alt=""' + (fragment.children.length < 4 ? '' : ' loading="lazy"') + '>' +
             (href ? '</a>' : '') +
             '<button type="button" class="pvb-item-heart" data-variant-id="' + pvb.escapeHtml(item.variantId) + '" data-title="' + pvb.escapeHtml(product.title) + '" title="Remove" aria-label="Remove ' + pvb.escapeHtml(product.title) + '">' +
               '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>' +
@@ -241,6 +242,11 @@
               : '') +
             '<p class="pvb-item-price">' + pvb.formatMoney(variant.price, moneyFormat) + '</p>' +
           '</div>';
+
+        // The tile shimmers (same skeleton as the page) until its image has arrived
+        var im = li.querySelector('img');
+        var unshimmer = function () { im.parentNode.closest('.pvb-item-image-wrap').classList.remove('is-ld'); };
+        if (im.complete) unshimmer(); else { im.addEventListener('load', unshimmer); im.addEventListener('error', unshimmer); }
 
         fragment.appendChild(li);
       });

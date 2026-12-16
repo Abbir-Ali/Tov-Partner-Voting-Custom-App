@@ -93,7 +93,7 @@
       var t = wrap.querySelector('.pvb-pk-s');
       var name = v.title && v.title !== 'Default Title' ? v.title + ' \u00B7 ' : '';
       t.textContent = name + pvb.formatMoney(v.price, mf);
-      if (src) wrap.querySelector('.pvb-pk-img').innerHTML = '<img alt="" src="' + esc(pvb.safeImageUrl(src)) + '">';
+      if (src) wrap.querySelector('.pvb-pk-img').innerHTML = '<img alt="" src="' + esc(pvb.sized(pvb.safeImageUrl(src), 160)) + '">';
       });
     }
     fill();

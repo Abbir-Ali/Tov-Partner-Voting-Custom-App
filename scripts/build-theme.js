@@ -32,12 +32,12 @@ const out = join(root, 'extensions', 'pvb-theme', 'assets');
 
 const bundles = [
   // Core is loaded externally by both blocks (save-to-board, board-drawer)
-  { entry: 'entry-core.js', output: 'pvb-core.js', limit: 11300 },
+  { entry: 'entry-core.js', output: 'pvb-core.js', limit: 11500 },
   // Server module: queue, overlay, merge. Loaded only for logged-in customers.
   { entry: 'entry-server.js', output: 'pvb-server.js', limit: 8700 },
   { entry: 'entry-button.js', output: 'pvb-button.js', limit: 8100 },
   { entry: 'entry-pill.js', output: 'pvb-drawer.js', limit: 2100 },
-  { entry: 'entry-panel.js', output: 'pvb-panel.js', limit: 8750 },
+  { entry: 'entry-panel.js', output: 'pvb-panel.js', limit: 9100 },
   { entry: 'entry-share.js', output: 'pvb-share.js', limit: 28400, warn: 25000 },
   // Collection-page hearts
   { entry: 'entry-plp.js', output: 'pvb-plp.js', limit: 6050 },

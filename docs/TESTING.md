@@ -1700,3 +1700,18 @@ Manual on the dev store (abbirali113, undo every change):
 3. Piece view on Noor 5-Piece (Baby Blue): selected thumbnail fully visible with its border.
 4. How It Works sheet: button is uppercase, one line, full width.
 5. Guest, with a saved piece that has the exclude tag: it is hidden on the wishlist page. Public list containing an excluded piece: the card is removed after the page loads.
+
+## T86 You might also like (piece view)
+
+Automated: `node scripts/wishlist-ui-check.mjs` (recs: theme cards capped at 8 with saved, sold out, excluded and current pieces left out; default theme section requested; a saved piece fades out of the row; own cards with title/max from the embed; blank section means no section request; off means nothing fetched; fewer than 2 hides the row; mobile has no arrows) and the rail check (only whole thumbnails visible at image 1, 5 and 8). Screenshots `.kiro/handoff/screens/t86-recs-*.png`.
+
+Settings (Theme editor > App embeds > Wishlist > You might also like): Show, Title, Max pieces, Recommendation type, Image ratio, Color swatches, Quick View, Second image on hover, Theme section for cards. The row reads them from the embed's data attributes (no request).
+
+Events: `rec_shown` (count), `rec_click`, `rec_save` (productId).
+
+Manual on the dev store (abbirali113; undo every save):
+1. Open Moon Twin Bed in the piece view. Expected: the row shows TOV cards (swatches, sale badge, Quick View, card heart), none already in a list, at most 8. Save one with its heart: it fades out, the drawer count is +1. Remove it again.
+2. Theme editor, Wishlist embed: change Title, Max pieces, Image ratio, turn Swatches off. Expected: the preview row follows. Blank Theme section for cards: the app's own cards. Turn Show off: no row, no request to /recommendations.
+3. Phone width: the row swipes, the next card peeks, no arrows. Desktop: arrows appear only when there is more to scroll.
+4. Wishlist drawer: images load at tile size (Network tab: `width=200/400/600` in the image URLs, no original files) and tiles shimmer while loading.
+5. Moon Twin Bed, pick Rose: the thumbnail rail never shows half a thumbnail at the top or bottom.
