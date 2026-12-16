@@ -139,11 +139,11 @@ input.wl-s{appearance:none;-webkit-appearance:none;position:relative;flex:none;w
 .wl-sa{display:flex;align-items:center}.wl-sa i{display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:28px;height:28px;margin-left:-8px;border:2px solid #fff;border-radius:50%;font-style:normal;font-size:12px;font-weight:700;color:#fff}.wl-sa i:first-child{margin-left:0}
 .wl-a0{background:#fff;border:1px dashed var(--a)!important;color:var(--a)!important;font-size:16px!important}.wl-a1{background:#F9D2D2}.wl-a2{background:var(--a)}.wl-a3{background:#9A7B8A}.wl-a4{background:#EDE3E6;color:#6B5A63!important;font-size:11px!important}
 .wl-st{display:flex;flex-direction:column;gap:1px;line-height:1.2}.wl-st b{font-size:12px;font-weight:500;letter-spacing:.02em}.wl-st small{display:flex;align-items:center;gap:4px;font-size:11px;font-weight:400;color:var(--t)}.wl-st small svg{width:12px;height:12px}
-.wl-dot{width:6px;height:6px;border-radius:50%;background:var(--a)}.wl-sc{flex:none;width:16px;height:16px;color:var(--t)}
+.wl-dot{width:6px;height:6px;border-radius:50%;background:var(--a)}.wl-sc{flex:none;width:12px;height:12px;color:inherit}
 @media (max-width:749px){.wl-acts .wl-sop{padding:0 10px 0 6px;gap:8px}.wl-st b{font-size:11px}.wl-sa i{width:24px;height:24px;font-size:11px}}
 .wl-qty{overflow:hidden}.wl-qty button:focus-visible{outline:2px solid var(--a);outline-offset:-2px}
 .wl-sl{display:flex;align-items:center;gap:8px;min-width:0}.wl-sv{flex:none;font-size:12px;color:var(--t)}
-.wl-lchip{display:inline-flex;align-items:center;gap:4px;min-width:0;max-width:100%;min-height:28px;padding:0 10px;border:0;border-radius:999px;background:#F9E4E4;color:#7A2230;font-family:inherit;font-weight:600;font-size:12px;cursor:pointer}.wl-lchip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wl-lchip svg{flex:none;width:12px;height:12px}.wl-lchip:hover{background:#F4D2D4}
+.wl-lchip{display:inline-flex;align-items:center;gap:4px;min-width:0;max-width:100%;min-height:32px;padding:0 12px;border:0;border-radius:999px;background:#F9E4E4;color:#7A2230;font-family:inherit;font-weight:600;font-size:12px;cursor:pointer}.wl-lchip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wl-lchip svg{flex:none;width:12px;height:12px}.wl-lchip:hover{background:#F4D2D4}
 .wl-na{display:block;margin-top:2px;font-size:12px;color:var(--sl)}
 .wl-lm+.wl-lm{color:var(--t)}
 .wl-ia{display:none}

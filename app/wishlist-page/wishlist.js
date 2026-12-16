@@ -21,7 +21,7 @@ import { wlCard, wlViewShell } from "../shared/skeleton.js";
   }
 
   // Header pill with live Second Opinion status (owner only). No data: plain link.
-  var CHEV = '<svg class="wl-sc" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
+  var CHEV = '<svg class="wl-sc" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5h6L6 8z" fill="currentColor" stroke="none"/></svg>';
   function soPill() {
     var plain = '<a class="wl-mb" href="' + shopRoot + 'apps/board/my-boards">My Second Opinions</a>';
     if (!loggedIn || !data.so) return plain;
@@ -45,6 +45,12 @@ import { wlCard, wlViewShell } from "../shared/skeleton.js";
   var shopRoot = (window.Shopify && window.Shopify.routes && window.Shopify.routes.root) || "/";
   var loggedIn = !!data.loggedIn;
   var lists = loggedIn ? data.lists || [] : [guestList()];
+  // Guests: pieces with the exclude tag are hidden once the theme's handle list is in
+  var pvX = window.__pvb;
+  if (!loggedIn && pvX && pvX.exReady) pvX.exReady.then(function () {
+    var g = guestList();
+    if (g.items.length !== lists[0].items.length) { lists = [g]; render(); }
+  });
   // Variants confirmed via Select Variant this visit; scroll of View B before View C
   var CHOSEN_KEY = "pvb:wl-chosen";
   var chosen = {};
@@ -79,7 +85,8 @@ import { wlCard, wlViewShell } from "../shared/skeleton.js";
       var b = JSON.parse(localStorage.getItem(GUEST_KEY) || "{}");
       if (b && Array.isArray(b.items)) {
         items = b.items.filter(function (it) {
-          return it && typeof it === "object" && /^\d+$/.test(String(it.variantId)) && /^[a-z0-9][a-z0-9-]*$/.test(String(it.handle || ""));
+          return it && typeof it === "object" && /^\d+$/.test(String(it.variantId)) && /^[a-z0-9][a-z0-9-]*$/.test(String(it.handle || "")) &&
+            !(window.__pvb && window.__pvb.isExcluded && window.__pvb.isExcluded(it.handle));
         });
       }
     } catch (e) { /* ignore */ }
@@ -630,7 +637,8 @@ import { wlCard, wlViewShell } from "../shared/skeleton.js";
       go(g.getAttribute("data-go") || null);
       return;
     }
-    var a = e.target.closest("a[data-view]");
+    // The card footer (chip, trash) never opens the piece view
+    var a = e.target.closest(".wl-foot") ? null : e.target.closest("a[data-view]");
     if (a && !e.metaKey && !e.ctrlKey) {
       e.preventDefault();
       go(currentListId(), a.closest(".pvb-wl-item").getAttribute("data-handle"));
@@ -759,7 +767,7 @@ import { wlCard, wlViewShell } from "../shared/skeleton.js";
     esc: esc, api: api, money: money, variantOf: variantOf, imgUrl: imgUrl, imgSrc: imgSrc,
     addToCart: addToCart, findList: findList, currentListId: currentListId, fillCard: fillCard,
     total: total, note: note, guestKey: GUEST_KEY, lists: function () { return lists; }, max: function () { return data.maxLists; },
-    pieces: pieces, share: share, go: go, extra: extra,
+    pieces: pieces, share: share, go: go, extra: extra, caret: CHEV,
     // Redraw whichever view is open (home or the list page)
     renderList: function (l) { if (currentListId()) renderList(l); else renderHome(); },
     // Remember a confirmed variant (key "listId:variantId") for this browser session

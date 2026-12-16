@@ -281,7 +281,7 @@
       form.addEventListener('change', function () { size(); setTimeout(size, 300); updateState(); verify(); if (checked[getVid()]) refresh(); });
     }
     window.addEventListener('popstate', function () { updateState(); verify(); });
-    window.addEventListener('pvb:removed', function () { updateState(); refresh(); });
+    ['pvb:removed', 'pvb:variant-changed'].forEach(function (n) { window.addEventListener(n, function () { updateState(); refresh(); }); });
     window.addEventListener('pvb:saved', function () { updateState(); refresh(); });
     window.addEventListener('pvb:lists-changed', function () { updateState(); refresh(); });
 

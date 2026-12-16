@@ -15,7 +15,14 @@ export const PUBLIC_LIST_JS = `(function () {
   var root = document.querySelector(".pvb-pl");
   if (!root) return;
   var shopRoot = (window.Shopify && window.Shopify.routes && window.Shopify.routes.root) || "/";
+  // Pieces with the exclude tag are hidden here too (same handle list the theme loads)
+  var pv = window.__pvb;
+  Promise.resolve(pv && pv.exReady).then(function () {
+    if (pv && pv.isExcluded) [].slice.call(root.querySelectorAll("[data-h]")).forEach(function (c) { if (pv.isExcluded(c.getAttribute("data-h"))) c.remove(); });
+    paginate();
+  });
   // 24 at a time: Showing X of N
+  function paginate() {
   var cards = [].slice.call(root.querySelectorAll(".pvb-wl-item"));
   if (cards.length > 24) {
     var shown = 24;
@@ -30,6 +37,7 @@ export const PUBLIC_LIST_JS = `(function () {
     };
     box.lastChild.addEventListener("click", function () { shown += 24; draw(); });
     draw();
+  }
   }
   document.title = root.getAttribute("data-title") + " | " + (root.getAttribute("data-shop") || "");
   root.addEventListener("click", function (e) {
@@ -100,7 +108,7 @@ function card(v) {
   const buy = v.availableForSale
     ? `<button class="pvb-wl-btn" data-add="${vid}">Add to Cart</button>`
     : `<button class="pvb-wl-btn" disabled>Out of Stock</button>`;
-  return `<div class="pvb-wl-item"><div class="pvb-wl-img">${img}</div>` +
+  return `<div class="pvb-wl-item" data-h="${esc(v.handle)}"><div class="pvb-wl-img">${img}</div>` +
     `<p class="pvb-wl-ptitle"><a href="${url}">${esc(v.productTitle)}</a></p>` +
     `<p class="pvb-wl-var">${esc(variant)}</p>` +
     `<p class="pvb-wl-price">${esc(money(v.price, v.currencyCode))}</p>` +

@@ -52,6 +52,7 @@ async function open(browser, { url = "/apps/board/wishlist?list=default", viewpo
   const ctx = await browser.newContext({ viewport });
   const page = await ctx.newPage();
   const calls = [];
+  page.on("pageerror", (e) => ok(false, "page error: " + e.message));
   await page.route("https://**/*", async (route) => {
     const req = route.request();
     const u = new URL(req.url());
@@ -152,6 +153,53 @@ for (const [tag, viewport, icons] of [["d", { width: 1440, height: 900 }, true],
     await page.screenshot({ path: join(SHOTS, `t85-wl-home-error-${tag}.png`) }).catch(() => {});
   }
   await ctx.close();
+}
+
+// Chip click, caret, piece view
+{
+  const { ctx, page } = await open(browser);
+  try {
+    await page.waitForSelector(".wl-add", { timeout: 8000 });
+    ok((await page.locator(".wl-smart").count()) === 0, "no Saved for you line under titles");
+    const chip = cardOf(page, "pero-table").locator(".wl-lchip");
+    ok((await chip.locator("svg path").getAttribute("d")).startsWith("M3 4.5"), "chip uses the down caret");
+    await chip.scrollIntoViewIfNeeded();
+    const bb = await chip.boundingBox();
+    await page.mouse.click(bb.x + 4, bb.y + bb.height / 2);
+    await page.waitForSelector(".wl-mm", { timeout: 3000 });
+    ok(!/item=/.test(page.url()), "chip edge click opens the menu, not the piece view");
+    await page.keyboard.press("Escape");
+    const tb = await cardOf(page, "pero-table").locator(".wl-rm").boundingBox();
+    await page.mouse.click(tb.x + 2, tb.y + tb.height / 2);
+    ok(!/item=/.test(page.url()), "trash edge click does not open the piece view");
+  } catch (e) { await page.screenshot({ path: join(SHOTS, "t85b-chip-error.png") }).catch(() => {}); ok(false, "chip click: " + String(e.message).split("\n")[0]); }
+  await ctx.close();
+  const v = await open(browser);
+  try {
+    const pg = v.page;
+    await pg.waitForSelector(".wl-add", { timeout: 8000 });
+    await cardOf(pg, "moon-twin-bed").locator(".pvb-wl-ptitle a").click();
+    await pg.waitForSelector(".pvb-wc [data-cart]", { timeout: 8000 });
+    await pg.waitForTimeout(600);
+    await pg.click('[data-img="0"]');
+    await pg.waitForTimeout(500);
+    ok(!(await pg.locator('[data-d="-1"]').isVisible()) && (await pg.locator('[data-d="1"]').isVisible()), "prev arrow hidden on the first image, next still shown");
+    const q = await pg.locator(".pvb-wc-q .wl-qty").boundingBox();
+    const c = await pg.locator("[data-cart]").boundingBox();
+    ok(q && c && q.x + q.width <= c.x + 1, "quantity stepper sits left of Add to Cart");
+    ok((await pg.locator(".pvb-wc-l .wl-sv").textContent()) === "Saved in" && (await pg.locator("[data-lists-c]").textContent()).trim() === "My Wishlist", "piece view chip: Saved in + list name");
+    const inRail = await pg.evaluate(() => { const t = document.querySelector(".pvb-wc-th"), b = t && t.querySelector('[aria-current="true"]'); if (!b) return null; const r = b.getBoundingClientRect(), tr = t.getBoundingClientRect(); return r.top >= tr.top - 0.5 && r.bottom <= tr.bottom + 0.5 && r.left >= tr.left - 0.5 && r.right <= tr.right + 0.5; });
+    ok(inRail !== false, "selected thumbnail is whole inside the rail");
+    await pg.locator('.pvb-wx-p, [data-pills] button', { hasText: /^Blue$/ }).first().click();
+    await pg.waitForTimeout(400);
+    ok(v.calls.some((x) => x.path === "item" && x.method === "PATCH" && String(x.body.newVariantId) === "1002"), "piece view color saves like Change color");
+    ok(/Color updated/.test(await pg.evaluate(() => (document.querySelector(".pvb-ts") || {}).textContent || "")), "toast says Color updated");
+    await pg.screenshot({ path: join(SHOTS, "t85b-piece-view.png"), fullPage: true });
+    await pg.click("[data-back-c]");
+    await pg.waitForSelector(".wl-add");
+    ok(/Blue/.test((await cardOf(pg, "moon-twin-bed").innerText())), "card agrees after going back");
+  } catch (e) { ok(false, "piece view: " + String(e.message).split("\n")[0]); await v.page.screenshot({ path: join(SHOTS, "t85b-piece-error.png"), fullPage: true }).catch(() => {}); }
+  await v.ctx.close();
 }
 
 await browser.close();

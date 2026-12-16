@@ -32,10 +32,10 @@ const out = join(root, 'extensions', 'pvb-theme', 'assets');
 
 const bundles = [
   // Core is loaded externally by both blocks (save-to-board, board-drawer)
-  { entry: 'entry-core.js', output: 'pvb-core.js', limit: 10850 },
+  { entry: 'entry-core.js', output: 'pvb-core.js', limit: 11300 },
   // Server module: queue, overlay, merge. Loaded only for logged-in customers.
-  { entry: 'entry-server.js', output: 'pvb-server.js', limit: 8200 },
-  { entry: 'entry-button.js', output: 'pvb-button.js', limit: 8050 },
+  { entry: 'entry-server.js', output: 'pvb-server.js', limit: 8700 },
+  { entry: 'entry-button.js', output: 'pvb-button.js', limit: 8100 },
   { entry: 'entry-pill.js', output: 'pvb-drawer.js', limit: 2100 },
   { entry: 'entry-panel.js', output: 'pvb-panel.js', limit: 8750 },
   { entry: 'entry-share.js', output: 'pvb-share.js', limit: 28400, warn: 25000 },
@@ -47,8 +47,8 @@ const bundles = [
   // Smart Save: lazy, product pages only, when on in Settings (H13)
   { entry: 'entry-smart.js', output: 'pvb-smart.js', limit: 2050 },
   // Second Opinion launch: header heart, New badge, intro triggers (eager) and its sheets (lazy)
-  { entry: 'entry-hearts.js', output: 'pvb-hearts.js', limit: 2850 },
-  { entry: 'entry-launch.js', output: 'pvb-launch.js', limit: 6600 },
+  { entry: 'entry-hearts.js', output: 'pvb-hearts.js', limit: 2900 },
+  { entry: 'entry-launch.js', output: 'pvb-launch.js', limit: 6700 },
   { entry: 'entry-launch-ui.js', output: 'pvb-launch-ui.js', limit: 6000 },
   // Lazy server-mode chunk: picker wiring, guest merge, share claim (H12c3b)
   { entry: 'entry-server-lazy.js', output: 'pvb-server-lazy.js', limit: 8750 }

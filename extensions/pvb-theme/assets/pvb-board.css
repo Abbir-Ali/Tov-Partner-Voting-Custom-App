@@ -2015,3 +2015,4 @@
 @media (max-width:749px){.pvb-so-mo{bottom:calc(192px + env(safe-area-inset-bottom));flex-wrap:wrap;width:calc(100vw - 32px)}}
 @media (prefers-reduced-motion:reduce){.pvb-so-overlay,.pvb-so-box,.pvb-so-mo{transition:none}}
 .pvb-share-how{display:block;margin:0 0 12px auto;padding:0;border:0;background:none;color:#A5505A;font:700 13px/1.4 Montserrat,Helvetica,Arial,sans-serif;text-decoration:underline;cursor:pointer}
+.pvb-so-row .pvb-ui-btn{text-transform:uppercase;font-family:Montserrat,Helvetica,Arial,sans-serif;font-weight:700;letter-spacing:.045em;white-space:nowrap}

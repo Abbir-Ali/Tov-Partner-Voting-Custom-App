@@ -32,10 +32,10 @@ const RESULTS_SIZE_LIMIT = 29500; // was 29400; raised for the next-step line (T
 
 const WISHLIST_PAGE_DIR = join(ROOT, "app", "wishlist-page");
 const WISHLIST_DIST_DIR = join(WISHLIST_PAGE_DIR, "dist");
-const WISHLIST_JS_LIMIT = 27200; // page JS budget (H12c2)
-const WISHLIST_SIZE_LIMIT = 47000; // JS + CSS
+const WISHLIST_JS_LIMIT = 27300; // page JS budget (H12c2)
+const WISHLIST_SIZE_LIMIT = 47100; // JS + CSS
 // Lazy chunk (Select Variant popup + product view), served from /apps/board/wishlist/extra.js
-const WISHLIST_EXTRA_LIMIT = 22000;
+const WISHLIST_EXTRA_LIMIT = 23000;
 // Lazy chunk (public lists + share sheet), served from /apps/board/wishlist/share.js
 const WISHLIST_SHARE_LIMIT = 4900;
 
