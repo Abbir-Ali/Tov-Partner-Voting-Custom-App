@@ -322,9 +322,10 @@ export default function GeneralSettings() {
             <div className="pvb-settings-help">
               <h3>Exclusions</h3>
               <p>
-                Products with this tag can be saved to the wishlist, but
-                can&apos;t be shared for voting. Gift cards are always excluded
-                from sharing.
+                Products with this tag can&apos;t be saved to a wishlist or shared
+                for a Second Opinion. The heart is hidden on their pages and
+                cards. Use it for products like protection plans. Pieces saved
+                before you added the tag are hidden, not deleted.
               </p>
             </div>
             <div className="pvb-settings-fields">

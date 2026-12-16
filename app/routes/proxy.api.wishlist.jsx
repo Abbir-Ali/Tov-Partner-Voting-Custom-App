@@ -1,6 +1,7 @@
 import { authenticate } from "../shopify.server.js";
 import { getAdminClient } from "../services/admin-token.server.js";
 import { getSettings } from "../models/settings.server.js";
+import { getExcluded } from "../services/excluded.server.js";
 import { getWishlist } from "../models/wishlist.server.js";
 import { withTiming } from "../lib/timing.server.js";
 
@@ -44,7 +45,7 @@ export const loader = async ({ request }) => {
     }
 
     // Get wishlist
-    const wishlist = await getWishlist(admin, customerGid);
+    const wishlist = await getWishlist(admin, customerGid, await getExcluded(admin, shop, settings));
 
     return json({ ok: true, data: wishlist });
   });

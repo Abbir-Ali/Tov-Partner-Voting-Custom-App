@@ -86,7 +86,7 @@
     function mount(card) {
       var handle = handleOf(card);
       card.setAttribute('data-pvb-plp', 'm');
-      if (!handle || card.querySelector('.pvb-plp-heart')) return;
+      if (!handle || pvb.isExcluded(handle) || card.querySelector('.pvb-plp-heart')) return;
       var host = card.querySelector(mountSel) || card;
       if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
       var btn = document.createElement('button');
@@ -203,7 +203,10 @@
       });
     }, { rootMargin: '200px' }) : null;
 
+    // Hearts wait until the excluded list is known
+    var exOk = false;
     function scan() {
+      if (!exOk) return;
       firstQueued = 0;
       var cards;
       // A bad merchant selector must not break the page
@@ -233,7 +236,7 @@
     ['pvb:saved', 'pvb:removed', 'pvb:merged', 'pvb:ready'].forEach(function (ev) {
       window.addEventListener(ev, paintAll);
     });
-    scan();
+    pvb.exReady.then(function () { exOk = true; scan(); });
   }
 
   function start() {

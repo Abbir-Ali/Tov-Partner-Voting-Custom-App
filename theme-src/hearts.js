@@ -23,6 +23,7 @@
       if (!mt.dataset.pvbDone && !mt.hasAttribute('data-pvb-fallback')) { mt.dataset.pvbDone = '1'; minis.push(mini(pvb, mt)); }
     }
     minis = minis.filter(function (m) { return document.contains(m.mount); });
+    pvb.exReady.then(function () { minis.forEach(function (m) { m.paint(); }); });
   }
 
   function mini(pvb, mount) {
@@ -64,6 +65,8 @@
     }
     function paint() {
       var v = vid(), it = item();
+      // Excluded product (tag, gift card): no heart
+      mount.style.display = pvb.isExcluded(it.handle) ? 'none' : 'flex';
       if (!v) return;
       var saved = pvb.hasItem(v);
       btn.setAttribute('aria-pressed', saved ? 'true' : 'false');

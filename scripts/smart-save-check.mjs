@@ -34,6 +34,8 @@ function fakeCore({ saved = [], full = false } = {}) {
   return {
     calls,
     items,
+    isExcluded: () => false,
+    exReady: Promise.resolve(),
     hasProduct: (pid) => items.some((i) => i.productId === String(pid)),
     addItem: (item) => {
       calls.add.push(item);
@@ -217,7 +219,7 @@ function runButton(smartAttr) {
     querySelector: (sel) => (sel === "[data-pvb-fallback]" ? mount : null),
   });
   const pvb = {
-    isLoggedIn: () => false, hasItem: () => false, getCount: () => 0, getMaxItems: () => 200,
+    isLoggedIn: () => false, hasItem: () => false, getCount: () => 0, getMaxItems: () => 200, isExcluded: () => false, exReady: Promise.resolve(),
     tapHeart: () => Promise.resolve({ ok: true }), dispatchEvent() {}, publishEvent() {},
     loadAsset: (k) => { loads.push(k); return new Promise(() => {}); },
   };
@@ -242,6 +244,7 @@ await test("disabled -> smart bundle not loaded", async () => {
 
 await test("enabled -> smart bundle loaded after idle", async () => {
   const loads = runButton("3");
+  await new Promise((r) => setTimeout(r, 10)); // hearts start after the excluded list resolves
   assert(loads.includes("smart"), "smart bundle not loaded while on");
 });
 

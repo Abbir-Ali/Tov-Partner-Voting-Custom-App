@@ -87,6 +87,7 @@
   function run(o) {
     var pvb = window.__pvb;
     if (!pvb || !o || !o.productId) return 'no_core';
+    if (pvb.isExcluded(o.handle)) return 'excluded';
     var pid = String(o.productId);
     var now = Date.now();
     if (countVisit(pid, now, o.debug) < o.threshold) return 'counted';

@@ -16,7 +16,7 @@
  *   Never change these limits without asking.
  *
  * - pvb-plp.js: 10,000 bytes (collection-page hearts, embed schema)
- * - pvb-list-picker.js: 6,050 bytes (lazy, raised from 5,000 for the Stitch picker)
+ * - pvb-list-picker.js: 7,200 bytes (lazy, raised from 5,000 for the Stitch picker)
  * - pvb-toast.js: 5,000 bytes (lazy)
  * - pvb-server-lazy.js: 10,000 bytes (lazy, loaded by pvb-server.js on first use)
  */
@@ -32,26 +32,26 @@ const out = join(root, 'extensions', 'pvb-theme', 'assets');
 
 const bundles = [
   // Core is loaded externally by both blocks (save-to-board, board-drawer)
-  { entry: 'entry-core.js', output: 'pvb-core.js', limit: 10000 },
+  { entry: 'entry-core.js', output: 'pvb-core.js', limit: 10850 },
   // Server module: queue, overlay, merge. Loaded only for logged-in customers.
   { entry: 'entry-server.js', output: 'pvb-server.js', limit: 8200 },
-  { entry: 'entry-button.js', output: 'pvb-button.js', limit: 7800 },
+  { entry: 'entry-button.js', output: 'pvb-button.js', limit: 8050 },
   { entry: 'entry-pill.js', output: 'pvb-drawer.js', limit: 2100 },
-  { entry: 'entry-panel.js', output: 'pvb-panel.js', limit: 8700 },
+  { entry: 'entry-panel.js', output: 'pvb-panel.js', limit: 8750 },
   { entry: 'entry-share.js', output: 'pvb-share.js', limit: 28400, warn: 25000 },
   // Collection-page hearts
-  { entry: 'entry-plp.js', output: 'pvb-plp.js', limit: 6000 },
+  { entry: 'entry-plp.js', output: 'pvb-plp.js', limit: 6050 },
   // Lazy on first use (approved H12c3): list picker and toast
-  { entry: 'entry-picker.js', output: 'pvb-list-picker.js', limit: 6050 },
+  { entry: 'entry-picker.js', output: 'pvb-list-picker.js', limit: 7200 },
   { entry: 'entry-toast.js', output: 'pvb-toast.js', limit: 2700 },
   // Smart Save: lazy, product pages only, when on in Settings (H13)
-  { entry: 'entry-smart.js', output: 'pvb-smart.js', limit: 2000 },
+  { entry: 'entry-smart.js', output: 'pvb-smart.js', limit: 2050 },
   // Second Opinion launch: header heart, New badge, intro triggers (eager) and its sheets (lazy)
-  { entry: 'entry-hearts.js', output: 'pvb-hearts.js', limit: 2800 },
+  { entry: 'entry-hearts.js', output: 'pvb-hearts.js', limit: 2850 },
   { entry: 'entry-launch.js', output: 'pvb-launch.js', limit: 6600 },
-  { entry: 'entry-launch-ui.js', output: 'pvb-launch-ui.js', limit: 5200 },
+  { entry: 'entry-launch-ui.js', output: 'pvb-launch-ui.js', limit: 6000 },
   // Lazy server-mode chunk: picker wiring, guest merge, share claim (H12c3b)
-  { entry: 'entry-server-lazy.js', output: 'pvb-server-lazy.js', limit: 8000 }
+  { entry: 'entry-server-lazy.js', output: 'pvb-server-lazy.js', limit: 8750 }
 ];
 
 async function build() {

@@ -1321,7 +1321,7 @@ console.log(del);
 
 ### Exclude tag (H13 addendum)
 
-- The exclude tag now means "can be saved to the wishlist, but can't be shared for voting". The PDP pill shows for excluded products, flagged `data-pvb-excluded="1"`. Gift cards still get no pill. Sharing skips excluded pieces (H12c7).
+- (Replaced in T85: the exclude tag now means no wishlist at all, see "T85 First-user fixes".) Old rule: "can be saved to the wishlist, but can't be shared for voting". The PDP pill shows for excluded products, flagged `data-pvb-excluded="1"`. Gift cards still get no pill. Sharing skips excluded pieces (H12c7).
 
 ### Browser steps
 
@@ -1665,3 +1665,27 @@ Docs: `docs/THEME-SETUP.md`. Needs `shopify app dev` for the real store; the fix
 - `node scripts/launch-check.mjs` (149): header count bubble matches the cart bubble font weight; labels 9, 16, 128, 99+ stay inside the heart box, clear the cart icon and form a pill; How It Works shows the Alex card with 5 tiles.
 - `node scripts/my-boards-page-check.mjs` (15): default `listCustomerBoards` shape unchanged (`vs` only with `withVotes`).
 - Live (logged in, /apps/board/wishlist): header button shows one of three states: none sent (dashed, "Get a Second Opinion", opens share), sent (initial avatars, "Waiting for Sam"), votes in ("Alex voted 3 of 5"). Move to List is one outlined pill on every card. Open a piece: arrows are round, hidden for one image; thumbnails are a left rail on desktop (no arrows), a row on mobile; a Saved for You piece says "Saved for You". Throttle the network: wishlist, piece view, My Second Opinions and the picker show skeletons, never "Loading".
+
+## T85 First-user fixes
+
+Automated (all fixture based, no store needed):
+- `node scripts/first-user-check.mjs` picker: no Cancel, one Save, "+ New list" first, dimmed rows in create mode, empty name error (no request), duplicate error, Create and Save (one list create, one item save, toast "Saved to NAME"), limit note, trash on own lists only, inline confirm, Keep / Delete, "+ New list" back after delete. Runs at 1440 and 390; screenshots `.kiro/handoff/screens/t85-picker-*.png`.
+- `node scripts/wishlist-ui-check.mjs` (after `npm run build:vote`): card title kept, "Rose is sold out. Choose another color.", Change color / Change options, price styles, Saved in chip, Move to menu, Added resets on qty change, qty pill clip, variant change redraws the card, home icon row (1440) vs "..." menu (390).
+- `node scripts/excluded-check.mjs` (`npm run check:excluded`): exclusion rules, 5-minute cache, hidden pieces not counted or deleted, merge.
+
+Exclude tag (setting `excludeTag`, default `pvb-exclude`; gift cards always excluded):
+- No heart, no Ask Someone, Smart Save ignores it, add / merge / move / change variant return 400 `EXCLUDED`.
+- Already saved excluded pieces are hidden (lists, drawer, counts, totals, Add All to Cart, share picker), never deleted, and come back when the tag is removed. A tag change shows within 5 minutes.
+- Known limit: public list mirror pages are not filtered.
+
+First-time shopper script (run at 390 and 1440, screenshot each step; live store, test customer only, undo every write):
+1. Collection page: tap the heart on a card. Expected: picker opens, "+ New list" first, one Save button.
+2. Open a PDP, tap the heart, Save. Expected: toast "Saved to My Wishlist · View List".
+3. Picker: "+ New list", leave empty, tap Create and Save. Expected: "Type a name first", no list made.
+4. Type "Guest room", Create and Save. Expected: picker closes, toast "Saved to Guest room".
+5. Reach 10 lists. Expected: note "10 of 10 lists. Delete an empty one to make room.", trash on own lists, confirm before delete.
+6. Wishlist page: Change color on a card, pick another, Save. Expected: image, option, price, stock and Add to Cart match the new variant.
+7. Add to Cart, then change quantity. Expected: button returns to Add to Cart.
+8. Chip "Saved in": move a piece to another list. Expected: card leaves the list, toast "Moved to ...".
+9. Share (Get a Second Opinion). Expected: sheet has one full-width button, no Close.
+10. A piece with the exclude tag: no heart on PDP and cards; an already saved one is hidden and the count drops by one.

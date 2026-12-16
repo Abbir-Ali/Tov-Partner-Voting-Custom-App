@@ -1,6 +1,7 @@
 import { authenticate } from "../shopify.server.js";
 import { getAdminClient } from "../services/admin-token.server.js";
 import { getSettings } from "../models/settings.server.js";
+import { getExcluded } from "../services/excluded.server.js";
 import { mergeItems, resolveHandles, updateSaverIndex } from "../models/wishlist.server.js";
 import { withTiming } from "../lib/timing.server.js";
 import { checkWrite } from "../lib/rate-limit.server.js";
@@ -130,8 +131,14 @@ export const action = async ({ request }) => {
 
     const maxItems = settings.wishlistMaxItems || 200;
 
-    await resolveHandles(admin, validItems);
-    const result = await mergeItems(admin, customerGid, validItems, maxItems);
+    // Excluded products (tag or gift card) are skipped; the rest still merge
+    const excl = await getExcluded(admin, shop, settings);
+    const allowed = validItems.filter((i) => !excl.has(i.productId));
+    // Nothing allowed: nothing is written, and the guest copy is done (it would never merge)
+    if (allowed.length === 0) return json({ ok: true, data: { merged: 0, mergedItems: [], excluded: validItems.length } });
+
+    await resolveHandles(admin, allowed);
+    const result = await mergeItems(admin, customerGid, allowed, maxItems, excl);
 
     if (!result.ok) {
       const status = result.error === "CONFLICT_RETRY" ? 409 :

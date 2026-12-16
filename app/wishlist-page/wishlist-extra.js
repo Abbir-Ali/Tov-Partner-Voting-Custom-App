@@ -75,7 +75,7 @@ import CSS from "./wishlist-extra.css";
 
   function priceHtml(v) {
     if (!v) return "";
-    return esc(W.money(v.price)) + (v.compare_at_price > v.price ? "<s>" + esc(W.money(v.compare_at_price)) + "</s>" : "") +
+    return '<span class="' + (v.compare_at_price > v.price ? "pvb-sp" : "") + '">' + esc(W.money(v.price)) + "</span>" + (v.compare_at_price > v.price ? "<s>" + esc(W.money(v.compare_at_price)) + "</s>" : "") +
       (v.available ? "" : " · Sold Out");
   }
 
@@ -204,7 +204,7 @@ import CSS from "./wishlist-extra.css";
       W.choose(list.id + ":" + newVid);
       close();
       if (dup) card.remove();
-      else { card.setAttribute("data-vid", newVid); W.fillCard(card); }
+      else { card.setAttribute("data-vid", newVid); W.seed(newVid, p, picked); W.fillCard(card); }
       W.total(list);
       buy(newVid);
       saveVariant(list, vid, picked).then(function (r) {
@@ -236,10 +236,13 @@ import CSS from "./wishlist-extra.css";
       }
       var sel = optsOf(W.variantOf(p, item.variantId) || p.variants[0]);
       var v = bySel(p, sel);
+      var nm = function (u) { return String(u).replace(/^https?:/, "").split("?")[0]; };
       var imgs = (p.images || []).slice(0, 12);
+      // The chosen variant's photo must be in the gallery, even when the product lists it late or not at all
+      var vs0 = v && W.imgSrc(p, v);
+      if (vs0 && imgs.map(nm).indexOf(nm(vs0)) < 0) imgs = [vs0].concat(imgs.slice(0, 11));
       var url = W.shopRoot + "products/" + p.handle;
       var cur = 0;
-      var nm = function (u) { return String(u).replace(/^https?:/, "").split("?")[0]; };
       var chev = function (d, l) { return '<button type="button" class="pvb-wc-ar" data-d="' + d + '" aria-label="' + l + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + (d < 0 ? "M15 6l-6 6 6 6" : "M9 6l6 6-6 6") + '"/></svg></button>'; };
       var arrows = chev(-1, "Previous image") + chev(1, "Next image");
       var nLists = function () {
@@ -277,9 +280,9 @@ import CSS from "./wishlist-extra.css";
         });
         root.querySelectorAll("[data-d]").forEach(function (a) { a.disabled = i + +a.getAttribute("data-d") < 0 || i + +a.getAttribute("data-d") >= imgs.length; });
       }
-      function show(i) {
+      function show(i, now) {
         i = Math.max(0, Math.min(imgs.length - 1, i));
-        gal.scrollTo({ left: i * gal.clientWidth, behavior: "smooth" });
+        gal.scrollTo({ left: i * gal.clientWidth, behavior: now ? "auto" : "smooth" });
         mark(i);
       }
       mark(0);
@@ -302,8 +305,10 @@ import CSS from "./wishlist-extra.css";
         cart.textContent = v && !v.available ? "Out of Stock" : "Add to Cart";
         root.querySelector("[data-pdp]").href = url + (v ? "?variant=" + v.id : "");
         var at = v ? imgs.map(nm).indexOf(nm(W.imgSrc(p, v))) : -1;
-        if (at > -1) show(at);
+        // First pick (the saved variant): jump there once the gallery has its width
+        if (at > -1) { if (first) { first = false; requestAnimationFrame(function () { show(at, true); }); } else show(at); }
       }
+      var first = true;
       var pills = root.querySelector("[data-pills]");
       if (pills) bindPills(pills, p, sel, pick, true);
       pick(v);
@@ -425,6 +430,73 @@ import CSS from "./wishlist-extra.css";
     }, { eyebrow: "Create or Rename" });
   }
 
+  // "Move to" menu on a piece card: pick a list (or create one) and the piece moves there
+  function move(card, chip) {
+    var foot = chip.closest(".wl-foot");
+    var open = foot.querySelector(".wl-mm");
+    if (open) return open.remove();
+    var cur = W.findList(W.currentListId());
+    var vid = card.getAttribute("data-vid");
+    if (!cur) return;
+    var ls = W.lists().filter(function (l) { return !l.sys; });
+    var full = ls.length >= W.max();
+    var m = document.createElement("div");
+    m.className = "wl-mm";
+    m.setAttribute("role", "menu");
+    m.innerHTML = "<p>Move to</p>" + ls.map(function (l) {
+      return '<button type="button" role="menuitem" data-to="' + esc(l.id) + '"' + (l.id === cur.id ? ' aria-current="true"' : "") + "><span>" + esc(l.name) + "</span>" +
+        (l.id === cur.id ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>' : "") + "</button>";
+    }).join("") + (full ? "<small>" + ls.length + " of " + ls.length + " lists. Delete an empty one to make room.</small>" : '<button type="button" class="wl-mn1" data-new>+ New List</button>');
+    foot.appendChild(m);
+    function away(e) { if (!m.contains(e.target) && !chip.contains(e.target)) shut(); }
+    function shut() { m.remove(); document.removeEventListener("click", away, true); }
+    setTimeout(function () { document.addEventListener("click", away, true); });
+    m.addEventListener("keydown", function (e) { if (e.key === "Escape") { e.stopPropagation(); shut(); chip.focus(); } });
+    var first = m.querySelector("button");
+    if (first) first.focus();
+
+    function to(id, name) {
+      var pvb = window.__pvb;
+      if (!pvb || !pvb._server || !pvb._server.setLists) return W.note("Lists are not available right now.");
+      var it = cur.items.filter(function (x) { return String(x.variantId) === vid; })[0];
+      if (!it) return;
+      var has = {}, names = {};
+      W.lists().forEach(function (l) { names[l.id] = l.name; has[l.id] = l.items.some(function (x) { return String(x.variantId) === vid; }); });
+      var ch = cur.sys ? [{ id: id, add: true }] : [{ id: id, add: true }, { id: cur.id, add: false }];
+      pvb._server.setLists(it, has, ch);
+      pvb.dispatchEvent("pvb:lists-changed", { item: it, changes: ch, names: names });
+      pvb.toast("Moved to " + name, id);
+      shut();
+    }
+    m.addEventListener("click", function (e) {
+      var b = e.target.closest("button");
+      if (!b) return;
+      if (b.hasAttribute("data-to")) {
+        if (b.getAttribute("data-to") !== cur.id) to(b.getAttribute("data-to"), b.textContent);
+        else shut();
+      } else if (b.hasAttribute("data-new")) {
+        b.outerHTML = '<form class="wl-mf" novalidate><input maxlength="40" placeholder="List name" aria-label="New list name"><button type="submit" class="pvb-wl-btn">Create and Move</button></form><p class="wl-mfe" role="alert"></p>';
+        var f = m.querySelector("form"), inp = f.firstChild, msg = m.querySelector(".wl-mfe");
+        inp.focus();
+        inp.addEventListener("input", function () { inp.classList.remove("is-bad"); msg.textContent = ""; });
+        f.addEventListener("submit", function (ev) {
+          ev.preventDefault();
+          var name = inp.value.trim();
+          var bad = function (t) { inp.classList.add("is-bad"); msg.textContent = t; inp.focus(); };
+          if (!name) return bad("Type a name first");
+          if (ls.some(function (l) { return l.name.toLowerCase() === name.toLowerCase(); })) return bad("You already have a list with that name.");
+          f.lastChild.disabled = true;
+          W.api("wishlist/list", "POST", { name: name }).then(function (d) {
+            var l = d && d.ok && d.data && d.data.list;
+            if (!l) { f.lastChild.disabled = false; return bad("Could not create the list. Try again."); }
+            W.addList({ id: l.id, name: l.name, items: [] });
+            to(l.id, l.name);
+          });
+        });
+      }
+    });
+  }
+
   // modal is reused by the share chunk
-  window.__pvbWlExtra = { select: select, view: view, edit: edit, modal: modal };
+  window.__pvbWlExtra = { select: select, view: view, edit: edit, modal: modal, move: move };
 })();

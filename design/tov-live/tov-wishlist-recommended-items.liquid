@@ -1,0 +1,70 @@
+{% comment %}
+  TOV-Wishlist: "You might also like" row on the wishlist piece view.
+  The TOV Wishlist app fetches this section with
+  /recommendations/products?product_id=<id>&limit=10&intent=related&section_id=tov-wishlist-recommended-items
+  and shows these cards in its own carousel. It renders TOV's normal PLP card
+  (snippets/card-product-listings.liquid), the same one sections/collection-product-grid.liquid uses.
+  Do not add this section to any page template.
+{% endcomment %}
+
+{%- comment -%} TOV-Wishlist: same assets as sections/collection-product-grid.liquid {%- endcomment -%}
+{{ 'component-card.css' | asset_url | stylesheet_tag }}
+{{ 'component-price.css' | asset_url | stylesheet_tag }}
+{{ 'plp-custom.css' | asset_url | stylesheet_tag }}
+<link rel="stylesheet" href="{{ 'template-collection.css' | asset_url }}" media="print" onload="this.media='all'">
+<noscript>{{ 'template-collection.css' | asset_url | stylesheet_tag }}</noscript>
+{%- if section.settings.enable_quick_add -%}
+  <link rel="stylesheet" href="{{ 'quick-add.css' | asset_url }}" media="print" onload="this.media='all'">
+  <noscript>{{ 'quick-add.css' | asset_url | stylesheet_tag }}</noscript>
+  <script src="{{ 'quick-add.js' | asset_url }}" defer="defer"></script>
+  <script src="{{ 'product-form.js' | asset_url }}" defer="defer"></script>
+{%- endif -%}
+<script src="{{ 'plp-custom.js' | asset_url }}" defer></script>
+
+<div class="pvb-recs" data-pvb-recs data-performed="{{ recommendations.performed }}" data-intent="{{ recommendations.intent }}" data-count="{{ recommendations.products_count }}">
+  {%- if recommendations.performed and recommendations.products_count > 0 -%}
+    {%- for product in recommendations.products -%}
+      <div class="pvb-recs__item" data-product-id="{{ product.id }}" data-handle="{{ product.handle }}">
+        {%- render 'card-product-listings',
+          card_product: product,
+          media_aspect_ratio: section.settings.image_ratio,
+          show_secondary_image: section.settings.show_secondary_image,
+          show_vendor: section.settings.show_vendor,
+          show_rating: section.settings.show_rating,
+          lazy_load: forloop.index,
+          show_color_swatches: section.settings.enable_color_swatch,
+          show_quick_add: section.settings.enable_quick_add,
+          section_id: section.id,
+          show_custom_message: section.settings.show_custom_message,
+          custom_message_text: settings.custom_message_text,
+          gift_icon: settings.gift_icon
+        -%}
+      </div>
+    {%- endfor -%}
+  {%- endif -%}
+</div>
+
+{% schema %}
+{
+  "name": "TOV Wishlist recommended",
+  "settings": [
+    {
+      "type": "select",
+      "id": "image_ratio",
+      "label": "Image ratio",
+      "options": [
+        { "value": "adapt", "label": "Adapt to image" },
+        { "value": "portrait", "label": "Portrait (4:5)" },
+        { "value": "square", "label": "Square (1:1)" }
+      ],
+      "default": "portrait"
+    },
+    { "type": "checkbox", "id": "show_secondary_image", "label": "Show second image on hover", "default": true },
+    { "type": "checkbox", "id": "show_vendor", "label": "Show vendor", "default": false },
+    { "type": "checkbox", "id": "show_rating", "label": "Show rating", "default": false },
+    { "type": "checkbox", "id": "enable_color_swatch", "label": "Show color swatches", "default": true },
+    { "type": "checkbox", "id": "enable_quick_add", "label": "Show Quick View", "default": true },
+    { "type": "checkbox", "id": "show_custom_message", "label": "Show custom message", "default": false }
+  ]
+}
+{% endschema %}

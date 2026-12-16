@@ -75,18 +75,48 @@
   function setMaxItems(n) { if (typeof n === 'number' && n > 0) maxItems = n; }
   function getMaxItems() { return maxItems; }
 
+  // Products that can not be saved (exclude tag, gift cards): handles from the app, cached 5 minutes per tab.
+  // Saved pieces of these are hidden, not deleted. exReady resolves when the list is known.
+  var ex = {};
+  var EX_KEY = 'pvb:ex:v1';
+  function setEx(h) {
+    ex = {};
+    h.forEach(function (x) { ex[String(x).toLowerCase()] = 1; });
+  }
+  var exReady = (function () {
+    try {
+      var c = JSON.parse(sessionStorage.getItem(EX_KEY) || 'null');
+      if (c && Date.now() - c.ts < 300000) { setEx(c.h); return Promise.resolve(); }
+    } catch (e) { /* fetch below */ }
+    var root = (window.Shopify && window.Shopify.routes && window.Shopify.routes.root) || '/';
+    // Hearts never wait more than 2 seconds for this list
+    var slow = new Promise(function (r) { setTimeout(r, 2000); });
+    var get = fetch(root + 'apps/board/api/excluded', { headers: { Accept: 'application/json' } })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d || !d.ok) return;
+        setEx(d.h);
+        try { sessionStorage.setItem(EX_KEY, JSON.stringify({ ts: Date.now(), h: d.h })); } catch (e) { /* ignore */ }
+        // Pieces saved earlier may now be hidden: tell the counters
+        if (d.h.length && window.__pvb) window.__pvb.dispatchEvent('pvb:removed', { variantId: '', count: getCount() });
+      }).catch(function () { /* nothing excluded until the next try */ });
+    return Promise.race([get, slow]);
+  })();
+  function isExcluded(h) { return !!h && !!ex[String(h).toLowerCase()]; }
+  function visible(i) { return !isExcluded(i.handle); }
+
   function getItems() {
     if (storageMode === 'server' && window.__pvb._server) {
       return window.__pvb._server.getItems();
     }
-    return board.items.slice();
+    return board.items.filter(visible);
   }
 
   function getCount() {
     if (storageMode === 'server' && window.__pvb._server) {
       return window.__pvb._server.getCount();
     }
-    return board.items.length;
+    return board.items.filter(visible).length;
   }
 
   function hasItem(variantId) {
@@ -456,7 +486,7 @@
   }
 
   window.__pvb = {
-    setMaxItems: setMaxItems, getMaxItems: getMaxItems, getItems: getItems, getCount: getCount,
+    isExcluded: isExcluded, exReady: exReady, setMaxItems: setMaxItems, getMaxItems: getMaxItems, getItems: getItems, getCount: getCount,
     hasItem: hasItem, hasProduct: hasProduct, hasHandle: hasHandle, addItem: addItem, removeItem: removeItem,
     dispatchEvent: dispatchEvent, publishEvent: publishEvent, fetchProduct: fetchProduct,
     findVariant: findVariant, toNumericId: toNumericId, escapeHtml: escapeHtml,

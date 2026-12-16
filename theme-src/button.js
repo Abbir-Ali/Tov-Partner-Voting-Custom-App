@@ -19,8 +19,10 @@
   function init() {
     var pvb = window.__pvb;
     if (!pvb) return;
-    var run = function () { initHeart(pvb); miniHearts(pvb); };
-    run();
+    // Hearts wait until the excluded list is known (cached after the first page)
+    var exOk = false;
+    var run = function () { if (exOk) { initHeart(pvb); miniHearts(pvb); } };
+    pvb.exReady.then(function () { exOk = true; run(); });
     // Modals and sticky bars add their mounts after load
     if (window.MutationObserver) {
       var queued = false;
@@ -44,6 +46,14 @@
     var w = null;
     for (var wi = 0; wi < ws.length; wi++) if (!ws[wi].closest(EXTRA)) { w = ws[wi]; break; }
     if (!w || w.dataset.pvbInit) return;
+    // Excluded product (tag or gift card): no heart, no Ask Someone, no saved line, no Smart Save
+    if (w.dataset.pvbExcluded || pvb.isExcluded(w.dataset.productHandle)) {
+      w.dataset.pvbInit = '1';
+      w.style.setProperty('display', 'none', 'important');
+      var fb = w.querySelector('[data-pvb-fallback]');
+      if (fb) fb.remove();
+      return;
+    }
 
     var pid = w.dataset.productId;
     var handle = w.dataset.productHandle;

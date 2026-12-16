@@ -205,13 +205,13 @@
     for (var i = 0; i < overlay.removes.length; i++) removedVids[overlay.removes[i].v] = true;
     for (var j = 0; j < serverItems.length; j++) {
       var si = serverItems[j];
-      if (!removedVids[si.v]) result.push({ variantId: si.v, productId: si.p, handle: si.h, smart: si.s === 1 });
+      if (!removedVids[si.v] && !pvb.isExcluded(si.h)) result.push({ variantId: si.v, productId: si.p, handle: si.h, smart: si.s === 1 });
     }
     var existingVids = {};
     for (var k = 0; k < result.length; k++) existingVids[result[k].variantId] = true;
     for (var m = 0; m < overlay.adds.length; m++) {
       var oa = overlay.adds[m];
-      if (!existingVids[oa.v]) {
+      if (!existingVids[oa.v] && !pvb.isExcluded(oa.h)) {
         result.push({ variantId: oa.v, productId: oa.p, handle: oa.h, smart: oa.s === 1 });
         existingVids[oa.v] = true;
       }
