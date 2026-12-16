@@ -233,7 +233,7 @@
       timer = setTimeout(scan, SCAN_DEBOUNCE_MS);
     }).observe(document.body, { childList: true, subtree: true });
 
-    ['pvb:saved', 'pvb:removed', 'pvb:merged', 'pvb:ready'].forEach(function (ev) {
+    ['pvb:saved', 'pvb:removed', 'pvb:variant-changed', 'pvb:merged', 'pvb:ready'].forEach(function (ev) {
       window.addEventListener(ev, paintAll);
     });
     pvb.exReady.then(function () { exOk = true; scan(); });

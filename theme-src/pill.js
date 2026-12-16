@@ -124,6 +124,7 @@
     });
 
     window.addEventListener('pvb:removed', updatePill);
+    window.addEventListener('pvb:variant-changed', updatePill);
     window.addEventListener('pvb:open-drawer', openPanel);
 
     updatePill();

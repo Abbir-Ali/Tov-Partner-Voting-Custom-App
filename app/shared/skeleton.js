@@ -6,7 +6,7 @@ const pill = (w) => bar(w, "44px", "border-radius:999px;flex:none");
 // A wishlist piece card. `attrs` and `foot` are empty for a pure skeleton.
 export const wlCard = (attrs, smart, foot) =>
   '<div class="pvb-wl-item is-loading"' + attrs + '><div class="pvb-wl-img"></div><div class="wl-row"><p class="pvb-wl-ptitle">&nbsp;</p><p class="pvb-wl-price">&nbsp;</p></div>' +
-  (smart ? '<p class="wl-smart">Saved for you</p>' : "") + '<p class="pvb-wl-var">&nbsp;</p>' +
+  '<p class="pvb-wl-var">&nbsp;</p>' +
   '<div class="wl-buy"><div class="wl-qty"><button aria-label="Fewer" data-q="-1"' + (attrs ? "" : " disabled tabindex=\"-1\"") + '>&minus;</button><span aria-live="polite">1</span>' +
   '<button aria-label="More" data-q="1"' + (attrs ? "" : " disabled tabindex=\"-1\"") + '>+</button></div><button class="pvb-wl-btn wl-add" disabled>Add to Cart</button></div>' +
   '<div class="wl-foot">' + foot + "</div></div>";

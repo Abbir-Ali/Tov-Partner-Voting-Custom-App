@@ -103,7 +103,7 @@
         });
         fit();
       };
-      ['pvb:saved', 'pvb:removed', 'pvb:merged', 'pvb:ready', 'pvb:synced'].forEach(function (n) { window.addEventListener(n, paint); });
+      ['pvb:saved', 'pvb:removed', 'pvb:variant-changed', 'pvb:merged', 'pvb:ready', 'pvb:synced'].forEach(function (n) { window.addEventListener(n, paint); });
       window.addEventListener('resize', fit);
       // The theme redraws the cart bubble after add to cart: refit (our own writes do not retrigger it)
       if (window.MutationObserver) {

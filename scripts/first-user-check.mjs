@@ -21,12 +21,12 @@ let fail = 0;
 const ok = (c, n) => { if (c) pass++; else { fail++; console.log("FAIL:", n); } };
 
 const VID = "46701240189013";
-const page0 = (lists, maxLists) => `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+const page0 = (lists, maxLists, items = []) => `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fx.test/a/pvb-board.css"></head><body style="font-family:sans-serif">
 <h1>Product</h1>
 <div class="pvb-drawer" data-pvb-drawer></div>
 <script type="application/json" id="pvb-wishlist-data">{"loggedIn":true,"maxItems":200,"maxLists":${maxLists}}</script>
-<script type="application/json" id="pvb-wishlist-items">[]</script>
+<script type="application/json" id="pvb-wishlist-items">${JSON.stringify(items)}</script>
 <script type="application/json" id="pvb-wishlist-lists">${JSON.stringify(lists)}</script>
 <div id="pvb-assets" hidden data-picker="https://fx.test/a/pvb-list-picker.js" data-toast="https://fx.test/a/pvb-toast.js" data-lazy="https://fx.test/a/pvb-server-lazy.js"></div>
 <script>window.Shopify={routes:{root:"/"},analytics:{publish:function(){}}};</script>
@@ -34,7 +34,7 @@ const page0 = (lists, maxLists) => `<!doctype html><html><head><meta charset="ut
 <script src="https://fx.test/a/pvb-server.js"></script>
 </body></html>`;
 
-async function open(browser, { lists, maxLists = 10, excluded = [], viewport } = {}) {
+async function open(browser, { lists, maxLists = 10, excluded = [], viewport, items = [] } = {}) {
   const ctx = await browser.newContext(viewport ? { viewport } : {});
   const page = await ctx.newPage();
   const calls = [];
@@ -43,7 +43,7 @@ async function open(browser, { lists, maxLists = 10, excluded = [], viewport } =
     const req = route.request();
     const u = new URL(req.url());
     const json = (b) => route.fulfill({ contentType: "application/json", body: JSON.stringify(b) });
-    if (u.pathname === "/page") return route.fulfill({ contentType: "text/html", body: page0(rows, maxLists) });
+    if (u.pathname === "/page") return route.fulfill({ contentType: "text/html", body: page0(rows, maxLists, items) });
     if (u.pathname.endsWith("/api/excluded")) return json({ ok: true, h: excluded });
     if (u.pathname.endsWith("/api/wishlist/list")) {
       const body = JSON.parse(req.postData() || "{}");
@@ -142,6 +142,35 @@ for (const [tag, viewport] of [["d", { width: 1440, height: 900 }], ["m", { widt
   ok(calls.filter((c) => c.method === "DELETE").length === 1, tag + " delete sent once");
   ok((await page.locator(".pvb-pk-l li").count()) === 2, tag + " row removed");
   ok((await page.locator(".pvb-pk-lim").count()) === 0, tag + " + New list is back after the delete");
+  await ctx.close();
+}
+
+// Variant swap: every surface follows the new id at once
+{
+  const mk = (v) => ({ v, p: "8600000001", h: "moon-twin-bed", d: 1 });
+  let { ctx, page } = await open(browser, { lists: LISTS, items: [mk("1001"), { v: "2001", p: "8600000002", h: "other", d: 1 }] });
+  await page.evaluate(() => { window.__ev = []; window.addEventListener("pvb:variant-changed", (e) => window.__ev.push(e.detail)); });
+  const before = await page.evaluate(() => window.__pvb.getCount());
+  await page.evaluate(() => window.__pvb.swapVariant("1001", "1002", false));
+  const s = await page.evaluate(() => ({ n: window.__pvb.hasItem("1002"), o: window.__pvb.hasItem("1001"), c: window.__pvb.getCount(), ev: window.__ev, ov: sessionStorage.getItem("pvb:overlay:v1") }));
+  ok(s.n && !s.o, "swap: new variant saved, old one not");
+  ok(s.c === before, "swap: count unchanged");
+  ok(s.ev.length === 1 && s.ev[0].oldVariantId === "1001" && s.ev[0].newVariantId === "1002" && s.ev[0].merged === false && s.ev[0].count === before, "swap: pvb:variant-changed detail " + JSON.stringify(s.ev));
+  await ctx.close();
+  ({ ctx, page } = await open(browser, { lists: LISTS, items: [mk("1001"), mk("1002")] }));
+  await page.evaluate(() => window.__pvb.swapVariant("1001", "1002", true));
+  const m = await page.evaluate(() => ({ n: window.__pvb.hasItem("1002"), o: window.__pvb.hasItem("1001"), c: window.__pvb.getCount() }));
+  ok(m.n && !m.o && m.c === 1, "swap merged: old dropped, count 1: " + JSON.stringify(m));
+  // Undo after a failed save restores the exact earlier state (both saved again)
+  await ctx.close();
+  ({ ctx, page } = await open(browser, { lists: LISTS, items: [mk("1001"), mk("1002")] }));
+  const u = await page.evaluate(() => { const undo = window.__pvb.swapVariant("1001", "1002", true, false); undo(); return { n: window.__pvb.hasItem("1002"), o: window.__pvb.hasItem("1001"), c: window.__pvb.getCount() }; });
+  ok(u.n && u.o && u.c === 2, "swap undo after merge restores both pieces: " + JSON.stringify(u));
+  await ctx.close();
+  // Another list still holds the old variant: it stays saved
+  ({ ctx, page } = await open(browser, { lists: LISTS, items: [mk("1001")] }));
+  const k = await page.evaluate(() => { window.__pvb.swapVariant("1001", "1002", false, true); return { n: window.__pvb.hasItem("1002"), o: window.__pvb.hasItem("1001") }; });
+  ok(k.n && k.o, "swap keep: old variant stays saved for the other list: " + JSON.stringify(k));
   await ctx.close();
 }
 

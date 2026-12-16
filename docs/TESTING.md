@@ -1689,3 +1689,14 @@ First-time shopper script (run at 390 and 1440, screenshot each step; live store
 8. Chip "Saved in": move a piece to another list. Expected: card leaves the list, toast "Moved to ...".
 9. Share (Get a Second Opinion). Expected: sheet has one full-width button, no Close.
 10. A piece with the exclude tag: no heart on PDP and cards; an already saved one is hidden and the count drops by one.
+
+## T85b Live-test fixes
+
+Automated: `node scripts/first-user-check.mjs` (variant swap: hasItem new true, old false, count unchanged, one `pvb:variant-changed`, merged case) and `node scripts/wishlist-ui-check.mjs` (chip edge click and trash edge click do not open the piece view, caret icon, no "Saved for you" line, piece view: prev arrow hidden on the first image, quantity stepper left of Add to Cart, "Saved in" chip, selected thumbnail whole, swatch pick saves with toast "Color updated" and the card agrees after Back).
+
+Manual on the dev store (abbirali113, undo every change):
+1. Wishlist, Moon Twin Bed: Change color Blue to Rose. Open the drawer without reloading. Expected: Rose, its photo and price; count unchanged. Open the Moon PDP in the same tab. Expected: heart filled for Rose, empty for Blue. Change back to the original color.
+2. Piece view: pick another swatch. Expected: toast "Color updated"; Back shows the new color on the card; the drawer agrees.
+3. Piece view on Noor 5-Piece (Baby Blue): selected thumbnail fully visible with its border.
+4. How It Works sheet: button is uppercase, one line, full width.
+5. Guest, with a saved piece that has the exclude tag: it is hidden on the wishlist page. Public list containing an excluded piece: the card is removed after the page loads.

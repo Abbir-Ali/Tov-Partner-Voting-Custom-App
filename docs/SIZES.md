@@ -120,3 +120,18 @@ Skeleton markup lives once in `app/shared/skeleton.js` and `skeleton.css`, used 
 | wishlist-extra.js | | 22,000 | 21,247 |
 
 Reason: picker create/delete, exclude-tag checks (client list from `/apps/board/api/excluded`), How It Works example card, Saved in chip and Move to menu, variant redraw fix.
+
+## T85b Live-test fixes (limits raised to the next 100 B)
+
+| Bundle | Old | New | Built |
+|---|---|---|---|
+| pvb-core.js | 10,850 | 11,300 | 11,293 |
+| pvb-server.js | 8,200 | 8,700 | 8,625 |
+| pvb-button.js | 8,050 | 8,100 | 8,069 |
+| pvb-hearts.js | 2,850 | 2,900 | 2,852 |
+| pvb-launch.js | 6,600 | 6,700 | 6,614 |
+| wishlist JS | 27,200 | 27,300 | 27,236 |
+| wishlist JS+CSS | 47,000 | 47,100 | 47,045 |
+| wishlist-extra.js | 22,000 | 23,000 | 22,998 |
+
+Reason: shared variant swap (`swapVariant`), piece view quantity/chip/swatch save, guest exclusion filter.

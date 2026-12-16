@@ -120,6 +120,8 @@ import CSS from "./wishlist-extra.css";
         });
     };
     if (!W.loggedIn) {
+      // The theme layer (swapVariant) already saved the guest board
+      if (window.__pvb && window.__pvb.swapVariant) return Promise.resolve({ ok: true, merged: false });
       var merged = list.items.some(function (it) { return String(it.variantId) === newVid; });
       apply(merged);
       try { localStorage.setItem(W.guestKey, JSON.stringify({ items: list.items })); } catch (e) { /* ignore */ }
@@ -130,6 +132,33 @@ import CSS from "./wishlist-extra.css";
       apply(!!(d.data && d.data.merged));
       return { ok: true, merged: !!(d.data && d.data.merged) };
     });
+  }
+
+  // Swap a saved piece to another variant: this page, the theme layer (drawer, hearts, badge) and the server.
+  // Instant; rolls back with onFail when the server refuses. Returns true when the piece merged into an existing one.
+  function changeVariant(list, vid, p, picked, onFail) {
+    var newVid = String(picked.id);
+    var before = list.items.slice();
+    var dup = before.some(function (it) { return String(it.variantId) === newVid; });
+    list.items = dup ? before.filter(function (it) { return String(it.variantId) !== vid; })
+      : before.map(function (it) { return String(it.variantId) === vid ? Object.assign({}, it, { variantId: newVid }) : it; });
+    W.choose(list.id + ":" + newVid);
+    W.seed(newVid, p, picked);
+    var P = window.__pvb || {};
+    // Another list may still hold the old variant: its heart and the count stay as they are
+    var keep = W.lists().some(function (l) { return l !== list && l.items.some(function (it) { return String(it.variantId) === vid; }); });
+    var undo = P.swapVariant ? P.swapVariant(vid, newVid, dup, keep) : function () {};
+    saveVariant(list, vid, picked).then(function (r) {
+      if (r.ok) {
+        var names = (p.options || []).map(function (o) { return o.name || o; });
+        if (P.toast) P.toast((names.length === 1 ? names[0] : "Options") + " updated");
+        return;
+      }
+      list.items = before;
+      undo();
+      onFail();
+    });
+    return dup;
   }
 
   // The full product (all variants and options) is loaded on demand
@@ -197,22 +226,15 @@ import CSS from "./wishlist-extra.css";
       }
       // Instant: show the new variant now; the save runs in the background and rolls back on failure
       var newVid = String(picked.id);
-      var before = list.items.slice();
-      var dup = before.some(function (it) { return String(it.variantId) === newVid; });
-      list.items = dup ? before.filter(function (it) { return String(it.variantId) !== vid; })
-        : before.map(function (it) { return String(it.variantId) === vid ? Object.assign({}, it, { variantId: newVid }) : it; });
-      W.choose(list.id + ":" + newVid);
-      close();
-      if (dup) card.remove();
-      else { card.setAttribute("data-vid", newVid); W.seed(newVid, p, picked); W.fillCard(card); }
-      W.total(list);
-      buy(newVid);
-      saveVariant(list, vid, picked).then(function (r) {
-        if (r.ok) return;
-        list.items = before;
+      var dup = changeVariant(list, vid, p, picked, function () {
         W.renderList(list);
         W.note("Could not save the variant. Try again.");
       });
+      close();
+      if (dup) card.remove();
+      else { card.setAttribute("data-vid", newVid); W.fillCard(card); }
+      W.total(list);
+      buy(newVid);
     });
     (wrap.querySelector('[aria-pressed="true"]') || done).focus();
   }
@@ -248,7 +270,11 @@ import CSS from "./wishlist-extra.css";
       var nLists = function () {
         return W.lists().filter(function (l) { return !l.sys && l.items.some(function (it) { return String(it.variantId) === String(item.variantId); }); }).length;
       };
-      var listsLabel = function (n) { return n ? "Saved in " + n + (n === 1 ? " List" : " Lists") : "Saved for You"; };
+      var listsLabel = function (n) {
+        if (n > 1) return n + " Lists";
+        var l = W.lists().filter(function (x) { return !x.sys && x.items.some(function (it) { return String(it.variantId) === String(item.variantId); }); })[0];
+        return l ? l.name : "Saved for You";
+      };
       root.innerHTML = '<div class="wl-bar"><button class="wl-back" data-back-c>&lsaquo; Back to ' + esc(list.name) + "</button></div>" +
         '<div class="pvb-wc"><div class="pvb-wc-md"><div class="pvb-wc-m"><div class="pvb-wc-gal" tabindex="0" aria-label="Images">' +
         imgs.map(function (src, i) {
@@ -260,9 +286,10 @@ import CSS from "./wishlist-extra.css";
         }).join("") + "</div>" : "") + "</div>" +
         '<div class="pvb-wc-i"><h1>' + esc(p.title) + '</h1><p class="pvb-wx-pr" data-price>' + priceHtml(v) + "</p>" +
         (p.variants.length > 1 ? "<div data-pills></div>" : "") +
-        '<button class="pvb-wl-btn" data-cart>Add to Cart</button><p class="wl-note" role="status" data-note></p>' +
+        '<div class="pvb-wc-q"><div class="wl-qty"><button type="button" aria-label="Fewer" data-vq="-1">&minus;</button><span aria-live="polite" data-qn>1</span><button type="button" aria-label="More" data-vq="1">+</button></div>' +
+        '<button class="pvb-wl-btn" data-cart>Add to Cart</button></div><p class="wl-note" role="status" data-note></p>' +
         '<div class="pvb-wc-l"><a class="pvb-wl-btn pvb-wl-ghost" data-pdp href="' + esc(url) + '">View Full Details</a>' +
-        (W.loggedIn ? '<button class="wl-lp" data-lists-c>' + listsLabel(nLists()) + "</button>" : "") + "</div></div></div>";
+        (W.loggedIn ? '<span class="wl-sl"><span class="wl-sv">Saved in</span><button class="wl-lchip" data-lists-c aria-label="Add to or move between lists"><span>' + esc(listsLabel(nLists())) + "</span>" + W.caret + "</button></span>" : "") + "</div></div></div>";
 
       var gal = root.querySelector(".pvb-wc-gal");
       var th = root.querySelector(".pvb-wc-th") || document.createElement("div");
@@ -274,8 +301,12 @@ import CSS from "./wishlist-extra.css";
           b.setAttribute("aria-current", String(on));
           if (on) {
             // Rail is vertical on wide screens, a row on phones
+            // Centre the selected thumbnail so it shows whole, border included (clamped at both ends)
             var col = getComputedStyle(th).flexDirection === "column";
-            th.scrollTo(col ? { top: b.offsetTop - th.clientHeight / 2 + 32, behavior: "smooth" } : { left: b.offsetLeft - th.clientWidth / 2 + 32, behavior: "smooth" });
+            var r = b.getBoundingClientRect();
+            var t = th.getBoundingClientRect();
+            th.scrollTo(col ? { top: Math.max(0, th.scrollTop + r.top - t.top - (th.clientHeight - r.height) / 2), behavior: "smooth" }
+              : { left: Math.max(0, th.scrollLeft + r.left - t.left - (th.clientWidth - r.width) / 2), behavior: "smooth" });
           }
         });
         root.querySelectorAll("[data-d]").forEach(function (a) { a.disabled = i + +a.getAttribute("data-d") < 0 || i + +a.getAttribute("data-d") >= imgs.length; });
@@ -310,11 +341,31 @@ import CSS from "./wishlist-extra.css";
       }
       var first = true;
       var pills = root.querySelector("[data-pills]");
-      if (pills) bindPills(pills, p, sel, pick, true);
       pick(v);
+      // A color picked here is saved, like Change color on the card
+      if (pills) {
+        bindPills(pills, p, sel, function (nv) {
+          pick(nv);
+          if (!nv || String(nv.id) === String(item.variantId)) return;
+          var old = String(item.variantId);
+          var was = item;
+          var prev = W.variantOf(p, old);
+          changeVariant(list, old, p, nv, function () {
+            // Back to the saved variant, so the next pick starts from what the server holds
+            item = was;
+            if (prev) { optsOf(prev).forEach(function (x, k) { sel[k] = x; }); pills.innerHTML = pillsHtml(p, sel, true); pick(prev); }
+            var lb = root.querySelector("[data-lists-c] span");
+            if (lb) lb.textContent = listsLabel(nLists());
+            W.note("Could not save the variant. Try again.");
+          });
+          item = list.items.filter(function (it) { return String(it.variantId) === String(nv.id); })[0] || item;
+          var b = root.querySelector("[data-lists-c] span");
+          if (b) b.textContent = listsLabel(nLists());
+        }, true);
+      }
       if (onLists) window.removeEventListener("pvb:lists-changed", onLists);
       onLists = function () {
-        var b = root.querySelector("[data-lists-c]");
+        var b = root.querySelector("[data-lists-c] span");
         if (b) b.textContent = listsLabel(nLists());
       };
       window.addEventListener("pvb:lists-changed", onLists);
@@ -322,11 +373,15 @@ import CSS from "./wishlist-extra.css";
       root.querySelector(".pvb-wc").addEventListener("click", function (e) {
         var t = e.target.closest("button");
         if (!t) return;
-        if (t.hasAttribute("data-img")) show(+t.getAttribute("data-img"));
+        if (t.hasAttribute("data-vq")) {
+          var qn = root.querySelector("[data-qn]");
+          qn.textContent = Math.min(99, Math.max(1, +qn.textContent + +t.getAttribute("data-vq")));
+          if (cart.textContent === "Added") { cart.textContent = "Add to Cart"; cart.disabled = false; }
+        } else if (t.hasAttribute("data-img")) show(+t.getAttribute("data-img"));
         else if (t.hasAttribute("data-d")) show(cur + +t.getAttribute("data-d"));
         else if (t.hasAttribute("data-cart") && v) {
           cart.disabled = true;
-          W.addToCart([v.id]).then(function (ok) {
+          W.addToCart([v.id], +root.querySelector("[data-qn]").textContent).then(function (ok) {
             cart.disabled = ok;
             cart.textContent = ok ? "Added" : "Try Again";
           });

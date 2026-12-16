@@ -86,7 +86,7 @@
     return { mount: mount, paint: paint };
   }
 
-  ['pvb:saved', 'pvb:removed', 'pvb:lists-changed', 'pvb:merged', 'pvb:ready'].forEach(function (n) {
+  ['pvb:saved', 'pvb:removed', 'pvb:variant-changed', 'pvb:lists-changed', 'pvb:merged', 'pvb:ready'].forEach(function (n) {
     window.addEventListener(n, function () { minis.forEach(function (m) { m.paint(); }); });
   });
 

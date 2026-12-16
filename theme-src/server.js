@@ -349,6 +349,40 @@
     return getEffectiveItems().filter(function (x) { return inDefault(x.variantId); }).length;
   }
 
+  // A saved piece changed variant. merged: the new one already existed. keep: another list still holds
+  // the old one, so it stays. Returns an undo that restores the exact earlier state.
+  function swap(o, n, merged, keep) {
+    var was = JSON.stringify([serverItems, overlay]);
+    function mv(arr) {
+      var out = [];
+      var at = {};
+      arr.forEach(function (x) {
+        var y = x;
+        if (x.v === o) {
+          if (keep) out.push(x);
+          y = Object.assign({}, x, { v: n });
+        }
+        var k = at[y.v];
+        if (k === undefined) { at[y.v] = out.length; out.push(y); } else {
+          var z = out[k];
+          // Same piece from two entries: keep every list flag that applies
+          out[k] = Object.assign({}, z, { d: z.d || y.d, o: z.o || y.o, s: z.s && y.s ? 1 : 0 });
+        }
+      });
+      return out;
+    }
+    serverItems = mv(serverItems);
+    overlay.adds = mv(overlay.adds);
+    // A pending remove of the new id would hide the renamed piece
+    overlay.removes = mv(overlay.removes).filter(function (x) { return x.v !== n || keep; });
+    saveOverlay();
+    return function () {
+      var b = JSON.parse(was);
+      serverItems = b[0]; overlay = b[1];
+      saveOverlay();
+    };
+  }
+
   // Internals for the lazy chunk (server-lazy.js)
   var internals = {
     items: function (v) { if (v) serverItems = v; return serverItems; },
@@ -424,6 +458,7 @@
     inOtherList: inOtherList,
     isSaved: isSmartOnly,
     lazy: lazy,
+    swap: swap,
     setLists: function (item, has, changes) {
       return lazy().then(function (L) { return L.setLists(item, has, changes); });
     },

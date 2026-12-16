@@ -431,6 +431,24 @@
     return Promise.resolve(r);
   }
 
+  // One path for a variant change (card or piece view): every surface follows the new id.
+  // keep: another list still holds the old one. Returns an undo for a failed save.
+  function swapVariant(o, n, merged, keep) {
+    o = toNumericId(o);
+    n = toNumericId(n);
+    var srv = storageMode === 'server' && window.__pvb._server;
+    var snap = JSON.stringify(board.items);
+    var undo = srv ? srv.swap(o, n, merged, keep) : function () { board.items = JSON.parse(snap); saveBoard(); };
+    if (!srv) {
+      board.items = board.items.filter(function (i) { return !(merged && toNumericId(i.variantId) === o); });
+      board.items.forEach(function (i) { if (toNumericId(i.variantId) === o) i.variantId = n; });
+      saveBoard();
+    }
+    function tell(a, b) { dispatchEvent('pvb:variant-changed', { oldVariantId: a, newVariantId: b, merged: !!merged, count: getCount() }); }
+    tell(o, n);
+    return function () { undo(); tell(n, o); };
+  }
+
   // Extract results path for share tracking
   function getResultsPath(url) {
     if (!url) return '';
@@ -496,6 +514,7 @@
     // Pieces in the main lists (Saved for You pieces are shown apart)
     getShownItems: function () { return getItems().filter(function (i) { return !(i.smart || i.saveType === 'smart'); }); },
     isLoggedIn: function () { return storageMode === 'server'; },
+    swapVariant: swapVariant,
     // For server module init
     _storageKey: STORAGE_KEY,
     _clearGuestStorage: clearGuestStorage,

@@ -439,6 +439,7 @@
 
   window.addEventListener('pvb:saved', renderItems);
   window.addEventListener('pvb:removed', renderItems);
+  window.addEventListener('pvb:variant-changed', renderItems);
 
   // ─── Public API ───────────────────────────────────────────────────────────
   window.__pvbPanel = {
