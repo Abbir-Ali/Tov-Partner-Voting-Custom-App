@@ -61,6 +61,15 @@
     data-cart-label="{{ block.settings.cart_label | escape }}"
     data-cart-error="{{ block.settings.cart_error | escape }}"
     data-cart-section="{{ block.settings.cart_section_id | default: 'cart-icon-bubble' | escape }}"
+    data-recs-on="{% if block.settings.recs_on == false %}0{% else %}1{% endif %}"
+    data-recs-title="{{ block.settings.recs_title | default: 'You might also like' | escape }}"
+    data-recs-max="{{ block.settings.recs_max | default: 8 }}"
+    data-recs-intent="{{ block.settings.recs_intent | default: 'related' }}"
+    data-recs-ratio="{{ block.settings.recs_ratio | default: 'portrait' }}"
+    data-recs-swatches="{% if block.settings.recs_swatches == false %}0{% else %}1{% endif %}"
+    data-recs-qv="{% if block.settings.recs_qv == false %}0{% else %}1{% endif %}"
+    data-recs-hover="{% if block.settings.recs_hover == false %}0{% else %}1{% endif %}"
+    data-recs-section="{{ block.settings.recs_section | escape }}"
     data-cart-url="{{ routes.cart_url }}"
     data-cart-json-url="{{ routes.cart_url }}.js"
     data-cart-add-url="{{ routes.cart_add_url }}.js"
@@ -305,6 +314,78 @@
       "label": "Cart count section id",
       "default": "cart-icon-bubble",
       "info": "Theme section that shows the header cart count. It is re-rendered after Add to Cart. Dawn uses cart-icon-bubble."
+    },
+    {
+      "type": "header",
+      "content": "You might also like"
+    },
+    {
+      "type": "checkbox",
+      "id": "recs_on",
+      "label": "Show 'You might also like'",
+      "default": true,
+      "info": "A row of recommended pieces under a piece on the wishlist page. Off means the app never fetches or shows it."
+    },
+    {
+      "type": "text",
+      "id": "recs_title",
+      "label": "Title",
+      "default": "You might also like"
+    },
+    {
+      "type": "range",
+      "id": "recs_max",
+      "label": "Max pieces",
+      "min": 4,
+      "max": 12,
+      "step": 1,
+      "default": 8
+    },
+    {
+      "type": "select",
+      "id": "recs_intent",
+      "label": "Recommendation type",
+      "options": [
+        { "value": "related", "label": "Related" },
+        { "value": "complementary", "label": "Complementary" }
+      ],
+      "default": "related"
+    },
+    {
+      "type": "select",
+      "id": "recs_ratio",
+      "label": "Image ratio",
+      "options": [
+        { "value": "adapt", "label": "Adapt" },
+        { "value": "portrait", "label": "Portrait" },
+        { "value": "square", "label": "Square" }
+      ],
+      "default": "portrait"
+    },
+    {
+      "type": "checkbox",
+      "id": "recs_swatches",
+      "label": "Show color swatches",
+      "default": true
+    },
+    {
+      "type": "checkbox",
+      "id": "recs_qv",
+      "label": "Show Quick View",
+      "default": true
+    },
+    {
+      "type": "checkbox",
+      "id": "recs_hover",
+      "label": "Show second image on hover",
+      "default": true
+    },
+    {
+      "type": "text",
+      "id": "recs_section",
+      "label": "Theme section for cards",
+      "default": "tov-wishlist-recommended-items",
+      "info": "A theme section that renders the recommended products with the theme's own card. Leave blank to use the app's own card. See the Theme Setup guide."
     }
   ]
 }

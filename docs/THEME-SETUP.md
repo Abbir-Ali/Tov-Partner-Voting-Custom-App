@@ -82,7 +82,89 @@ Wishlist Hearts embed settings: Card selector and Mount selector
 - **If missing:** Cards without a matching selector get no heart.
 - **Check:** Open a collection: every card shows a heart on the image.
 
-## 7. Second Opinion Links (Optional)
+## 7. You Might Also Like Section
+
+Under a piece on the wishlist page the app shows a row of recommended pieces that are not already saved. With this section the cards are the theme's own product cards (swatches, sale badge, Quick View and the card heart all work as on a collection). Without it the app draws its own simple card.
+
+```html
+{% comment %}
+  TOV-Wishlist: "You might also like" row on the wishlist piece view.
+  The TOV Wishlist app fetches this section with
+  /recommendations/products?product_id=<id>&limit=10&intent=related&section_id=tov-wishlist-recommended-items
+  and shows these cards in its own carousel. It renders TOV's normal PLP card
+  (snippets/card-product-listings.liquid), the same one sections/collection-product-grid.liquid uses.
+  Do not add this section to any page template.
+{% endcomment %}
+
+{%- comment -%} TOV-Wishlist: same assets as sections/collection-product-grid.liquid {%- endcomment -%}
+{{ 'component-card.css' | asset_url | stylesheet_tag }}
+{{ 'component-price.css' | asset_url | stylesheet_tag }}
+{{ 'plp-custom.css' | asset_url | stylesheet_tag }}
+<link rel="stylesheet" href="{{ 'template-collection.css' | asset_url }}" media="print" onload="this.media='all'">
+<noscript>{{ 'template-collection.css' | asset_url | stylesheet_tag }}</noscript>
+{%- if section.settings.enable_quick_add -%}
+  <link rel="stylesheet" href="{{ 'quick-add.css' | asset_url }}" media="print" onload="this.media='all'">
+  <noscript>{{ 'quick-add.css' | asset_url | stylesheet_tag }}</noscript>
+  <script src="{{ 'quick-add.js' | asset_url }}" defer="defer"></script>
+  <script src="{{ 'product-form.js' | asset_url }}" defer="defer"></script>
+{%- endif -%}
+<script src="{{ 'plp-custom.js' | asset_url }}" defer></script>
+
+<div class="pvb-recs" data-pvb-recs data-performed="{{ recommendations.performed }}" data-intent="{{ recommendations.intent }}" data-count="{{ recommendations.products_count }}">
+  {%- if recommendations.performed and recommendations.products_count > 0 -%}
+    {%- for product in recommendations.products -%}
+      <div class="pvb-recs__item" data-product-id="{{ product.id }}" data-handle="{{ product.handle }}">
+        {%- render 'card-product-listings',
+          card_product: product,
+          media_aspect_ratio: section.settings.image_ratio,
+          show_secondary_image: section.settings.show_secondary_image,
+          show_vendor: section.settings.show_vendor,
+          show_rating: section.settings.show_rating,
+          lazy_load: forloop.index,
+          show_color_swatches: section.settings.enable_color_swatch,
+          show_quick_add: section.settings.enable_quick_add,
+          section_id: section.id,
+          show_custom_message: section.settings.show_custom_message,
+          custom_message_text: settings.custom_message_text,
+          gift_icon: settings.gift_icon
+        -%}
+      </div>
+    {%- endfor -%}
+  {%- endif -%}
+</div>
+
+{% schema %}
+{
+  "name": "TOV Wishlist recommended",
+  "settings": [
+    {
+      "type": "select",
+      "id": "image_ratio",
+      "label": "Image ratio",
+      "options": [
+        { "value": "adapt", "label": "Adapt to image" },
+        { "value": "portrait", "label": "Portrait (4:5)" },
+        { "value": "square", "label": "Square (1:1)" }
+      ],
+      "default": "portrait"
+    },
+    { "type": "checkbox", "id": "show_secondary_image", "label": "Show second image on hover", "default": true },
+    { "type": "checkbox", "id": "show_vendor", "label": "Show vendor", "default": false },
+    { "type": "checkbox", "id": "show_rating", "label": "Show rating", "default": false },
+    { "type": "checkbox", "id": "enable_color_swatch", "label": "Show color swatches", "default": true },
+    { "type": "checkbox", "id": "enable_quick_add", "label": "Show Quick View", "default": true },
+    { "type": "checkbox", "id": "show_custom_message", "label": "Show custom message", "default": false }
+  ]
+}
+{% endschema %}
+```
+
+- **File:** sections/tov-wishlist-recommended-items.liquid (a new file; TOV copy: design/tov-live/tov-wishlist-recommended-items.liquid)
+- **Where:** Create the file and paste the code. Do not add the section to any page or template: the app fetches it. The file renders the theme's collection card (TOV: `card-product-listings`); on another theme replace the `render` line with that theme's card snippet (Dawn: `card-product`) and keep the wrapper `<div class="pvb-recs__item" data-product-id="{{ product.id }}">`, which the app reads to leave out pieces already saved. Then open Theme editor > App embeds > Wishlist > You might also like and check Theme section for cards matches the file name (default `tov-wishlist-recommended-items`). The other settings there (show, title, max pieces, recommendation type, image ratio, color swatches, Quick View, second image) apply in the row only; image ratio, swatches, Quick View and second image are applied with CSS to TOV card classes (`.card__media`, `.media`, classes containing `swatch`, `quick-add` or `quick-view`, `.media--hover-effect`) and are best effort on other themes.
+- **If missing:** If the section is missing, blank or returns no cards, the app uses its own card. Turn the row off in the embed with Show You might also like.
+- **Check:** Open a piece on the wishlist page: a row with the title and the theme's cards appears, none of them already in your lists. Save one: it fades out of the row. On a phone the row swipes with a peek of the next card. Change a setting in the theme editor: the row updates in the preview.
+
+## 8. Second Opinion Links (Optional)
 
 Any button or link can start the share flow or open How It Works. A New badge shows on Second Opinion buttons until the shopper has tried the flow.
 
@@ -96,7 +178,7 @@ Any button or link can start the share flow or open How It Works. A New badge sh
 - **If missing:** The app already adds both inside the drawer, wishlist page and product page; these are only for extra links.
 - **Check:** Click the link: How It Works opens as a sheet (a modal on desktop).
 
-## 8. Remove Swym
+## 9. Remove Swym
 
 Swym draws its own header link, product page heart and card hearts. Remove them once ours are in so there is one wishlist.
 
@@ -109,7 +191,7 @@ Delete .swym-wishlist-button-bar and the Swym header links
 - **If missing:** Both wishlists show until Swym is switched off.
 - **Check:** Search the theme for `swym`: only unused leftovers remain.
 
-## 9. TOV Live Theme (Swym Today)
+## 10. TOV Live Theme (Swym Today)
 
 - The live theme uses Swym: `.swym-pdp-btn` holds `<product-form>`, then Swym's `.swym-wishlist-button-bar`, then `<pickup-availability>` (see design/tov-live/pdp-buy-buttons.md).
 - Header: sections/header-v2.liquid has three headers (main `.header-v2__icons`, condensed `.header-v2-condensed`, mobile). Replace each Swym link (`/pages/swym-wishlist`) with the header mount, in all three.

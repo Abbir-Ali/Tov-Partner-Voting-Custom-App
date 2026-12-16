@@ -207,11 +207,15 @@ import { wlCard, wlViewShell } from "../shared/skeleton.js";
 
   function abs(u) { return u && u.indexOf("//") === 0 ? "https:" + u : u; }
 
-  function imgUrl(p, v) {
+  function imgUrl(p, v, w) {
     var src = imgSrc(p, v);
     if (!src) return "";
     src = abs(src);
-    return src + (src.indexOf("?") > -1 ? "&" : "?") + "width=500";
+    return src + (src.indexOf("?") > -1 ? "&" : "?") + "width=" + (w || 500);
+  }
+  // srcset for a card or gallery image (the CDN resizes by width)
+  function imgSet(p, v, ws) {
+    return ws.map(function (w) { return imgUrl(p, v, w) + " " + w + "w"; }).join(", ");
   }
 
   function addToCart(ids, qty) {
@@ -254,6 +258,7 @@ import { wlCard, wlViewShell } from "../shared/skeleton.js";
   }
   function extra() { return lazy("extra", data.extraV, "__pvbWlExtra"); }
   function share() { return lazy("share", data.shareV, "__pvbWlShare"); }
+  function recs() { return lazy("recs", data.recsV, "__pvbWlRecs"); }
 
   window.addEventListener("popstate", function () {
     var back = !qs("item");
@@ -470,7 +475,7 @@ import { wlCard, wlViewShell } from "../shared/skeleton.js";
     var src = imgUrl(p, v);
     var url = shopRoot + "products/" + p.handle + (v ? "?variant=" + v.id : "");
     var sale = (v ? v.compare_at_price : p.compare_at_price) > (v ? v.price : p.price);
-    card.querySelector(".pvb-wl-img").innerHTML = (src ? '<a data-view href="' + esc(url) + '"><img src="' + esc(src) + '" alt="' + esc(p.title) + '" loading="lazy"></a>' : "") + (sale ? '<span class="wl-badge">Sale</span>' : "");
+    card.querySelector(".pvb-wl-img").innerHTML = (src ? '<a data-view href="' + esc(url) + '"><img src="' + esc(src) + '" srcset="' + esc(imgSet(p, v, [320, 640, 960])) + '" sizes="(min-width:1000px) 330px, 50vw" alt="' + esc(p.title) + '" loading="lazy"></a>' : "") + (sale ? '<span class="wl-badge">Sale</span>' : "");
     card.querySelector(".pvb-wl-ptitle").innerHTML = '<a data-view href="' + esc(url) + '">' + esc(p.title) + "</a>";
     var multi = p.variants.length > 1;
     var on = p.options || [];
@@ -764,10 +769,10 @@ import { wlCard, wlViewShell } from "../shared/skeleton.js";
   // Internals for wishlist-extra.js
   window.__pvbWl = {
     root: root, loggedIn: loggedIn, shopRoot: shopRoot,
-    esc: esc, api: api, money: money, variantOf: variantOf, imgUrl: imgUrl, imgSrc: imgSrc,
+    esc: esc, api: api, money: money, variantOf: variantOf, imgUrl: imgUrl, imgSet: imgSet, imgSrc: imgSrc,
     addToCart: addToCart, findList: findList, currentListId: currentListId, fillCard: fillCard,
     total: total, note: note, guestKey: GUEST_KEY, lists: function () { return lists; }, max: function () { return data.maxLists; },
-    pieces: pieces, share: share, go: go, extra: extra, caret: CHEV,
+    pieces: pieces, share: share, go: go, extra: extra, recs: recs, caret: CHEV,
     // Redraw whichever view is open (home or the list page)
     renderList: function (l) { if (currentListId()) renderList(l); else renderHome(); },
     // Remember a confirmed variant (key "listId:variantId") for this browser session

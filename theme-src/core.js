@@ -242,6 +242,10 @@
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
 
+  // Shopify CDN width param, and a srcset from a list of widths
+  function sized(u, w) { return u ? u + (u.indexOf('?') > -1 ? '&' : '?') + 'width=' + w : ''; }
+  function imgSet(u, ws) { return ws.map(function (w) { return sized(u, w) + ' ' + w + 'w'; }).join(', '); }
+
   function safeImageUrl(url) {
     if (!url) return '';
     try {
@@ -508,7 +512,7 @@
     hasItem: hasItem, hasProduct: hasProduct, hasHandle: hasHandle, addItem: addItem, removeItem: removeItem,
     dispatchEvent: dispatchEvent, publishEvent: publishEvent, fetchProduct: fetchProduct,
     findVariant: findVariant, toNumericId: toNumericId, escapeHtml: escapeHtml,
-    safeImageUrl: safeImageUrl, formatMoney: formatMoney, lockScroll: lockScroll, unlockScroll: unlockScroll,
+    safeImageUrl: safeImageUrl, sized: sized, imgSet: imgSet, formatMoney: formatMoney, lockScroll: lockScroll, unlockScroll: unlockScroll,
     tapHeart: tapHeart, toast: toast, loadAsset: loadAsset, openPicker: openPicker, wishlistUrl: wishlistUrl, warm: warm, cartChanged: cartChanged,
     isSavedForYou: isSavedForYou,
     // Pieces in the main lists (Saved for You pieces are shown apart)

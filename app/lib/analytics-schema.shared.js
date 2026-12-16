@@ -43,6 +43,10 @@ export const EVENT_SCHEMA = {
   second_opinion_howitworks_open: { client: true, meta: {} },
   second_opinion_moment_prompt_shown: { client: true, meta: {} },
   second_opinion_moment_prompt_click: { client: true, meta: {} },
+  // Piece view recommendations
+  rec_shown: { client: true, meta: { count: int } },
+  rec_click: { client: true, meta: {} },
+  rec_save: { client: true, meta: {} },
 
   // Server
   board_shared: { client: false, meta: {} },

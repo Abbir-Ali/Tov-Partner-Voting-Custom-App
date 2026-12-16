@@ -14,6 +14,7 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { WISHLIST_JS, WISHLIST_CSS } from "../app/wishlist-page/dist/wishlist-assets.server.js";
 import { WISHLIST_EXTRA_JS } from "../app/wishlist-page/dist/wishlist-extra-assets.server.js";
+import { WISHLIST_RECS_JS } from "../app/wishlist-page/dist/wishlist-recs-assets.server.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const assets = join(root, "extensions", "pvb-theme", "assets");
@@ -24,34 +25,35 @@ const ok = (c, n) => { if (c) pass++; else { fail++; console.log("FAIL:", n); } 
 
 const IMG = (n) => `https://cdn.shopify.com/s/files/1/x/${n}.jpg`;
 const V = (id, title, options, price, cmp, available, img) => ({ id, title, options, price, compare_at_price: cmp, available, sku: "S" + id, featured_image: img ? { src: IMG(img) } : null });
-const MOON = { id: 1, handle: "moon-twin-bed", title: "Moon Twin Bed", featured_image: IMG("cream"), price: 62910, compare_at_price: 0, options: ["Color"], images: [IMG("cream"), IMG("rose"), IMG("blue")], media: [], variants: [V(1001, "Rose", ["Rose"], 62910, 0, false, "rose"), V(1002, "Blue", ["Blue"], 62910, 0, true, "blue")] };
-const PERO = { id: 2, handle: "pero-table", title: "Pero Dark Oak Side Table", featured_image: IMG("pero"), price: 25900, compare_at_price: 32000, options: ["Title"], images: [IMG("pero")], media: [], variants: [V(2001, "Default Title", ["Default Title"], 25900, 32000, true, null)] };
-const SOFA = { id: 3, handle: "tristine-sofa", title: "Tristine Sofa", featured_image: IMG("sofa"), price: 189900, compare_at_price: 0, options: ["Color", "Size"], images: [IMG("sofa")], media: [], variants: [V(3001, "Cream / 96", ["Cream", "96"], 189900, 0, true, null), V(3002, "Grey / 96", ["Grey", "96"], 189900, 0, true, null)] };
+const MOON = { id: 8600000001, handle: "moon-twin-bed", title: "Moon Twin Bed", featured_image: IMG("cream"), price: 62910, compare_at_price: 0, options: ["Color"], images: [IMG("cream"), IMG("rose"), IMG("blue"), IMG("m4"), IMG("m5"), IMG("m6"), IMG("m7"), IMG("m8")], media: [], variants: [V(1001, "Rose", ["Rose"], 62910, 0, false, "rose"), V(1002, "Blue", ["Blue"], 62910, 0, true, "blue")] };
+const PERO = { id: 8600000002, handle: "pero-table", title: "Pero Dark Oak Side Table", featured_image: IMG("pero"), price: 25900, compare_at_price: 32000, options: ["Title"], images: [IMG("pero")], media: [], variants: [V(2001, "Default Title", ["Default Title"], 25900, 32000, true, null)] };
+const SOFA = { id: 8600000003, handle: "tristine-sofa", title: "Tristine Sofa", featured_image: IMG("sofa"), price: 189900, compare_at_price: 0, options: ["Color", "Size"], images: [IMG("sofa")], media: [], variants: [V(3001, "Cream / 96", ["Cream", "96"], 189900, 0, true, null), V(3002, "Grey / 96", ["Grey", "96"], 189900, 0, true, null)] };
 const PRODUCTS = { "moon-twin-bed": MOON, "pero-table": PERO, "tristine-sofa": SOFA };
 const card = (p, v, n, o) => ({ v: String(v.id), h: p.handle, t: p.title, vt: v.title === "Default Title" ? "" : v.title, i: (v.featured_image && v.featured_image.src) || p.featured_image, p: v.price, c: v.compare_at_price, a: v.available, n, o, f: String(p.variants[0].id) });
 const CARDS = [card(MOON, MOON.variants[0], 2, ["Color"]), card(PERO, PERO.variants[0], 1, ["Title"]), card(SOFA, SOFA.variants[0], 2, ["Color", "Size"])];
-const it = (v, p) => ({ variantId: String(v.id), productId: String(8600000000 + p.id), handle: p.handle });
+const it = (v, p) => ({ variantId: String(v.id), productId: String(p.id), handle: p.handle });
 const LISTS = () => [
   { id: "default", name: "My Wishlist", items: [it(MOON.variants[0], MOON), it(PERO.variants[0], PERO), it(SOFA.variants[0], SOFA)] },
   { id: "wl_bed", name: "Bedroom with a very long list name here", items: [] },
 ];
 
 const b64 = (o) => Buffer.from(JSON.stringify(o), "utf8").toString("base64");
-const pageHtml = () => `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+const pageHtml = (drawerAttrs = "") => `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fx.test/a/pvb-board.css"><style>${WISHLIST_CSS}</style></head><body style="margin:0">
 <div class="pvb-wl" data-first-name="Sam" data-shop="TOV" data-country="US" data-multi=""></div>
 <script type="application/json" id="pvb-wl-data" data-encoding="base64">${b64({ loggedIn: true, shopName: "TOV", lists: LISTS(), cards: CARDS, img: {}, so: [], maxLists: 10, extraV: "1", shareV: "1" })}</script>
-<div class="pvb-drawer" data-pvb-drawer></div><div id="pvb-assets" hidden data-picker="https://fx.test/a/pvb-list-picker.js" data-toast="https://fx.test/a/pvb-toast.js" data-lazy="https://fx.test/a/pvb-server-lazy.js"></div>
+<div class="pvb-drawer" data-pvb-drawer${drawerAttrs}></div><div id="pvb-assets" hidden data-picker="https://fx.test/a/pvb-list-picker.js" data-toast="https://fx.test/a/pvb-toast.js" data-lazy="https://fx.test/a/pvb-server-lazy.js"></div>
 <script type="application/json" id="pvb-wishlist-data">{"loggedIn":true,"maxItems":200,"maxLists":10}</script>
 <script type="application/json" id="pvb-wishlist-items">[]</script>
 <script>window.Shopify={routes:{root:"/"},analytics:{publish:function(){}},currency:{active:"USD"}};</script>
 <script src="https://fx.test/a/pvb-core.js"></script><script src="https://fx.test/a/pvb-server.js"></script>
 <script>${WISHLIST_JS}</script></body></html>`;
 
-async function open(browser, { url = "/apps/board/wishlist?list=default", viewport = { width: 1440, height: 900 } } = {}) {
+async function open(browser, { url = "/apps/board/wishlist?list=default", viewport = { width: 1440, height: 900 }, drawerAttrs = "", recs = RECS } = {}) {
   const ctx = await browser.newContext({ viewport });
   const page = await ctx.newPage();
   const calls = [];
+  const state = LISTS();
   page.on("pageerror", (e) => ok(false, "page error: " + e.message));
   await page.route("https://**/*", async (route) => {
     const req = route.request();
@@ -59,13 +61,18 @@ async function open(browser, { url = "/apps/board/wishlist?list=default", viewpo
     const json = (b) => route.fulfill({ contentType: "application/json", body: JSON.stringify(b) });
     if (u.hostname === "cdn.shopify.com") return route.fulfill({ contentType: "image/svg+xml", body: `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="100" height="100" fill="#d8c9b8"/></svg>` });
     if (u.hostname !== "fx.test") return route.fulfill({ status: 404, body: "" });
-    if (u.pathname === "/apps/board/wishlist") return route.fulfill({ contentType: "text/html", body: pageHtml() });
+    if (u.pathname === "/apps/board/wishlist") return route.fulfill({ contentType: "text/html", body: pageHtml(drawerAttrs) });
+    if (u.pathname === "/apps/board/wishlist/recs.js") return route.fulfill({ contentType: "application/javascript", body: WISHLIST_RECS_JS });
     if (u.pathname === "/apps/board/wishlist/extra.js") return route.fulfill({ contentType: "application/javascript", body: WISHLIST_EXTRA_JS });
-    if (u.pathname === "/apps/board/api/excluded") return json({ ok: true, h: [] });
+    if (u.pathname === "/apps/board/api/excluded") return json({ ok: true, h: ["rec-7"] });
+    if (u.pathname === "/recommendations/products.json") { calls.push({ path: "recs-json", intent: u.searchParams.get("intent") }); return json({ products: u.searchParams.get("intent") === "complementary" ? recs.slice(0, 0) : recs }); }
+    if (u.pathname === "/recommendations/products") { calls.push({ path: "recs-section", section: u.searchParams.get("section_id") }); return route.fulfill({ contentType: "text/html", body: themeHtml(recs.filter((x) => x.available)) }); }
     if (u.pathname === "/apps/board/api/wishlist/cards") return json({ ok: true, cards: CARDS });
-    if (u.pathname === "/apps/board/api/wishlist") return json({ ok: true, data: { lists: LISTS() } });
+    if (u.pathname === "/apps/board/api/wishlist") return json({ ok: true, data: { lists: state } });
     if (u.pathname.startsWith("/apps/board/api/wishlist/")) {
-      calls.push({ path: u.pathname.split("/").pop(), method: req.method(), body: JSON.parse(req.postData() || "{}") });
+      const b = JSON.parse(req.postData() || "{}");
+      calls.push({ path: u.pathname.split("/").pop(), method: req.method(), body: b });
+      if (req.method() === "PATCH" && b.newVariantId) state.forEach((l) => l.items.forEach((x) => { if (String(x.variantId) === String(b.variantId)) x.variantId = String(b.newVariantId); }));
       return json({ ok: true, data: { changed: true, added: true, removed: true, count: 1 } });
     }
     if (u.pathname.startsWith("/products/")) { const p = PRODUCTS[u.pathname.split("/").pop().replace(".js", "")]; return p ? json(p) : route.fulfill({ status: 404, body: "" }); }
@@ -78,6 +85,10 @@ async function open(browser, { url = "/apps/board/wishlist?list=default", viewpo
   await page.goto("https://fx.test" + url);
   return { ctx, page, calls };
 }
+
+const RP = (n, extra = {}) => ({ id: 8700000000 + n, handle: "rec-" + n, title: "Rec " + n, url: "/products/rec-" + n, available: true, price: 10000 + n, compare_at_price: 0, featured_image: IMG("rec" + n), variants: [{ id: 8800000000 + n, available: true }], ...extra });
+const RECS = [RP(1), RP(2), RP(3, { available: false }), RP(4), RP(5), { ...RP(6), id: PERO.id, handle: "pero-table" }, RP(7), RP(8), RP(9), RP(10), RP(11)];
+const themeHtml = (list) => `<div class="pvb-recs" data-pvb-recs data-performed>` + list.map((p) => `<div class="pvb-recs__item" data-product-id="${p.id}" data-handle="${p.handle}"><product-card class="tov-card"><a href="${p.url}">${p.title}</a></product-card></div>`).join("") + "</div>";
 
 const browser = await chromium.launch();
 const cardOf = (page, h) => page.locator(`[data-handle="${h}"]`).first();
@@ -181,6 +192,12 @@ for (const [tag, viewport, icons] of [["d", { width: 1440, height: 900 }, true],
     await cardOf(pg, "moon-twin-bed").locator(".pvb-wl-ptitle a").click();
     await pg.waitForSelector(".pvb-wc [data-cart]", { timeout: 8000 });
     await pg.waitForTimeout(600);
+    for (const k of ["7", "4", "0"]) {
+      await pg.click(`[data-img="${k}"]`);
+      await pg.waitForTimeout(700);
+      const cut = await pg.evaluate(() => { const t = document.querySelector(".pvb-wc-th"), tr = t.getBoundingClientRect(); return [...t.querySelectorAll("button")].filter((b) => { const r = b.getBoundingClientRect(); const inside = r.top >= tr.top - 1 && r.bottom <= tr.bottom + 1; const outside = r.bottom <= tr.top + 1 || r.top >= tr.bottom - 1; return !inside && !outside; }).length; });
+      ok(cut === 0, "rail shows whole thumbnails only (image " + k + ", half thumbnails: " + cut + ")");
+    }
     await pg.click('[data-img="0"]');
     await pg.waitForTimeout(500);
     ok(!(await pg.locator('[data-d="-1"]').isVisible()) && (await pg.locator('[data-d="1"]').isVisible()), "prev arrow hidden on the first image, next still shown");
@@ -197,9 +214,58 @@ for (const [tag, viewport, icons] of [["d", { width: 1440, height: 900 }, true],
     await pg.screenshot({ path: join(SHOTS, "t85b-piece-view.png"), fullPage: true });
     await pg.click("[data-back-c]");
     await pg.waitForSelector(".wl-add");
-    ok(/Blue/.test((await cardOf(pg, "moon-twin-bed").innerText())), "card agrees after going back");
+    const ct = await cardOf(pg, "moon-twin-bed").innerText();
+    ok(/Blue/.test(ct), "card agrees after going back: " + ct.replace(/\s+/g, " "));
   } catch (e) { ok(false, "piece view: " + String(e.message).split("\n")[0]); await v.page.screenshot({ path: join(SHOTS, "t85b-piece-error.png"), fullPage: true }).catch(() => {}); }
   await v.ctx.close();
+}
+
+// Recommendations row: theme cards, own cards, hidden when fewer than two
+async function recsRow(attrs, recs) {
+  const o = await open(browser, { drawerAttrs: attrs, recs });
+  await o.page.waitForSelector(".wl-add", { timeout: 8000 });
+  await cardOf(o.page, "moon-twin-bed").locator(".pvb-wl-ptitle a").click();
+  await o.page.waitForTimeout(900);
+  return o;
+}
+{
+  const t = await recsRow("", RECS);
+  try {
+    ok((await t.page.locator(".wl-rc-hd h2").textContent()) === "You might also like", "recs: title");
+    const items = await t.page.locator(".wl-rc-i").count();
+    ok(items === 8, "recs: theme cards, capped at 8, saved/sold out/excluded/current left out: " + items);
+    const ids = await t.page.locator(".wl-rc-i").evaluateAll((n) => n.map((x) => x.getAttribute("data-pid")));
+    ok(!ids.includes("8600000002") && !ids.includes("8700000003") && !ids.includes("8700000007"), "recs: filtered ids");
+    ok(t.calls.some((c) => c.path === "recs-section" && c.section === "tov-wishlist-recommended-items"), "recs: default theme section requested");
+    await t.page.screenshot({ path: join(SHOTS, "t86-recs-theme-d.png"), fullPage: true });
+    await t.page.evaluate(() => window.dispatchEvent(new CustomEvent("pvb:saved", { detail: { variantId: "8800000001", count: 4 } })));
+    await t.page.waitForTimeout(500);
+    ok((await t.page.locator(".wl-rc-i").count()) === 7, "recs: a saved piece leaves the row");
+  } catch (e) { ok(false, "recs theme: " + String(e.message).split("\n")[0]); }
+  await t.ctx.close();
+  const own = await recsRow(' data-recs-section="" data-recs-title="More To Love" data-recs-max="4"', RECS);
+  try {
+    ok((await own.page.locator(".wl-rc-hd h2").textContent()) === "More To Love", "recs own: title from the embed");
+    ok((await own.page.locator(".wl-rc-c:not(.wl-rc-sk)").count()) === 4, "recs own: max pieces setting");
+    ok(!own.calls.some((c) => c.path === "recs-section"), "recs own: no section request when blank");
+    ok((await own.page.locator(".wl-rc-h").first().getAttribute("aria-label")).startsWith("Save "), "recs own: heart labelled");
+    await own.page.screenshot({ path: join(SHOTS, "t86-recs-own-d.png"), fullPage: true });
+  } catch (e) { ok(false, "recs own: " + String(e.message).split("\n")[0]); }
+  await own.ctx.close();
+  const off = await recsRow(' data-recs-on="0"', RECS);
+  ok((await off.page.locator(".wl-rc").count()) === 0 && !off.calls.some((c) => c.path === "recs-json"), "recs off: nothing fetched or shown");
+  await off.ctx.close();
+  const few = await recsRow("", [RP(1), RP(3, { available: false })]);
+  ok((await few.page.locator(".wl-rc").count()) === 0, "recs: row hidden when fewer than 2 remain");
+  await few.ctx.close();
+  const m = await open(browser, { viewport: { width: 390, height: 844 }, drawerAttrs: ' data-recs-section=""' });
+  await m.page.waitForSelector(".wl-add");
+  await cardOf(m.page, "moon-twin-bed").locator(".pvb-wl-ptitle a").click();
+  await m.page.waitForTimeout(900);
+  ok(!(await m.page.locator(".wl-rc-ar").isVisible()), "recs mobile: no arrows, swipe");
+  await m.page.locator(".wl-rc").scrollIntoViewIfNeeded();
+  await m.page.screenshot({ path: join(SHOTS, "t86-recs-own-m.png") });
+  await m.ctx.close();
 }
 
 await browser.close();

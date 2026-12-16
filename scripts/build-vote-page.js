@@ -32,12 +32,14 @@ const RESULTS_SIZE_LIMIT = 29500; // was 29400; raised for the next-step line (T
 
 const WISHLIST_PAGE_DIR = join(ROOT, "app", "wishlist-page");
 const WISHLIST_DIST_DIR = join(WISHLIST_PAGE_DIR, "dist");
-const WISHLIST_JS_LIMIT = 27300; // page JS budget (H12c2)
-const WISHLIST_SIZE_LIMIT = 47100; // JS + CSS
+const WISHLIST_JS_LIMIT = 27500; // page JS budget (H12c2)
+const WISHLIST_SIZE_LIMIT = 47300; // JS + CSS
 // Lazy chunk (Select Variant popup + product view), served from /apps/board/wishlist/extra.js
-const WISHLIST_EXTRA_LIMIT = 23000;
+const WISHLIST_EXTRA_LIMIT = 23800;
 // Lazy chunk (public lists + share sheet), served from /apps/board/wishlist/share.js
 const WISHLIST_SHARE_LIMIT = 4900;
+// Lazy chunk (piece view recommendations), served from /apps/board/wishlist/recs.js
+const WISHLIST_RECS_LIMIT = 10500;
 
 const MY_BOARDS_PAGE_DIR = join(ROOT, "app", "my-boards-page");
 const MY_BOARDS_DIST_DIR = join(MY_BOARDS_PAGE_DIR, "dist");
@@ -195,6 +197,9 @@ async function build() {
 
   console.log("Building wishlist share chunk...");
   await buildChunk("share", WISHLIST_SHARE_LIMIT);
+
+  console.log("Building wishlist recs chunk...");
+  await buildChunk("recs", WISHLIST_RECS_LIMIT);
 
   console.log("Building my boards page...");
   await buildPage("myboards", MY_BOARDS_PAGE_DIR, MY_BOARDS_DIST_DIR, MY_BOARDS_SIZE_LIMIT);
