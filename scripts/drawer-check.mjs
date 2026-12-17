@@ -179,6 +179,31 @@ for (const [tag, viewport] of [["d", { width: 1440, height: 900 }], ["m", { widt
   await ctx.close();
 }
 
+// T87d: Saved for You apart, badge, partial cache keeps drawn cards
+{
+  const { ctx, page } = await open(browser, { delay: 2500 });
+  try {
+    await page.evaluate((c) => sessionStorage.setItem("pvb:cards:v1", JSON.stringify({ ts: Date.now(), cards: Object.fromEntries(c.slice(0, 4).map((x) => [x.v, x])) })), CARDS);
+    await page.reload();
+    await page.waitForSelector(".pvb-pill:not([hidden])");
+    await page.click(".pvb-pill");
+    await page.waitForTimeout(150);
+    ok((await page.locator(".pvb-item:not(.pvb-sk):not(.pvb-item-gone)").count()) === 4 && (await page.locator(".pvb-sk").count()) === 2, "partial cache: 4 cached cards drawn at once, skeleton only for the 2 new pieces");
+    await page.waitForFunction(() => !document.querySelector(".pvb-sk"), null, { timeout: 6000 });
+    ok((await page.locator(".pvb-sk").count()) === 0, "skeletons gone once the new cards arrive");
+    ok((await page.locator(".pvb-sec h3").textContent()) === "Saved for you \u00B7 2" && /Not counted/.test(await page.locator(".pvb-sec p").textContent()), "Saved for you section heading and helper");
+    const order = await page.locator(".pvb-drawer-items > li").evaluateAll((n) => n.map((x) => x.classList.contains("pvb-sec") ? "S" : x.querySelector(".pvb-sv") ? "v" : "o").join(""));
+    ok(order === "ooooSvv", "own pieces first, then the section, then Saved for You: " + order);
+    const sv = await page.locator(".pvb-sv").first().evaluate((e) => { const c = getComputedStyle(e); const s = e.querySelector("svg").getBoundingClientRect(); return [c.width, c.height, c.borderTopWidth, c.borderTopColor, Math.round(s.width), c.backgroundColor].join("|"); });
+    ok(sv === "26px|26px|1px|rgb(242, 196, 198)|15|rgb(255, 255, 255)", "sparkle badge 26px, blush border, 15px icon: " + sv);
+    const off = await page.evaluate(() => { const i = document.querySelector(".pvb-sv").closest(".pvb-item-image-wrap").getBoundingClientRect(), b = document.querySelector(".pvb-sv").getBoundingClientRect(); return [Math.round(b.left - i.left), Math.round(b.top - i.top)].join(); });
+    ok(off === "8,8", "badge 8px from the image corner: " + off);
+    ok((await page.locator(".pvb-sv").first().evaluate((e) => !!e.closest(".pvb-item").querySelector(".pvb-item-heart svg"))), "Saved for You card keeps the usual heart");
+    await page.screenshot({ path: join(SHOTS, "t87d-drawer-d.png") });
+  } catch (e) { ok(false, "saved for you drawer: " + e.message.split("\n")[0]); }
+  await ctx.close();
+}
+
 await browser.close();
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

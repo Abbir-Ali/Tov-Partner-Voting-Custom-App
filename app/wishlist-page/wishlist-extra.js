@@ -290,7 +290,7 @@ import CSS from "./wishlist-extra.css";
         '<div class="pvb-wc-q"><div class="wl-qty"><button type="button" aria-label="Fewer" data-vq="-1">&minus;</button><span aria-live="polite" data-qn>1</span><button type="button" aria-label="More" data-vq="1">+</button></div>' +
         '<button class="pvb-wl-btn" data-cart>Add to Cart</button></div><p class="wl-note" role="status" data-note></p>' +
         '<div class="pvb-wc-l"><a class="pvb-wl-btn pvb-wl-ghost" data-pdp href="' + esc(url) + '">View Full Details</a>' +
-        (W.loggedIn ? '<span class="wl-sl"><span class="wl-sv">Saved in</span><button class="wl-lchip" data-lists-c aria-label="Add to or move between lists"><span>' + esc(listsLabel(nLists())) + "</span>" + W.caret + "</button></span>" : "") + "</div></div></div>";
+        (W.loggedIn ? '<span class="wl-sl"><button class="wl-lchip" data-lists-c aria-label="Add to or move between lists">' + W.ic("h") + "<span>" + esc(listsLabel(nLists())) + "</span>" + W.caret + "</button></span>" : "") + "</div></div></div>";
 
       var gal = root.querySelector(".pvb-wc-gal");
       var th = root.querySelector(".pvb-wc-th") || document.createElement("div");

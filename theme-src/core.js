@@ -402,7 +402,7 @@
     var auto = saved && isSavedForYou(vid);
     if (srv && (!saved || auto || srv.inOtherList(vid))) {
       return warm().then(function () {
-        window.__pvbPicker.open(item, { preselectDefault: !saved }, origin);
+        window.__pvbPicker.open(item, { preselectDefault: !saved || auto, smart: auto }, origin);
       }, function () {
         return saved ? removeItem(vid, item.productId) : addItem(item);
       });

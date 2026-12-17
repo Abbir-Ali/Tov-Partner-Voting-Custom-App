@@ -121,7 +121,7 @@ for (const [tag, viewport] of [["d", { width: 1440, height: 900 }], ["m", { widt
     const sale = await pero.locator(".pvb-wl-price, .wl-price").first().evaluate((e) => { const s = getComputedStyle(e); const c = e.querySelector("s, del"); return { w: s.fontWeight, col: s.color, cd: c ? getComputedStyle(c).textDecorationLine : "" }; });
     ok(sale.w === "600" && sale.cd === "line-through", tag + " sale price weight and strike " + JSON.stringify(sale));
     const chip = pero.locator(".wl-lchip");
-    ok((await pero.locator(".wl-sv").textContent()) === "Saved in" && (await chip.textContent()).trim() === "My Wishlist", tag + " Saved in chip");
+    ok((await pero.locator(".wl-sv").count()) === 0 && (await chip.textContent()).trim() === "My Wishlist" && (await chip.getAttribute("title")) === "My Wishlist", tag + " list pill, no Saved in text");
     ok((await chip.getAttribute("aria-label")) === "Move to another list, now in My Wishlist", tag + " chip aria-label");
     await page.screenshot({ path: join(SHOTS, `t85-wl-list-${tag}.png`), fullPage: true });
 
@@ -167,7 +167,7 @@ for (const [tag, viewport, icons] of [["d", { width: 1440, height: 900 }, true],
     ok((await first.isVisible()) === icons, tag + " icon row " + (icons ? "visible" : "hidden"));
     if (icons) {
       const t = await page.locator(".wl-ia").nth(1).locator(".wl-ib").evaluateAll((bs) => bs.map((b) => b.title));
-      ok(t.join() === "Rename,Share list · view only,Delete", tag + " tooltips: " + t.join());
+      ok(t.join() === "Rename,Share list · view only,Private, tap to make public,Delete", tag + " tooltips: " + t.join());
       const bb = await first.locator(".wl-ib").first().boundingBox();
       ok(bb.width >= 40 && bb.height >= 40, tag + " icon buttons at least 40px");
     }
@@ -186,7 +186,7 @@ for (const [tag, viewport, icons] of [["d", { width: 1440, height: 900 }, true],
     await page.waitForSelector(".wl-add", { timeout: 8000 });
     ok((await page.locator(".wl-smart").count()) === 0, "no Saved for you line under titles");
     const chip = cardOf(page, "pero-table").locator(".wl-lchip");
-    ok((await chip.locator("svg path").getAttribute("d")).startsWith("M3 4.5"), "chip uses the down caret");
+    ok((await chip.locator(".wl-sc path").getAttribute("d")).startsWith("M3 4.5"), "chip uses the down caret");
     await chip.scrollIntoViewIfNeeded();
     const bb = await chip.boundingBox();
     await page.mouse.click(bb.x + 4, bb.y + bb.height / 2);
@@ -217,7 +217,7 @@ for (const [tag, viewport, icons] of [["d", { width: 1440, height: 900 }, true],
     const q = await pg.locator(".pvb-wc-q .wl-qty").boundingBox();
     const c = await pg.locator("[data-cart]").boundingBox();
     ok(q && c && q.x + q.width <= c.x + 1, "quantity stepper sits left of Add to Cart");
-    ok((await pg.locator(".pvb-wc-l .wl-sv").textContent()) === "Saved in" && (await pg.locator("[data-lists-c]").textContent()).trim() === "My Wishlist", "piece view chip: Saved in + list name");
+    ok((await pg.locator(".pvb-wc-l .wl-sv").count()) === 0 && (await pg.locator("[data-lists-c]").textContent()).trim() === "My Wishlist", "piece view pill: list name, no Saved in");
     const inRail = await pg.evaluate(() => { const t = document.querySelector(".pvb-wc-th"), b = t && t.querySelector('[aria-current="true"]'); if (!b) return null; const r = b.getBoundingClientRect(), tr = t.getBoundingClientRect(); return r.top >= tr.top - 0.5 && r.bottom <= tr.bottom + 0.5 && r.left >= tr.left - 0.5 && r.right <= tr.right + 0.5; });
     ok(inRail !== false, "selected thumbnail is whole inside the rail");
     await pg.locator('.pvb-wx-p, [data-pills] button', { hasText: /^Blue$/ }).first().click();
@@ -374,6 +374,33 @@ async function recsRow(attrs, recs) {
   }
 }
 
+// T87d: list pill, Public / Private switch
+for (const [tag, viewport] of [["d", { width: 1440, height: 900 }], ["m", { width: 390, height: 844 }]]) {
+  const { ctx, page, calls } = await open(browser, { viewport });
+  try {
+    await page.waitForSelector(".wl-add", { timeout: 8000 });
+    const chip = page.locator(".wl-lchip").first();
+    const cs = await chip.evaluate((e) => { const c = getComputedStyle(e); return [c.height, c.borderTopWidth, c.borderTopColor, c.backgroundColor, c.textTransform].join("|"); });
+    ok(cs === "32px|1px|rgb(217, 207, 196)|rgb(255, 255, 255)|uppercase", tag + " list pill: 32px outline, white, uppercase: " + cs);
+    const rm = await page.locator(".wl-foot .wl-rm").first().boundingBox();
+    const cb = await chip.boundingBox();
+    ok(rm.width === 32 && rm.height === 32 && Math.abs(rm.y + 16 - (cb.y + 16)) <= 1, tag + " trash 32px round, centered on the pill row");
+    const sw = page.locator(".wl-vis");
+    ok((await sw.getAttribute("aria-checked")) === "false" && /private/i.test(await sw.innerText()), tag + " private list shows the Private switch");
+    ok((await page.locator(".wl-chip, [data-priv]").count()) === 0, tag + " no grey Public chip or Make private button");
+    await sw.click();
+    await page.waitForFunction(() => document.querySelector(".wl-vis").getAttribute("aria-checked") === "true");
+    ok(calls.some((c) => c.body && c.body.visibility === "public"), tag + " tapping the switch sends visibility public");
+    ok(/public/i.test(await page.locator(".wl-vis").innerText()) && (await page.locator(".wl-vis").evaluate((e) => getComputedStyle(e).color)) === "rgb(72, 91, 89)", tag + " Public switch in Forest");
+    await page.waitForSelector(".pvb-ts.is-on, .wl-note", { timeout: 3000 }).catch(() => {});
+    await page.screenshot({ path: join(SHOTS, `t87d-vis-${tag}.png`) });
+    await page.locator(".wl-vis").click();
+    await page.waitForFunction(() => document.querySelector(".wl-vis").getAttribute("aria-checked") === "false");
+    ok(calls.some((c) => c.body && c.body.visibility === "private"), tag + " second tap sends visibility private");
+  } catch (e) { ok(false, tag + " visibility switch: " + String(e.message).split("\n")[0]); await page.screenshot({ path: join(SHOTS, `t87d-error-${tag}.png`) }).catch(() => {}); }
+  await ctx.close();
+}
+
 // Share List (view-only link) modal: link icon, one modal, copy on open, inline reset
 for (const [tag, viewport] of [["d", { width: 1440, height: 900 }], ["m", { width: 390, height: 844 }]]) {
   const { ctx, page, calls } = await open(browser, { viewport });
@@ -392,7 +419,7 @@ for (const [tag, viewport] of [["d", { width: 1440, height: 900 }], ["m", { widt
     await page.waitForSelector(".pvb-ts.is-on", { timeout: 3000 }).catch(() => {});
     ok(/Link copied to your clipboard/.test(await page.locator(".pvb-ts").innerText().catch(() => "")), tag + " toast after copy on open");
     ok((await page.evaluate(() => navigator.clipboard.readText())).includes("/apps/board/list/tok1"), tag + " link copied on open");
-    ok(/Public/.test(await page.locator(".pvb-chip-pub").innerText()), tag + " Public chip in the modal");
+    ok((await page.locator(".pvb-chip-pub, [data-priv]").count()) === 0 && (await page.locator(".pvb-sl-foot [data-reset]").count()) === 1, tag + " modal: no Public chip or Make private, Reset link in the footer");
     await page.screenshot({ path: join(SHOTS, `t87b-modal-${tag}.png`) });
     await page.locator("[data-reset]").click();
     ok(await page.locator("[data-ask]").isVisible() && /Reset the link\? The old one stops working/.test(await page.locator("[data-ask]").innerText()), tag + " Reset link asks inline");

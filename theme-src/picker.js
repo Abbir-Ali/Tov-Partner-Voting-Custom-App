@@ -56,11 +56,13 @@
       '<h2 id="pvb-pk-h">Add to List</h2>' +
       '<p class="pvb-pk-t">' + esc(item.title) + '</p><p class="pvb-pk-s">' + esc(item.variantTitle && item.variantTitle !== 'Default Title' ? item.variantTitle : '') + '</p></div>' +
       '<button class="pvb-pk-x" type="button" data-x aria-label="Close"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div>' +
+      (opts.smart ? '<p class="pvb-pk-sv"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 18a2 2 0 0 1 2 2a2 2 0 0 1 2-2a2 2 0 0 1-2-2a2 2 0 0 1-2 2zm0-12a2 2 0 0 1 2 2a2 2 0 0 1 2-2a2 2 0 0 1-2-2a2 2 0 0 1-2 2zM9 18a6 6 0 0 1 6-6a6 6 0 0 1-6-6a6 6 0 0 1-6 6a6 6 0 0 1 6 6z"/></svg><span class="l">You viewed this often, so it\u2019s in Saved for you.</span><span class="s">Viewed often, so it\u2019s in Saved for you.</span></p>' : '') +
       '<div class="pvb-pk-c"></div>' +
       '<ul class="pvb-pk-l"><li class="pvb-sk-line"></li><li class="pvb-sk-line"></li></ul>' +
       '<p class="pvb-pk-h" hidden>Uncheck a list to remove it.</p>' +
       '<p class="pvb-pk-e" role="alert"></p>' +
-      '<div class="pvb-pk-a"><button class="pvb-pk-b" type="button" data-ok disabled>Save</button></div></div>';
+      '<div class="pvb-pk-a"><button class="pvb-pk-b" type="button" data-ok disabled>Save</button></div>' +
+      (opts.smart ? '<button type="button" class="pvb-pk-rm" data-rm><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>Remove from Saved for you</button>' : '') + '</div>';
     document.body.appendChild(wrap);
     pvb.lockScroll();
     onKey = trap;
@@ -156,6 +158,13 @@
     });
     wrap.addEventListener('click', function (e) {
       if ((e.target === wrap || e.target.closest('[data-x]'))) return close();
+      if (e.target.closest('[data-rm]')) {
+        var back = { variantId: item.variantId, productId: item.productId, handle: item.handle, saveType: 'smart' };
+        close();
+        pvb.removeItem(vid, item.productId);
+        pvb.toast('Removed from Saved for you', undefined, { variant: 'removed', action: { label: 'Undo', fn: function () { pvb.addItem(back); window.__pvbToast.hide(); } } });
+        return;
+      }
       var b = e.target.closest('[data-del],[data-keep],[data-yes]');
       if (!b) return;
       ask = b.getAttribute('data-del') || '';

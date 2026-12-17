@@ -121,6 +121,8 @@ function createFetchMock(responses = []) {
   const calls = [];
 
   const fetch = (url, opts) => {
+    // The excluded-handles list is a separate startup read, not part of the save queue
+    if (/api\/excluded/.test(String(url))) return Promise.resolve({ json: () => Promise.resolve({ ok: true, h: [] }) });
     calls.push({ url, opts });
     const idx = callCount++;
     const resp = responses[idx] || { ok: true };
@@ -368,7 +370,7 @@ async function runTests() {
   if (await test("Network failure: 1 request, no retry", async () => {
     const stub = createDOMStub({ loggedIn: true, serverItems: [] });
     let callCount = 0;
-    const rejectingFetch = () => { callCount++; return Promise.reject(new Error("network")); };
+    const rejectingFetch = (u) => { if (/api\/excluded/.test(String(u))) return Promise.reject(new Error("network")); callCount++; return Promise.reject(new Error("network")); };
     const fetchMock = { fetch: rejectingFetch, calls: [], getCallCount: () => callCount };
     const pvb = loadCore(stub, fetchMock);
 

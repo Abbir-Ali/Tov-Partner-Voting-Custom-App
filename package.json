@@ -19,7 +19,7 @@
     "check:alerts": "node scripts/wishlist-alerts-check.mjs",
     "events": "node scripts/show-events.js",
     "data:clear-boards": "node scripts/clear-board-data.js",
-    "check": "npm run lint && node scripts/css-tokens-check.mjs && node scripts/routes-import-check.mjs",
+    "check": "npm run lint && node scripts/css-tokens-check.mjs && node scripts/routes-import-check.mjs && node scripts/core-queue-check.mjs",
     "check:css": "node scripts/css-tokens-check.mjs",
     "test:vote": "node scripts/test/test-vote.mjs",
     "shopify": "shopify",
