@@ -1737,3 +1737,8 @@ Manual on the dev store (abbirali113; undo every change):
 - Live (dev store): open `/apps/board/wishlist?list=<id>&pvb_grid=1` on the myshopify domain for the 4px grid overlay. Expected: cards, toolbar and banner sit on the grid.
 - Live: drawer > Get a Second Opinion opens step 1 with all pieces ticked; Next, add a name, Create Link; Back, Create Link again: same links, no new board in My Second Opinions.
 - Live: Theme editor > App embeds > Wishlist no longer has Show Quick View (the row never shows it).
+
+## T87b Share List modal and mobile fixes
+- `node scripts/wishlist-ui-check.mjs` (89): link icon on header and card, one Share List modal, no "Making this list public" text, link copied on open with toast, Reset link asks inline and rotates, no NEW LINK pill. Shots: `.kiro/handoff/screens/t87b-*.png`.
+- Live (dev store, abbirali113): open a list, click Share List. Expected: modal "Share this list", toast "Link copied to your clipboard", Public chip, Reset link (Keep / Reset). Make the list private again and reset the link afterwards.
+- Live: wishlist page drawer opens at once with pieces (own first, then Saved for You) and a slide only, no fade.

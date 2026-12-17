@@ -68,10 +68,8 @@
     }
   }
 
-  // Footer buttons stay visible but disabled while product data loads (no layout jump)
+  // The footer buttons stay as they are while product data loads
   function setBusy(busy) {
-    if (cartBtn) cartBtn.disabled = busy;
-    if (shareBtn && !shareLoading) shareBtn.disabled = busy;
     panel.setAttribute('aria-busy', busy ? 'true' : 'false');
   }
 
@@ -104,10 +102,19 @@
   // ─── Card data ────────────────────────────────────────────────────────────
   var CARDS_KEY = 'pvb:cards:v1';
   var CARDS_TTL = 10 * 60 * 1000;
-  var cards = {}, cardsTs = Date.now();
+  var cards = {}, cardsTs = Date.now(), stale = false;
   try {
     var stored = JSON.parse(sessionStorage.getItem(CARDS_KEY) || '{}');
-    if (stored.ts && Date.now() - stored.ts < CARDS_TTL) { cards = stored.cards || {}; cardsTs = stored.ts; }
+    // Old cards still paint at once; one refresh runs behind them
+    if (stored.cards) { cards = stored.cards; cardsTs = stored.ts || 0; stale = !stored.ts || Date.now() - stored.ts >= CARDS_TTL; }
+  } catch (e) { /* ignore */ }
+  // The wishlist page already carries its card data
+  try {
+    var wl = document.getElementById('pvb-wl-data');
+    if (wl) {
+      var wd = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(wl.textContent.trim()), function (c) { return c.charCodeAt(0); })));
+      (wd.cards || []).forEach(function (c) { cards[c.v] = c; });
+    }
   } catch (e) { /* ignore */ }
 
   // One request per 120 pieces, all at once; resolves true when every chunk worked
@@ -137,7 +144,7 @@
   var drawnKey = '';
   var seenImg = {};
   var skTimer = 0;
-  var SPARK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.6L19.5 10.5l-5.6 1.9L12 18l-1.9-5.6L4.5 10.5l5.6-1.9z"/></svg>';
+  var SPARK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c.7 5.5 4.5 9.3 10 10-5.5.7-9.3 4.5-10 10-.7-5.5-4.5-9.3-10-10 5.5-.7 9.3-4.5 10-10z"/></svg>';
 
   function renderItems() {
     var all = pvb.getItems();
@@ -170,7 +177,15 @@
     // Card data (title, variant, image, shopper price) comes from one server request, kept for the session.
     // Cached pieces paint at once; the skeleton only shows if data is still missing after 300 ms.
     var need = all.filter(function (i) { return !cards[i.variantId]; });
-    if (!need.length) return draw(all);
+    if (!need.length) {
+      draw(all);
+      if (stale) {
+        stale = false;
+        cardsTs = Date.now();
+        loadCards(all).then(function () { if (overlay.dataset.open === 'true') renderItems(); });
+      }
+      return;
+    }
     updateSubline(true);
     setBusy(true);
     clearTimeout(skTimer);
@@ -197,7 +212,10 @@
   function draw(all) {
     clearTimeout(skTimer);
     // Newest first: the list keeps oldest first
+    // Own pieces first (newest first), then Saved for You
     var rows = all.slice().reverse();
+    var isSv = function (i) { return i.smart || i.saveType === 'smart'; };
+    rows = rows.filter(function (i) { return !isSv(i); }).concat(rows.filter(isSv));
     var key = rows.map(function (i) { var c = cards[i.variantId] || {}; return [i.variantId, c.t, c.vt, c.p, c.i, (i.smart || i.saveType === 'smart') ? 1 : 0].join('|'); }).join(';');
     currentPrices = {};
     rows.forEach(function (i) { if (cards[i.variantId] && !cards[i.variantId].gone) currentPrices[i.variantId] = cards[i.variantId].p; });
@@ -236,7 +254,7 @@
         '<div class="pvb-item-image-wrap' + (seen ? '' : ' is-ld') + '">' +
           (href ? '<a class="pvb-item-link" href="' + href + '" tabindex="-1" aria-hidden="true">' : '') +
           // Sized for a ~200px tile (not the original file); the first four load at once
-          '<img class="pvb-item-image" src="' + pvb.escapeHtml(pvb.sized(imgUrl, 400)) + '" srcset="' + pvb.escapeHtml(pvb.imgSet(imgUrl, [200, 400, 600])) + '" sizes="(min-width:750px) 200px, 45vw" alt=""' + (fragment.children.length < 4 ? '' : ' loading="lazy"') + '>' +
+          '<img class="pvb-item-image" ' + (fragment.children.length < 4 ? '' : 'data-') + 'src="' + pvb.escapeHtml(pvb.sized(imgUrl, 400)) + '" ' + (fragment.children.length < 4 ? '' : 'data-') + 'srcset="' + pvb.escapeHtml(pvb.imgSet(imgUrl, [200, 400, 600])) + '" sizes="(min-width:750px) 200px, 45vw" alt="">' +
           (href ? '</a>' : '') +
           ((item.smart || item.saveType === 'smart') ? '<span class="pvb-sv" tabindex="0" role="img" aria-label="Saved for you">' + SPARK + '<span class="pvb-sv-tip" aria-hidden="true">Saved for you</span></span>' : '') +
           '<button type="button" class="pvb-item-heart" data-variant-id="' + pvb.escapeHtml(item.variantId) + '" data-title="' + pvb.escapeHtml(title) + '" title="Remove" aria-label="Remove ' + pvb.escapeHtml(title) + '">' +
@@ -263,20 +281,49 @@
     if (itemsList) {
       itemsList.innerHTML = '';
       itemsList.appendChild(fragment);
+      lazyImages();
     }
 
     updateSubline();
     setBusy(false);
   }
 
+  // Images below the first four load 300px before they scroll into the drawer's own scroll box
+  var imgObs = null;
+  function lazyImages() {
+    var late = itemsList.querySelectorAll('img[data-src]');
+    if (!late.length) return;
+    var load = function (im) { im.srcset = im.dataset.srcset; im.src = im.dataset.src; im.removeAttribute('data-src'); };
+    if (!window.IntersectionObserver) { late.forEach(load); return; }
+    if (imgObs) imgObs.disconnect();
+    imgObs = new IntersectionObserver(function (es) {
+      es.forEach(function (e) { if (e.isIntersecting) { imgObs.unobserve(e.target); load(e.target); } });
+    }, { root: itemsList.closest('.pvb-drawer-body'), rootMargin: '300px 0px' });
+    late.forEach(function (im) { imgObs.observe(im); });
+  }
+
   // ─── My Second Opinions pill (same data as the list page) ────────────────
   var sopHtml = '';
+  var SOP_KEY = 'pvb:sop:v1';
+  // At once from the page's own data or the last answer; the request below only refreshes it
+  try {
+    if (sopBox) {
+      var wlEl = document.getElementById('pvb-wl-data');
+      var so = wlEl && JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(wlEl.textContent.trim()), function (c) { return c.charCodeAt(0); }))).so;
+      var cachedSo = JSON.parse(sessionStorage.getItem(SOP_KEY) || 'null');
+      if (so && so.length) drawSop(so); else if (cachedSo) drawSop(cachedSo);
+    }
+  } catch (e) { /* ignore */ }
   function loadSop() {
     if (!sopBox) return;
     var root = (window.Shopify && window.Shopify.routes && window.Shopify.routes.root) || '/';
     fetch(root + 'apps/board/api/my-boards?limit=3&votes=1', { headers: { Accept: 'application/json' } })
       .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (d) { if (d && d.ok && d.data) drawSop(d.data.boards || []); }, function () { /* no pill */ });
+      .then(function (d) {
+        if (!d || !d.ok || !d.data) return;
+        drawSop(d.data.boards || []);
+        try { sessionStorage.setItem(SOP_KEY, JSON.stringify(d.data.boards || [])); } catch (e) { /* ignore */ }
+      }, function () { /* no pill */ });
   }
 
   function drawSop(boards) {

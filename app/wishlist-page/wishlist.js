@@ -340,13 +340,12 @@ import { wlCard, wlViewShell } from "../shared/skeleton.js";
       var label = esc(l.name) + ", " + pieces(n);
       return '<div class="wl-lc" data-lid="' + esc(l.id) + '"><a class="wl-lc-a" href="' + location.pathname + "?list=" + encodeURIComponent(l.id) + '" data-go="' + esc(l.id) + '" aria-label="' + label + '">' +
         '<span class="wl-co' + (n ? "" : " wl-e1") + '">' + cells + '</span><span class="wl-ln">' + esc(l.name) + '</span><span class="wl-lm">' + (n ? n + (n === 1 ? " Piece" : " Pieces") : "Empty") +
-        (l.pub ? '<i class="wl-chip">Public</i>' : "") + "</span></a>" +
+        (l.pub ? '<i class="wl-chip">' + ic("g") + "Public</i>" : "") + "</span></a>" +
         '<button class="wl-mn" data-menu aria-expanded="false" aria-label="List Options for ' + esc(l.name) + '">&hellip;</button>' +
-        '<ul class="wl-ml" hidden><li><button data-rename>Rename</button></li><li><button data-share="opinion" data-pvb-so>Share</button></li>' +
-        '<li><button data-share="' + (l.pub ? "priv" : "pub") + '">' + (l.pub ? "Make Private" : "Make Public") + "</button></li>" +
+        '<ul class="wl-ml" hidden><li><button data-rename>Rename</button></li><li><button data-share="list">Share List</button></li>' +
+        '<li><button data-share="opinion" data-pvb-so>Get a Second Opinion</button></li>' +
         (l.id === "default" ? "" : '<li><button data-delete class="wl-del">Delete</button></li>') + "</ul>" +
-        '<div class="wl-ia">' + [["data-rename", "e", "Rename", ""], ['data-share="opinion" data-pvb-so', "s", "Share", ""],
-          ['data-share="' + (l.pub ? "priv" : "pub") + '"', l.pub ? "g" : "l", l.pub ? "Make Private" : "Make Public", ""], l.id === "default" ? 0 : ["data-delete", "x", "Delete", " wl-del"]].map(function (a) {
+        '<div class="wl-ia">' + [["data-rename", "e", "Rename", ""], ['data-share="list"', "k", "Share list \u00B7 view only", ""], l.id === "default" ? 0 : ["data-delete", "x", "Delete", " wl-del"]].map(function (a) {
           return a ? '<button type="button" class="wl-ib' + a[3] + '" ' + a[0] + ' title="' + a[2] + '" aria-label="' + a[2] + " " + esc(l.name) + '">' + ic(a[1]) + "</button>" : "";
         }).join("") + "</div></div>";
     }).join("");
@@ -367,10 +366,11 @@ import { wlCard, wlViewShell } from "../shared/skeleton.js";
     h: "M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z",
     e: "M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z",
     l: "M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4",
+    k: "M10 14a4 4 0 0 0 5.7 0l3-3A4 4 0 0 0 13 5.3l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1",
     s: "M18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8.6 13.5l6.8 4M15.4 6.5l-6.8 4",
     t: "M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14",
     g: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18",
-    p: "M12 17v5M9 3h6l-1 6 3 3v2H7v-2l3-3z",
+    p: "M12 2c.7 5.5 4.5 9.3 10 10-5.5.7-9.3 4.5-10 10-.7-5.5-4.5-9.3-10-10 5.5-.7 9.3-4.5 10-10z",
     x: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"
   };
   function ic(k) {
@@ -384,8 +384,7 @@ import { wlCard, wlViewShell } from "../shared/skeleton.js";
     }
     var sys = !!list.sys;
     var acts = sys ? '<div class="wl-acts">' + soPill() + '</div>' : loggedIn ? '<div class="wl-acts">' + pill("data-rename", "e", "Rename") +
-      (list.pub ? pill('data-share="sheet"', "s", "Share List") + pill('data-share="priv"', "l", "Make Private") + pill('data-share="rotate"', "", "New Link", "wl-nl") :
-        pill('data-share="pub"', "l", "Make Public")) +
+      (list.pub ? '<span class="wl-chip">' + ic("g") + "Public</span>" : "") + pill('data-share="list"', "k", "Share List") +
       (list.id === "default" ? "" : pill("data-delete", "t", "Delete", "wl-del")) +
       (lists.length === 1 ? '<button class="wl-mb" data-new' + newAttr() + '>+ New List</button>' : "") +
       soPill() + '</div>' : "";
@@ -479,7 +478,7 @@ import { wlCard, wlViewShell } from "../shared/skeleton.js";
     var url = shopRoot + "products/" + p.handle + (v ? "?variant=" + v.id : "");
     var smart = card.getAttribute("data-smart") === "1";
     var sale = (v ? v.compare_at_price : p.compare_at_price) > (v ? v.price : p.price);
-    card.querySelector(".pvb-wl-img").innerHTML = (src ? '<a data-view href="' + esc(url) + '"><img src="' + esc(src) + '" srcset="' + esc(imgSet(p, v, [320, 640, 960])) + '" sizes="(min-width:1000px) 330px, 50vw" alt="' + esc(p.title) + '" loading="lazy"></a>' : "") + (smart ? '<span class="wl-sfy" tabindex="0" role="img" aria-label="Saved for you"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.6L19.5 10.5l-5.6 1.9L12 18l-1.9-5.6L4.5 10.5l5.6-1.9z"/></svg><span class="wl-svt" aria-hidden="true">Saved for you</span></span>' : "") + (sale ? '<span class="wl-badge' + (smart ? " wl-bn" : "") + '">Sale</span>' : "");
+    card.querySelector(".pvb-wl-img").innerHTML = (src ? '<a data-view href="' + esc(url) + '"><img src="' + esc(src) + '" srcset="' + esc(imgSet(p, v, [320, 640, 960])) + '" sizes="(min-width:1000px) 330px, 50vw" alt="' + esc(p.title) + '" loading="lazy"></a>' : "") + (smart ? '<span class="wl-sfy" tabindex="0" role="img" aria-label="Saved for you"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c.7 5.5 4.5 9.3 10 10-5.5.7-9.3 4.5-10 10-.7-5.5-4.5-9.3-10-10 5.5-.7 9.3-4.5 10-10z"/></svg><span class="wl-svt" aria-hidden="true">Saved for you</span></span>' : "") + (sale ? '<span class="wl-badge' + (smart ? " wl-bn" : "") + '">Sale</span>' : "");
     card.querySelector(".pvb-wl-ptitle").innerHTML = '<a data-view href="' + esc(url) + '">' + esc(p.title) + "</a>";
     var multi = p.variants.length > 1;
     var on = p.options || [];
@@ -685,7 +684,7 @@ import { wlCard, wlViewShell } from "../shared/skeleton.js";
       if (tl) use(share, function (S) { S.opinion(tl); });
     } else if (t.hasAttribute("data-share") && list) {
       var how = t.getAttribute("data-share");
-      use(share, function (S) { S[how](list); });
+      use(share, function (S) { S[how](list, t); });
     }
     else if (t.classList.contains("wl-add")) {
       t.disabled = true;
