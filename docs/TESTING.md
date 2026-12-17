@@ -1748,3 +1748,11 @@ Manual on the dev store (abbirali113; undo every change):
 - `node scripts/wishlist-ui-check.mjs` (105): recs backfill after a save, row stays until 0 remain, no arrows when nothing scrolls, excluded piece never shown, guest card without footer row (round trash top-right, same card heights, tooltip = app pill).
 - `node scripts/launch-check.mjs` (155): guest toast "Saved to your wishlist · View", the Second Opinion prompt waits for the save toast, toast hides after 4 s (6 s with a link).
 - Live: as a guest in a fresh private window save two pieces on a collection page: one toast at a time, gone in 4-6 s, not shown on the next page.
+
+## T87d Saved for You apart, Public / Private switch, pills
+- `node scripts/core-queue-check.mjs` (23): in `npm run check` now. It was red because the excluded-handles read counted as a save request; the mock now answers that URL separately.
+- `node scripts/drawer-check.mjs` (60): partial cache draws cached cards at once with skeletons only for new pieces; "Saved for you · N" section after the own pieces; sparkle badge 26px, blush border, 15px icon, 8px offset; usual heart on Saved for You cards.
+- `node scripts/first-user-check.mjs` (74): picker for a Saved for You piece (sparkle line on one line, default ticked, "Remove from Saved for you" with Undo toast, centered / bottom sheet).
+- `node scripts/wishlist-ui-check.mjs` (119): list pill (32px outline) and 32px trash, Public / Private switch (aria-checked, Forest when public, API calls), modal without Public chip or Make private.
+- `node scripts/share-check.mjs` (162): uniform 40px neutral share tiles, summary thumbnails 40x40, 8px radius, 6px apart.
+- Live (abbirali113): list header switch Private -> Public -> Private; each tap gives a toast. Leave the list private.

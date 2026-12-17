@@ -51,21 +51,22 @@
   // ─── Skeletons ────────────────────────────────────────────────────────────
   var SKELETON_MAX = 6;
 
+  function skRow() {
+    var sk = document.createElement('li');
+    sk.className = 'pvb-item pvb-sk';
+    sk.setAttribute('aria-hidden', 'true');
+    sk.innerHTML =
+      '<div class="pvb-item-image-wrap"><div class="pvb-sk-img"></div></div>' +
+      '<div class="pvb-item-details">' +
+        '<div class="pvb-sk-line"></div>' +
+        '<div class="pvb-sk-line pvb-sk-short"></div>' +
+      '</div>';
+    return sk;
+  }
   function showSkeletons(count) {
     if (!itemsList) return;
     itemsList.innerHTML = '';
-    for (var i = 0; i < Math.min(count, SKELETON_MAX); i++) {
-      var sk = document.createElement('li');
-      sk.className = 'pvb-item pvb-sk';
-      sk.setAttribute('aria-hidden', 'true');
-      sk.innerHTML =
-        '<div class="pvb-item-image-wrap"><div class="pvb-sk-img"></div></div>' +
-        '<div class="pvb-item-details">' +
-          '<div class="pvb-sk-line"></div>' +
-          '<div class="pvb-sk-line pvb-sk-short"></div>' +
-        '</div>';
-      itemsList.appendChild(sk);
-    }
+    for (var i = 0; i < Math.min(count, SKELETON_MAX); i++) itemsList.appendChild(skRow());
   }
 
   // The footer buttons stay as they are while product data loads
@@ -144,7 +145,7 @@
   var drawnKey = '';
   var seenImg = {};
   var skTimer = 0;
-  var SPARK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c.7 5.5 4.5 9.3 10 10-5.5.7-9.3 4.5-10 10-.7-5.5-4.5-9.3-10-10 5.5-.7 9.3-4.5 10-10z"/></svg>';
+  var SPARK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 18a2 2 0 0 1 2 2a2 2 0 0 1 2-2a2 2 0 0 1-2-2a2 2 0 0 1-2 2zm0-12a2 2 0 0 1 2 2a2 2 0 0 1 2-2a2 2 0 0 1-2-2a2 2 0 0 1-2 2zM9 18a6 6 0 0 1 6-6a6 6 0 0 1-6-6a6 6 0 0 1-6 6a6 6 0 0 1 6 6z"/></svg>';
 
   function renderItems() {
     var all = pvb.getItems();
@@ -189,7 +190,9 @@
     updateSubline(true);
     setBusy(true);
     clearTimeout(skTimer);
-    skTimer = setTimeout(function () {
+    // Some cards are cached: draw those now, skeletons only for the new pieces
+    if (need.length < all.length) draw(all, true);
+    else skTimer = setTimeout(function () {
       if (thisRender === renderGeneration && !itemsList.children.length) showSkeletons(all.length);
     }, 300);
 
@@ -209,14 +212,15 @@
     }).catch(function () { clearTimeout(skTimer); setBusy(false); });
   }
 
-  function draw(all) {
+  function draw(all, loading) {
     clearTimeout(skTimer);
     // Newest first: the list keeps oldest first
     // Own pieces first (newest first), then Saved for You
     var rows = all.slice().reverse();
     var isSv = function (i) { return i.smart || i.saveType === 'smart'; };
     rows = rows.filter(function (i) { return !isSv(i); }).concat(rows.filter(isSv));
-    var key = rows.map(function (i) { var c = cards[i.variantId] || {}; return [i.variantId, c.t, c.vt, c.p, c.i, (i.smart || i.saveType === 'smart') ? 1 : 0].join('|'); }).join(';');
+    var sv = rows.filter(isSv).length;
+    var key = loading + ';' + rows.map(function (i) { var c = cards[i.variantId] || {}; return [i.variantId, c.t, c.vt, c.p, c.i, (i.smart || i.saveType === 'smart') ? 1 : 0].join('|'); }).join(';');
     currentPrices = {};
     rows.forEach(function (i) { if (cards[i.variantId] && !cards[i.variantId].gone) currentPrices[i.variantId] = cards[i.variantId].p; });
     if (key === drawnKey && itemsList.children.length && !itemsList.querySelector('.pvb-sk')) {
@@ -229,6 +233,14 @@
 
     rows.forEach(function (item) {
       var product = cards[item.variantId];
+      // The Saved for you section starts after the shopper's own pieces
+      if (sv && isSv(item) && !fragment.querySelector('.pvb-sec')) {
+        var hd = document.createElement('li');
+        hd.className = 'pvb-sec';
+        hd.innerHTML = '<h3>Saved for you \u00B7 ' + sv + '</h3><p>Pieces you viewed a few times. Not counted.</p>';
+        fragment.appendChild(hd);
+      }
+      if (!product && loading) { fragment.appendChild(skRow()); return; }
       if (!product || product.gone) {
         var gone = document.createElement('li');
         gone.className = 'pvb-item pvb-item-gone';

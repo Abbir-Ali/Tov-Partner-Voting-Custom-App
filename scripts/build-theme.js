@@ -37,12 +37,12 @@ const bundles = [
   { entry: 'entry-server.js', output: 'pvb-server.js', limit: 8700 },
   { entry: 'entry-button.js', output: 'pvb-button.js', limit: 8100 },
   { entry: 'entry-pill.js', output: 'pvb-drawer.js', limit: 2100 },
-  { entry: 'entry-panel.js', output: 'pvb-panel.js', limit: 12300 },
+  { entry: 'entry-panel.js', output: 'pvb-panel.js', limit: 12800 },
   { entry: 'entry-share.js', output: 'pvb-share.js', limit: 30200, warn: 25000 },
   // Collection-page hearts
   { entry: 'entry-plp.js', output: 'pvb-plp.js', limit: 6050 },
   // Lazy on first use (approved H12c3): list picker and toast
-  { entry: 'entry-picker.js', output: 'pvb-list-picker.js', limit: 7200 },
+  { entry: 'entry-picker.js', output: 'pvb-list-picker.js', limit: 8200 },
   { entry: 'entry-toast.js', output: 'pvb-toast.js', limit: 2800 },
   // Smart Save: lazy, product pages only, when on in Settings (H13)
   { entry: 'entry-smart.js', output: 'pvb-smart.js', limit: 2050 },

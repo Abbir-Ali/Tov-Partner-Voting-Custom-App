@@ -197,3 +197,12 @@ pvb-share.js shrank by 2,741 B: one send screen replaces the send, links and sen
 | wishlist JS | 28,200 | 28,400 | 28,348 |
 | wishlist JS+CSS | 52,500 | 53,000 | 52,921 |
 | wishlist-recs.js | 10,600 | 11,200 | 11,175 |
+
+## T87d Saved for You apart, switch, pills
+
+| Bundle | Old limit | New limit | Built |
+|---|---|---|---|
+| pvb-panel.js | 12,300 | 12,800 | 12,709 |
+| pvb-list-picker.js | 7,200 | 8,200 | 8,188 |
+| wishlist JS | 28,400 | 29,000 | 28,970 |
+| wishlist JS+CSS | 53,000 | 55,100 | 55,017 |

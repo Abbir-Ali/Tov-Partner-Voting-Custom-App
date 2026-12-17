@@ -187,6 +187,31 @@ for (const [tag, viewport] of [["d", { width: 1440, height: 900 }], ["m", { widt
   await ctx.close();
 }
 
+// T87d: picker for a Saved for You piece
+for (const [tag, viewport] of [["d", { width: 1440, height: 900 }], ["m", { width: 390, height: 844 }]]) {
+  const { ctx, page, calls } = await open(browser, { lists: LISTS, viewport });
+  try {
+    await page.evaluate((vid) => window.__pvb.openPicker({ variantId: vid, productId: "8600000001", handle: "moon-twin-bed", title: "Moon Twin Bed", variantTitle: "Blue" }, { preselectDefault: true, smart: true }), VID);
+    await page.waitForSelector(".pvb-pk-sv");
+    const line = (await page.locator(".pvb-pk-sv .l").textContent());
+    ok(line === "You viewed this often, so it\u2019s in Saved for you.", tag + " picker line: " + line);
+    const one = await page.locator(".pvb-pk-sv").evaluate((e) => e.getBoundingClientRect().height < 30);
+    ok(one, tag + " picker line stays on one line");
+    ok(await page.locator('.pvb-pk-l input[value="default"]').isChecked(), tag + " default list pre-ticked");
+    ok((await page.locator(".pvb-pk-rm").textContent()).trim() === "Remove from Saved for you", tag + " quiet remove button");
+    await page.waitForTimeout(500);
+    const b = await page.locator(".pvb-pk-d").boundingBox();
+    const vw = viewport.width, vh = viewport.height;
+    ok(tag === "m" ? Math.abs(b.y + b.height - vh) <= 2 : Math.abs(b.x + b.width / 2 - vw / 2) <= 2 && Math.abs(b.y + b.height / 2 - vh / 2) <= 4, tag + " picker centered (bottom sheet on mobile)");
+    await page.screenshot({ path: join(SHOTS, `t87d-picker-smart-${tag}.png`) });
+    await page.click(".pvb-pk-rm");
+    await page.waitForFunction(() => !document.querySelector(".pvb-pk"));
+    await page.waitForSelector(".pvb-ts.is-on");
+    ok(/Removed from Saved for you/.test(await page.locator(".pvb-ts").textContent()) && (await page.locator(".pvb-ts button", { hasText: "Undo" }).count()) === 1, tag + " remove toast with Undo");
+  } catch (e) { ok(false, tag + " smart picker: " + e.message.split("\n")[0]); }
+  await ctx.close();
+}
+
 await browser.close();
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

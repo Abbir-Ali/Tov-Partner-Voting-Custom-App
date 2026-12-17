@@ -163,7 +163,7 @@
         }
         q.confirmed = add;
         syncOverlay(vid, add, item);
-        processQueue(vid, item);
+        processQueue(vid, q.item || item);
       } else {
         q.wanted = null;
         syncOverlay(vid, q.confirmed, item);
@@ -263,6 +263,7 @@
     if (isPaused(nid, 'add')) return { ok: false, reason: 'rate_limited' };
 
     var q = initQueue(nid);
+    q.item = item;
     overlay.removes = overlay.removes.filter(function (r) { return r.v !== nid; });
     // Not in the page data (or a picker save already moved it there): keep an add entry
     if (!inServer(nid) && !overlay.adds.some(function (a) { return a.v === nid; })) {
@@ -324,7 +325,8 @@
     q.wanted = false;
     // Kept on the queue: an Undo that lands while the add is still in flight must still hit Saved for You
     q.sm = smartOnly;
-    processQueue(nid, { variantId: nid, productId: pid, handle: '', listId: smartOnly ? 'saved-for-you' : '' });
+    q.item = { variantId: nid, productId: pid, handle: '', listId: smartOnly ? 'saved-for-you' : '' };
+    processQueue(nid, q.item);
     return { ok: true };
   }
 

@@ -137,6 +137,10 @@ for (const [tag, viewport] of [["d", { width: 1440, height: 900 }], ["m", { widt
     ok((await page.locator(".pvb-share-title").textContent()) === "Who's helping you decide?", tag + " step 2 title");
     ok(await page.locator(".pvb-sh-back").isVisible(), tag + " back chevron on step 2");
     ok((await page.locator("#pvb-sum").textContent()).includes("15 pieces") && (await page.locator("#pvb-sum .pvb-sum-i img").count()) === 4, tag + " summary: 4 thumbs and 15 pieces");
+    const tbx = await page.locator("#pvb-sum .pvb-sum-i").evaluateAll((n) => n.map((x) => { const r = x.getBoundingClientRect(); const c = getComputedStyle(x); return { x: r.x, y: r.y, w: r.width, h: r.height, rad: c.borderTopLeftRadius, bd: c.borderTopWidth, ml: c.marginLeft }; }));
+    ok(tbx.length === 5 && tbx.every((t) => t.w === 40 && t.h === 40 && t.rad === "8px" && t.ml === "0px"), tag + " summary tiles 40x40, 8px radius, no negative margins");
+    ok(tbx.slice(1).every((t, i) => Math.abs(t.x - (tbx[i].x + tbx[i].w) - 6) <= 0.5 && t.y === tbx[0].y), tag + " summary tiles 6px apart on one row");
+    ok((await page.locator("#pvb-sum .pvb-sum-more").textContent()) === "+11", tag + " +N tile");
     ok((await page.locator("#pvb-note").getAttribute("placeholder")) === "Which one works for the living room?", tag + " note placeholder");
     ok((await page.locator("#pvb-board-name").getAttribute("placeholder")) === "My Wishlist", tag + " title placeholder is the list name");
     ok((await page.locator("label[for=pvb-board-name]").textContent()) === "Title they'll see", tag + " title label");
@@ -165,6 +169,8 @@ for (const [tag, viewport] of [["d", { width: 1440, height: 900 }], ["m", { widt
     ok((await page.locator(".pvb-sh-eyebrow").textContent()) === "Step 3 of 3", tag + " eyebrow step 3");
     ok((await page.locator(".pvb-share-title").textContent()) === "Send it to Nora", tag + " step 3 title");
     ok((await page.locator(".pvb-sh-tile").count()) === 4, tag + " four tiles");
+    const ics = await page.locator(".pvb-sh-ic").evaluateAll((n) => n.map((x) => { const c = getComputedStyle(x), r = x.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height), c.backgroundColor, c.color].join("|"); }));
+    ok(ics.length === 4 && new Set(ics).size === 1 && ics[0].startsWith("40|40|rgb(241, 236, 229)|"), tag + " four uniform 40px neutral tiles: " + ics[0]);
     const labels = (await page.locator(".pvb-sh-tilelbl").allTextContents()).join();
     ok(labels === "WhatsApp,Messages,Email,Copy Link", tag + " tile labels " + labels);
     ok((await page.locator(".pvb-sw").count()) === 0, tag + " no switcher for one person");

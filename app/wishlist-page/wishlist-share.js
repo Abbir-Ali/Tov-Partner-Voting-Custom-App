@@ -54,7 +54,7 @@
     mail: "M4 6h16v12H4zM4 7l8 6 8-6",
     more: "M6 12h.01M12 12h.01M18 12h.01",
     x: "M7 7l10 10M17 7L7 17",
-    globe: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"
+    refresh: "M20 11a8 8 0 0 0-14.9-3M4 4v4h4M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4"
   };
   function svg(k, n) {
     return '<svg width="' + n + '" height="' + n + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + IC[k] + '"/></svg>';
@@ -75,12 +75,28 @@
     });
   }
 
+  // Public / Private switch: spinner in the switch, then a short notice
+  function vis(list, btn) {
+    if (busy) return;
+    busy = true;
+    if (btn) { btn.classList.add("wl-spin"); btn.setAttribute("aria-busy", "true"); }
+    save(list, { id: list.id, visibility: list.pub ? "private" : "public" }).then(function (ok) {
+      busy = false;
+      if (!ok) { if (btn) { btn.classList.remove("wl-spin"); btn.removeAttribute("aria-busy"); } return W.note("Could not change this list. Try again."); }
+      say(list.pub ? "List is public" : "List is private");
+      var nb = W.root.querySelector(".wl-vis");
+      if (nb) nb.focus();
+    });
+  }
+  function say(t) {
+    var pvb = window.__pvb;
+    if (pvb && pvb.toast) pvb.toast(t); else W.note(t);
+  }
+
   // Clipboard API; a blocked clipboard gives no toast and the Copy tile stays
   function copy(url, quiet) {
     var done = function () {
-      var pvb = window.__pvb;
-      if (pvb && pvb.toast) pvb.toast("Link copied to your clipboard");
-      else W.note("Link copied to your clipboard");
+      say("Link copied to your clipboard");
     };
     if (navigator.clipboard) navigator.clipboard.writeText(url).then(done, function () {});
     else if (!quiet) {
@@ -116,11 +132,10 @@
       '<div class="pvb-sh-tiles"' + cols + ">" + tile("copy", "Copy Link", "data-copy", "pvb-sh-ic-rose") + tile("wa", "WhatsApp", "data-wa", "pvb-sh-ic-wa") +
       tile("mail", "Email", "data-mail", "") + (navigator.share ? tile("more", "More", "data-native", "") : "") + "</div>" +
       '<div class="pvb-sh-linkbox">' + svg("link", 16) + '<span class="pvb-sh-linkurl" data-url></span><button type="button" class="pvb-ibtn" data-copy aria-label="Copy link">' + svg("copy", 16) + "</button></div>" +
-      '<div class="pvb-sl-row" data-row><span class="pvb-chip pvb-chip-pub">' + svg("globe", 14) + 'Public</span><button type="button" class="pvb-link" data-reset>Reset link</button></div>' +
       '<p class="pvb-field-hint" data-hint>Reset link: the old link stops working.</p>' +
       '<div class="pvb-sl-ask" data-ask hidden><p></p><div><button type="button" class="pvb-link" data-keep>Keep</button><button type="button" class="pvb-btn pvb-btn--rose pvb-btn--s" data-sl-go></button></div></div>' +
       '<p class="pvb-field-error" role="alert" data-err></p></div></div>' +
-      '<div class="pvb-share-footer pvb-sl-foot"><button type="button" class="pvb-link" data-priv>Make private</button><button type="button" class="pvb-btn pvb-btn--primary" data-x>Done</button></div></div>';
+      '<div class="pvb-share-footer pvb-sl-foot"><button type="button" class="pvb-link pvb-sl-reset" data-reset>' + svg("refresh", 14) + 'Reset link</button><button type="button" class="pvb-btn pvb-btn--primary" data-x>Done</button></div></div>';
     host.appendChild(ov);
     var q = function (s) { return ov.querySelector(s); };
     var panel = q(".pvb-share-panel");
@@ -152,7 +167,7 @@
     // Inline question in place of the row: Keep or confirm
     var ask = function (msg, label, run) {
       err.dataset.visible = "false";
-      q("[data-row]").hidden = true;
+      q("[data-reset]").hidden = true;
       q("[data-hint]").hidden = true;
       q("[data-ask]").hidden = false;
       q("[data-ask] p").textContent = msg;
@@ -166,7 +181,7 @@
         });
       };
     };
-    var back = function () { q("[data-ask]").hidden = true; q("[data-row]").hidden = false; q("[data-hint]").hidden = false; };
+    var back = function () { q("[data-ask]").hidden = true; q("[data-reset]").hidden = false; q("[data-hint]").hidden = false; };
     ov.addEventListener("click", function (e) {
       var t = e.target;
       if (t === ov || t.closest("[data-x]")) return close();
@@ -184,13 +199,6 @@
             back();
             copy(cur);
             return true;
-          });
-        });
-      } else if (t.closest("[data-priv]")) {
-        ask("Make this list private? Anyone with the link loses access.", "Make Private", function () {
-          return save(list, { id: list.id, visibility: "private" }).then(function (ok) {
-            if (ok) { close(); W.note("This list is private now."); }
-            return ok;
           });
         });
       }
@@ -246,5 +254,5 @@
     });
   }
 
-  window.__pvbWlShare = { list: shareList, opinion: opinion, remove: remove, all: all, limit: limit };
+  window.__pvbWlShare = { list: shareList, vis: vis, opinion: opinion, remove: remove, all: all, limit: limit };
 })();
