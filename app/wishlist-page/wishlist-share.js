@@ -214,8 +214,8 @@
         items: list.items.map(function (it) { return { variantId: String(it.variantId), handle: it.handle }; }),
         source: "list",
         listRef: list.ref || null,
-        // The flow lets the shopper switch list; Saved for You is never a source
-        lists: W.lists().filter(function (l) { return !l.sys; }).map(function (l) { return { id: l.id, name: l.name, ref: l.ref || null, items: l.items }; }),
+        // The flow lets the shopper switch list; Saved for You is a source too
+        lists: W.lists().map(function (l) { return { id: l.id, name: l.name, ref: l.ref || null, items: l.items }; }),
         current: list.id,
         order: [].map.call(W.root.querySelectorAll(".pvb-wl-item"), function (c) { return c.getAttribute("data-vid"); })
       });

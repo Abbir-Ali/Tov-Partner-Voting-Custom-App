@@ -389,7 +389,7 @@ import { wlCard, wlViewShell } from "../shared/skeleton.js";
       return "<button" + (cls ? ' class="' + cls + '"' : "") + " " + attr + ' title="' + label + '" aria-label="' + label + '">' + (icon ? ic(icon) : "") + "<i>" + label + "</i></button>";
     }
     var sys = !!list.sys;
-    var acts = sys ? '<div class="wl-acts">' + soPill() + '</div>' : loggedIn ? '<div class="wl-acts">' + pill("data-rename", "e", "Rename") +
+    var acts = sys ? '<div class="wl-acts">' + soPill() + "</div>" : loggedIn ? '<div class="wl-acts">' + pill("data-rename", "e", "Rename") +
       visBtn(list) + pill('data-share="list"', "k", "Share List") +
       (list.id === "default" ? "" : pill("data-delete", "t", "Delete", "wl-del")) +
       (lists.length === 1 ? '<button class="wl-mb" data-new' + newAttr() + '>+ New List</button>' : "") +
@@ -416,7 +416,7 @@ import { wlCard, wlViewShell } from "../shared/skeleton.js";
             (loggedIn ? '<span class="wl-sl"><button class="wl-lchip" data-lists title="' + esc(list.name) + '" aria-label="Move to another list, now in ' + esc(list.name) + '">' + ic("h") + "<span>" + esc(list.name) + "</span>" + CHEV + "</button></span>" + '<button class="wl-rm" data-remove aria-label="Remove">' + ic("x") + "</button>" : null));
         }).join("") + "</div>" +
         '<div class="wl-more" data-morebox' + (list.items.length > lim ? "" : " hidden") + '><p class="pvb-wl-muted" role="status" data-showing></p><button class="pvb-wl-btn wl-ghost" data-more>Load More</button></div>' +
-        '<div class="wl-sticky"><span data-total>' + pieces(list.items.length) + '</span>' + (sys ? "" : opinion) + "</div>";
+        '<div class="wl-sticky"><span data-total>' + pieces(list.items.length) + '</span>' + opinion + "</div>";
     }
     if (!loggedIn) {
       html += '<div class="pvb-wl-login"><span>Log in to keep your wishlist across devices.</span>' +

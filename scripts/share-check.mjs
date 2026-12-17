@@ -351,6 +351,20 @@ for (const [tag, viewport] of [["d", { width: 1440, height: 900 }], ["m", { widt
   await ctx.close();
 }
 
+// ---- 5b: Saved for You pieces are shared like any other ----
+{
+  const { ctx, page } = await open(browser, { member: false });
+  try {
+    await page.goto("https://fx.test/apps/board/wishlist");
+    await page.evaluate(() => { const b = JSON.parse(localStorage.getItem("pvb:board:v1")); b.items[0].saveType = "smart"; localStorage.setItem("pvb:board:v1", JSON.stringify(b)); });
+    await page.reload();
+    await openShare(page);
+    const n = await page.evaluate(() => JSON.parse(localStorage.getItem("pvb:board:v1")).items.length);
+    ok((await page.locator("#pvb-pcs-n").textContent()) === n + " of " + n, "Saved for You piece is in the grid and ticked by default");
+  } catch (e) { ok(false, "saved for you share threw: " + e.message.split("\n")[0]); }
+  await ctx.close();
+}
+
 // ---- 6: screenshots of the list page and home ----
 for (const [tag, viewport] of [["d", { width: 1440, height: 900 }], ["m", { width: 390, height: 844 }]]) {
   TWO = true;

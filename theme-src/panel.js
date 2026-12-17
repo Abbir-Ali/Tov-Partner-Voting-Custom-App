@@ -76,7 +76,7 @@
 
   // ─── Subline ──────────────────────────────────────────────────────────────
   function updateSubline(loading) {
-    var items = pvb.getShownItems();
+    var items = pvb.getItems();
     var count = items.length;
     var total = 0;
 
@@ -149,7 +149,7 @@
 
   function renderItems() {
     var all = pvb.getItems();
-    var items = pvb.getShownItems();
+    var items = all;
     var count = items.length;
 
     if (pillBadge) pillBadge.textContent = count;
@@ -215,11 +215,7 @@
   function draw(all, loading) {
     clearTimeout(skTimer);
     // Newest first: the list keeps oldest first
-    // Own pieces first (newest first), then Saved for You
     var rows = all.slice().reverse();
-    var isSv = function (i) { return i.smart || i.saveType === 'smart'; };
-    rows = rows.filter(function (i) { return !isSv(i); }).concat(rows.filter(isSv));
-    var sv = rows.filter(isSv).length;
     var key = loading + ';' + rows.map(function (i) { var c = cards[i.variantId] || {}; return [i.variantId, c.t, c.vt, c.p, c.i, (i.smart || i.saveType === 'smart') ? 1 : 0].join('|'); }).join(';');
     currentPrices = {};
     rows.forEach(function (i) { if (cards[i.variantId] && !cards[i.variantId].gone) currentPrices[i.variantId] = cards[i.variantId].p; });
@@ -233,13 +229,6 @@
 
     rows.forEach(function (item) {
       var product = cards[item.variantId];
-      // The Saved for you section starts after the shopper's own pieces
-      if (sv && isSv(item) && !fragment.querySelector('.pvb-sec')) {
-        var hd = document.createElement('li');
-        hd.className = 'pvb-sec';
-        hd.innerHTML = '<h3>Saved for you \u00B7 ' + sv + '</h3><p>Pieces you viewed a few times. Not counted.</p>';
-        fragment.appendChild(hd);
-      }
       if (!product && loading) { fragment.appendChild(skRow()); return; }
       if (!product || product.gone) {
         var gone = document.createElement('li');
@@ -400,7 +389,7 @@
 
   // ─── Add All to Cart ──────────────────────────────────────────────────────
   function addAllToCart() {
-    var items = pvb.getShownItems();
+    var items = pvb.getItems();
     if (items.length === 0) return;
 
     if (cartBtn.disabled) return;

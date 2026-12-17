@@ -206,3 +206,19 @@ pvb-share.js shrank by 2,741 B: one send screen replaces the send, links and sen
 | pvb-list-picker.js | 7,200 | 8,200 | 8,188 |
 | wishlist JS | 28,400 | 29,000 | 28,970 |
 | wishlist JS+CSS | 53,000 | 55,100 | 55,017 |
+
+## T88 Saved for You counted, cleanup
+
+Limits lowered to built size + 100 B (rounded up to 100) only where the build shrank. Wishlist bundles already sit within 100 B of their limits, so those limits stay.
+
+| Bundle | Old limit | New limit | Before | After |
+|---|---|---|---|---|
+| pvb-panel.js | 12,800 | 12,500 | 12,709 | 12,326 |
+| pvb-launch-ui.js | 6,000 | 5,800 | 5,654 | 5,654 |
+| wishlist JS | 29,000 | 29,000 | 28,970 | 28,931 |
+| wishlist CSS | n/a | n/a | 26,047 | 25,975 |
+| wishlist JS+CSS | 55,100 | 55,100 | 55,017 | 54,906 |
+| pvb-share.js | 30,200 | 30,200 | 30,120 | 30,103 |
+
+- Removed: the Saved for You section and its CSS, unused `.wl-smart`, `.wl-sh`, `.wl-nl` and unused `.pvb-sp-*`, `.pvb-ui-btn--(danger|pill|icon|sm|lg)`, `.pvb-sl-row`, `.pvb-chip-pub` rules in pvb-board.css.
+- The 47,300 B target (T86) was not reached: no dead JS was found (every function and var is referenced), and the features added since T86 (switch, modal, recs backfill, smart picker) account for the growth. Getting lower needs a feature trade-off.

@@ -34,7 +34,7 @@
     panelUrl = drawer.dataset.panelAssetUrl || '';
 
     function updatePill() {
-      var count = pvb.getShownItems().length;
+      var count = pvb.getItems().length;
       if (pillBadge) pillBadge.textContent = count;
       pill.hidden = count === 0 && pvb.getCount() === 0;
       pill.setAttribute('aria-expanded', 'false');

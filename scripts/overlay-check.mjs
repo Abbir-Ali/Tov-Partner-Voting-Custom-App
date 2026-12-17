@@ -60,7 +60,7 @@ const entry = (ageMs, extra = {}) => ({ adds: [{ v: VID, p: "1", h: "mags", ts: 
 {
   // Server says the piece is gone (removed elsewhere); entry is older than this page read
   const { ctx, page } = await open(browser, { overlay: entry(60000) });
-  const r = await page.evaluate(() => ({ shown: window.__pvb.getShownItems().length, count: window.__pvb.getCount(), ov: JSON.parse(sessionStorage.getItem("pvb:overlay:v1")).adds.length }));
+  const r = await page.evaluate(() => ({ shown: window.__pvb.getItems().length, count: window.__pvb.getCount(), ov: JSON.parse(sessionStorage.getItem("pvb:overlay:v1")).adds.length }));
   ok(r.count === 0 && r.shown === 0 && r.ov === 0, "stale confirmed add dropped after reload (server read does not contain it)");
   await ctx.close();
 }

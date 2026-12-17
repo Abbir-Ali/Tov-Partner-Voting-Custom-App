@@ -1756,3 +1756,8 @@ Manual on the dev store (abbirali113; undo every change):
 - `node scripts/wishlist-ui-check.mjs` (119): list pill (32px outline) and 32px trash, Public / Private switch (aria-checked, Forest when public, API calls), modal without Public chip or Make private.
 - `node scripts/share-check.mjs` (162): uniform 40px neutral share tiles, summary thumbnails 40x40, 8px radius, 6px apart.
 - Live (abbirali113): list header switch Private -> Public -> Private; each tap gives a toast. Leave the list private.
+
+## T88 Saved for You counted and shared
+- `node scripts/drawer-check.mjs` (60): header badge and drawer count include Saved for You (6 of 6), no separate section, one newest-first grid with the sparkle badge, share default 6 of 6.
+- `node scripts/share-check.mjs` (163): a Saved for You piece is in the Step 1 grid and ticked by default.
+- Live: with only Saved for You pieces the drawer still shows the count line and footer buttons (not covered by a fixture).

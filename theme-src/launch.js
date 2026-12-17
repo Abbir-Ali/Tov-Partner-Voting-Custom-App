@@ -94,7 +94,7 @@
         });
       };
       var paint = function () {
-        var n = pvb.getShownItems().length;
+        var n = pvb.getItems().length;
         hearts.forEach(function (b) {
           var num = b.lastChild;
           num.textContent = n > 99 ? '99+' : n;
@@ -166,7 +166,7 @@
     function startShare() {
       var opinion = document.querySelector('.pvb-wl [data-share="opinion"]');
       if (opinion) { opinion.click(); return; }
-      var items = pvb.getShownItems().map(function (i) { return { variantId: String(i.variantId), handle: i.handle }; });
+      var items = pvb.getItems().map(function (i) { return { variantId: String(i.variantId), handle: i.handle }; });
       if (!items.length) return;
       var go = function () { pvb.dispatchEvent('pvb:share-request', { items: items }); };
       if (window.__pvbShare) return go();
