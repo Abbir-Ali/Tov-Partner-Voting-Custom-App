@@ -9,7 +9,7 @@ export const wlCard = (attrs, smart, foot) =>
   '<p class="pvb-wl-var">&nbsp;</p>' +
   '<div class="wl-buy"><div class="wl-qty"><button aria-label="Fewer" data-q="-1"' + (attrs ? "" : " disabled tabindex=\"-1\"") + '>&minus;</button><span aria-live="polite">1</span>' +
   '<button aria-label="More" data-q="1"' + (attrs ? "" : " disabled tabindex=\"-1\"") + '>+</button></div><button class="pvb-wl-btn wl-add" disabled>Add to Cart</button></div>' +
-  '<div class="wl-foot">' + foot + "</div></div>";
+  (foot === null ? "" : '<div class="wl-foot">' + foot + "</div>") + "</div>";
 
 const wlHead = (title) =>
   '<p class="wl-eye">Saved Collections</p><div class="pvb-wl-head"><h1 class="pvb-wl-title">' + title + '</h1><div class="wl-acts">' + pill("150px") + pill("120px") + "</div></div>";

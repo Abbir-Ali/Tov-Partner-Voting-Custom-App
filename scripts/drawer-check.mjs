@@ -22,7 +22,7 @@ const ok = (c, n) => { if (c) pass++; else { fail++; console.log("FAIL:", n); } 
 
 const N = 6;
 const ITEMS = Array.from({ length: N }, (_, i) => ({ variantId: String(9001 + i), productId: String(8601 + i), handle: "piece-" + (i + 1), ...(i >= 4 ? { saveType: "smart" } : {}) }));
-const CARDS = ITEMS.map((it, i) => ({ v: it.variantId, h: it.handle, t: "Piece " + (i + 1), vt: "", i: "https://cdn.shopify.com/s/files/1/x/p" + i + ".jpg", p: 10000 + i, c: 0, a: true, n: 1, o: ["Title"], f: it.variantId }));
+const CARDS = ITEMS.map((it, i) => ({ v: it.variantId, h: it.handle, t: i === 0 ? "Bar & Counter Stool" : "Piece " + (i + 1), vt: "", i: "https://cdn.shopify.com/s/files/1/x/p" + i + ".jpg", p: 10000 + i, c: 0, a: true, n: 1, o: ["Title"], f: it.variantId }));
 const SO = [{ vs: [{ n: "Alex", d: 5, l: 24, t: 30, c: "2026-12-01" }] }];
 
 const html = (logged) => `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -127,6 +127,55 @@ for (const [tag, viewport] of [["d", { width: 1440, height: 900 }], ["m", { widt
     await page.waitForSelector(".pvb-drawer-items .pvb-item:not(.pvb-sk)", { timeout: 4000 });
     ok((await page.locator(".pvb-sk").count()) === 0, "skeleton swapped for the rows");
   } catch (e) { ok(false, "slow flow threw: " + e.message.split("\n").slice(0, 3).join(" | ")); }
+  await ctx.close();
+}
+
+// T87c: drawer opens opaque from frame 1 and paints from the session cache at once
+for (const [tag, seed] of [["cache", true], ["busy", false]]) {
+  const { ctx, page } = await open(browser, { delay: 3000 });
+  try {
+    if (seed) await page.evaluate((c) => sessionStorage.setItem("pvb:cards:v1", JSON.stringify({ ts: Date.now() - 3600000, cards: Object.fromEntries(c.map((x) => [x.v, x])) })), CARDS);
+    if (seed) { await page.reload(); await page.waitForSelector(".pvb-pill:not([hidden])"); }
+    await page.evaluate(() => { window.__f = []; const p = document.querySelector(".pvb-drawer-panel"); const t0 = performance.now(); (function tick() { window.__f.push({ t: Math.round(performance.now() - t0), o: getComputedStyle(p).opacity, a: p.getAnimations().filter((x) => x.animationName && x.animationName !== "").length }); if (performance.now() - t0 < 600) requestAnimationFrame(tick); })(); });
+    await page.click(".pvb-pill");
+    await page.waitForTimeout(700);
+    const f = await page.evaluate(() => window.__f);
+    ok(f.length > 5 && f.every((x) => x.o === "1" && x.a === 0), "drawer panel opaque with no animation in all " + f.length + " frames (" + tag + ")");
+    if (seed) ok((await page.locator(".pvb-drawer-items .pvb-item:not(.pvb-sk)").count()) >= 4 && (await page.locator(".pvb-sk").count()) === 0, "rows from cache with no skeleton (" + tag + ")");
+    ok(!(await page.locator(".pvb-share-btn").first().isDisabled()), "footer share button not disabled (" + tag + ")");
+  } catch (e) { ok(false, "open frames " + tag + ": " + e.message.split("\n")[0]); }
+  await ctx.close();
+}
+
+// T87c: a title with "&" is escaped once (no literal &amp; in labels)
+{
+  const { ctx, page } = await open(browser);
+  try {
+    await page.click(".pvb-pill");
+    await page.waitForSelector(".pvb-item-heart");
+    const l = await page.locator(".pvb-item-heart[data-title=\"Bar & Counter Stool\"]").getAttribute("aria-label");
+    ok(l === "Remove Bar & Counter Stool", "drawer remove label escaped once: " + l);
+  } catch (e) { ok(false, "ampersand label: " + e.message.split("\n")[0]); }
+  await ctx.close();
+}
+
+// T87c: footer button has the share icon; the New marker sits above its corner inside the drawer
+for (const [tag, viewport] of [["d", { width: 1440, height: 900 }], ["m", { width: 390, height: 844 }]]) {
+  const { ctx, page } = await open(browser, { viewport });
+  try {
+    await page.click(".pvb-pill");
+    await page.waitForSelector(".pvb-share-btn:not([hidden])");
+    await page.evaluate(() => { const b = document.createElement("span"); b.className = "pvb-new"; b.textContent = "New"; document.querySelector(".pvb-share-btn").appendChild(b); });
+    await page.waitForTimeout(400);
+    const ic = await page.locator(".pvb-share-btn > svg").boundingBox();
+    ok(ic && ic.width >= 16, tag + " footer button shows the share icon");
+    const nb = await page.locator(".pvb-share-btn > .pvb-new").boundingBox();
+    const bb = await page.locator(".pvb-share-btn").boundingBox();
+    const pb = await page.locator(".pvb-drawer-panel").boundingBox();
+    ok(nb.y < bb.y + 2 && nb.y + nb.height > bb.y - 2, tag + " New chip straddles the button top edge");
+    ok(nb.x + nb.width <= bb.x + bb.width - 8 && nb.x + nb.width <= pb.x + pb.width - 8 && nb.y >= pb.y, tag + " New chip fully inside the drawer padding");
+    await page.screenshot({ path: join(SHOTS, `t87c-drawer-footer-${tag}.png`) });
+  } catch (e) { ok(false, tag + " footer: " + e.message.split("\n")[0]); }
   await ctx.close();
 }
 

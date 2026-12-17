@@ -1,7 +1,7 @@
 @import "../shared/skeleton.css";
 /* Wishlist page. Light only. Tokens from extensions/pvb-theme/assets/pvb-tokens.css (slim set). Scoped to .pvb-wl, .wl-modal, .pvb-wx. */
 .pvb-wl,.wl-modal,.pvb-wx{/*@tok a=accent c=bg s=surface-high n=text t=text-2 d=divider e=error r=radius rl=radius-lg sh=shadow-subtle sm=shadow-modal bd=backdrop b=border-strong l=surface-low f=surface sl=sale sp=sale-price rs=radius-sm f11=fs-eyebrow f12=fs-caption f13=fs-label f15=fs-body-md f16=fs-body-lg f18=fs-h4 f22=fs-h3 f26=fs-h2 f32=fs-kpi f46=fs-display qp=radius-pill q1=radius-sm q2=radius q3=radius-lg x1=space-1 x2=space-2 x3=space-3 x4=space-4 x5=space-5 x6=space-6 x8=space-8 x10=space-10 x12=space-12 x16=space-16*/--h:'GT Ultra Fine','Cormorant Garamond',Georgia,serif;font-family:Montserrat,Helvetica,Arial,sans-serif;letter-spacing:0;line-height:1.4;color:var(--n)}
-.pvb-wl{background:var(--c);box-shadow:0 0 0 100vmax var(--c);clip-path:inset(0 -100vmax);max-width:1100px;margin:0 auto;padding:var(--x8) var(--x4) calc(var(--x16) + var(--x8));min-height:60vh}
+.pvb-wl{background:var(--c);box-shadow:0 0 0 100vmax var(--c);clip-path:inset(0 -100vmax -200px);max-width:1100px;margin:0 auto;padding:var(--x8) var(--x4) calc(var(--x16) + var(--x8));min-height:60vh}
 .pvb-wl *,.wl-modal *{box-sizing:border-box}
 .wl-eye{margin:0 0 var(--x2);font-size:var(--f11);font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--a)}
 .pvb-wl-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:var(--x3) var(--x4);margin-bottom:var(--x5)}
@@ -29,7 +29,7 @@
 .wl-cc{display:flex;align-items:center;justify-content:center;background:var(--f);color:var(--a);min-height:0;overflow:hidden;border-radius:var(--rs)}.wl-cc{padding:8%}.wl-cc img{width:100%;height:100%;object-fit:contain;display:block;mix-blend-mode:multiply}.wl-cc svg{width:40px;height:40px}
 .wl-acts button.wl-mb{color:var(--a)}.wl-e1{display:block}.wl-ce{width:100%;height:100%;border-radius:var(--r)}.wl-count{margin:calc(var(--x1) * -1) 0 var(--x3);text-align:right;font-size:var(--f13);color:var(--t)}
 .wl-ln{font-weight:700;font-size:var(--f13);line-height:1.25;padding-right:var(--x8);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
-.wl-lm{display:flex;align-items:center;gap:var(--x2);font-size:var(--f12);color:var(--t)}.wl-chip{display:inline-flex;align-items:center;gap:var(--x1);font-style:normal;font-weight:700;font-size:var(--f11);padding:2px var(--x2);border-radius:var(--qp);background:rgba(72,91,89,.12);color:#485B59}.wl-chip svg{width:12px;height:12px}
+.wl-lm{display:flex;align-items:center;gap:var(--x2);font-size:var(--f12);color:var(--t)}.wl-chip{display:inline-flex;align-items:center;gap:var(--x1);font-style:normal;font-weight:700;font-size:var(--f11);padding:2px var(--x2);border-radius:var(--qp);background:#E1EAE8;color:#485B59}.wl-chip svg{width:12px;height:12px}
 .wl-mn{position:absolute;right:var(--x3);bottom:var(--x3);width:44px;height:44px;margin:0 calc(var(--x2) * -1) calc(var(--x2) * -1) 0;border:0;border-radius:50%;background:transparent;color:var(--n);font-size:var(--f18);line-height:1;cursor:pointer}
 .wl-ml{position:absolute;right:var(--x3);bottom:var(--x12);z-index:5;list-style:none;margin:0;padding:var(--x2);min-width:160px;background:var(--s);border:1px solid var(--d);border-radius:var(--r);box-shadow:var(--sm)}.wl-ml[hidden]{display:none}
 .wl-ml button{display:block;width:100%;min-height:44px;padding:0 var(--x4);border:0;border-radius:var(--rs);background:transparent;text-align:left;color:var(--n);font-weight:600;font-size:var(--f13);cursor:pointer}.wl-ml button:hover{background:var(--f)}.wl-ml .wl-del{color:var(--sl)}
@@ -79,7 +79,7 @@
 .wl-add{width:100%;padding:0 var(--x3)}
 .wl-foot{display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--d);margin-top:var(--x1)}
 .wl-rm{background:none;border:0;padding:0;min-height:44px;font-weight:700;font-size:var(--f13);color:var(--n);cursor:pointer}
-.wl-rm{position:relative;display:flex;align-items:center;justify-content:center;width:44px;color:var(--sl)}.wl-rm::after{content:"Remove";position:absolute;right:0;bottom:100%;padding:var(--x1) var(--x3);border-radius:var(--qp);background:var(--n);color:var(--s);font-weight:600;font-size:var(--f11);line-height:14px;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .12s}.wl-rm:hover::after,.wl-rm:focus-visible::after{opacity:1}
+.wl-rm{position:relative;display:flex;align-items:center;justify-content:center;width:44px;color:var(--sl)}.wl-rm::after{content:"Remove";position:absolute;right:0;bottom:100%;padding:var(--x1) var(--x2);border-radius:var(--qp);background:var(--n);color:#fff;font-weight:600;font-size:var(--f11);line-height:1;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .12s}.wl-rm:hover::after,.wl-rm:focus-visible::after{opacity:1}
 .is-loading .pvb-wl-img{border-radius:var(--rs)}.is-loading .pvb-wl-ptitle{width:70%;min-height:0;height:14px;margin:var(--x1) 0}.is-loading .pvb-wl-price{width:30%;min-height:0;height:14px;margin:var(--x1) 0}.is-loading .pvb-wl-var{width:45%;height:12px;margin-bottom:var(--x2)}.is-loading .wl-row{min-height:70px;align-items:flex-start}@media(min-width:750px){.is-loading .wl-row{min-height:42px}}
 .is-loading :is(.wl-buy,.wl-foot){visibility:hidden}
 .pvb-wl-empty{text-align:center;padding:var(--x12) var(--x4);font-size:var(--f15)}
@@ -164,3 +164,9 @@ input.wl-s{appearance:none;-webkit-appearance:none;position:relative;flex:none;w
 @media (prefers-reduced-motion:reduce){.pvb-wl-btn.wl-spin::after,.wl-acts button.wl-spin::after{animation-duration:2s}}
 html:has(.pvb-drawer-overlay[data-open="true"]) .wl-sticky,html:has(.pvb-share-overlay[data-open="true"]) .wl-sticky{display:none}
 @media (max-width:749px){.wl-lnew{display:none}.wl-sv{display:none}.wl-sticky{bottom:calc(var(--x16) + var(--x3) + env(safe-area-inset-bottom))}.wl-foot{gap:var(--x2)}}
+/* Guest cards: no footer row, a round trash button on the image corner */
+.wl-rm.wl-rmi{position:absolute;top:var(--x2);right:var(--x2);z-index:2;width:36px;height:36px;min-height:0;border-radius:50%;background:var(--s);box-shadow:var(--sm)}
+.wl-rm.wl-rmi svg{width:18px;height:18px}
+.wl-rm.wl-rmi::after{right:0;bottom:auto;top:calc(100% + var(--x1))}
+/* The cream app area reaches the footer */
+.pvb-wl{min-height:70vh}

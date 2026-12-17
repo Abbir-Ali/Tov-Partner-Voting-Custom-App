@@ -41,7 +41,7 @@ function fixture({ mount = true, cfg = {}, floating = "auto", page = false } = {
 <div class="pvb-drawer" data-pvb-drawer data-floating="${floating}"><button type="button" class="pvb-pill"><span class="pvb-pill-label">Your Wishlist</span><span class="pvb-pill-badge">0</span></button></div>
 <script type="application/json" id="pvb-wishlist-data">${JSON.stringify(data)}</script>
 <script type="application/json" id="pvb-wishlist-items">[]</script>
-<div id="pvb-assets" hidden data-button="https://fx.test/a/pvb-button.js" data-hearts="https://fx.test/a/pvb-hearts.js" data-launch-ui="https://fx.test/a/pvb-launch-ui.js" data-share="https://fx.test/a/none.js"></div>
+<div id="pvb-assets" hidden data-button="https://fx.test/a/pvb-button.js" data-hearts="https://fx.test/a/pvb-hearts.js" data-launch-ui="https://fx.test/a/pvb-launch-ui.js" data-share="https://fx.test/a/none.js" data-toast="https://fx.test/a/pvb-toast.js"></div>
 <script>
   window.__events = []; window.__req = [];
   window.Shopify = { routes: { root: "/" }, analytics: { publish: function (n) { window.__events.push(n); } } };
@@ -255,6 +255,30 @@ for (const [k, size] of Object.entries(sizes)) {
     await page.waitForSelector(".pvb-so-overlay[data-open='true']");
     await page.click("text=Get a Second Opinion");
     await page.waitForSelector(".pvb-so-overlay", { state: "detached" });
+    await ctx.close();
+  }
+  // T87c: one notice at a time, guest copy, auto-dismiss 4 s (6 s with a link)
+  if (k === "d") {
+    const { ctx, page } = await open(browser, size, fixture());
+    await save(page, 1);
+    await page.evaluate(() => window.__pvb.toast("Saved to your wishlist", "default", { variant: "view" }));
+    await page.waitForSelector(".pvb-ts.is-on");
+    const tt = (await page.textContent(".pvb-ts")).replace(/\s+/g, " ");
+    ok(/Saved to your wishlist . View/.test(tt) && !/Log In|1 list/.test(tt), k + " guest toast copy: " + tt);
+    await save(page, 2);
+    await page.waitForTimeout(2200);
+    ok((await page.locator(".pvb-ts.is-on").count()) === 1 && (await page.locator(".pvb-so-mo").count()) === 0, k + " prompt waits while the save toast is up");
+    await page.waitForFunction(() => !document.querySelector(".pvb-ts.is-on"), null, { timeout: 7000 });
+    await page.waitForSelector(".pvb-so-mo.is-on", { timeout: 4000 });
+    ok(true, k + " prompt shows after the toast closed");
+    await page.evaluate(() => window.__pvb.toast("Plain notice"));
+    await page.waitForTimeout(4600);
+    ok((await page.locator(".pvb-ts.is-on").count()) === 0, k + " plain toast gone after 4 s");
+    await page.evaluate(() => window.__pvb.toast("With link", "default"));
+    await page.waitForTimeout(4600);
+    ok((await page.locator(".pvb-ts.is-on").count()) === 1, k + " toast with a link still up at 4.6 s");
+    await page.waitForTimeout(1800);
+    ok((await page.locator(".pvb-ts.is-on").count()) === 0, k + " toast with a link gone after 6 s");
     await ctx.close();
   }
   // Save prompt: 2nd save only, once; off by setting; off after sharing

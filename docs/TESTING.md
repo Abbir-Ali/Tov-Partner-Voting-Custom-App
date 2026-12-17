@@ -1742,3 +1742,9 @@ Manual on the dev store (abbirali113; undo every change):
 - `node scripts/wishlist-ui-check.mjs` (89): link icon on header and card, one Share List modal, no "Making this list public" text, link copied on open with toast, Reset link asks inline and rotates, no NEW LINK pill. Shots: `.kiro/handoff/screens/t87b-*.png`.
 - Live (dev store, abbirali113): open a list, click Share List. Expected: modal "Share this list", toast "Link copied to your clipboard", Public chip, Reset link (Keep / Reset). Make the list private again and reset the link afterwards.
 - Live: wishlist page drawer opens at once with pieces (own first, then Saved for You) and a slide only, no fade.
+
+## T87c Guest test fixes
+- `node scripts/drawer-check.mjs` (53): drawer panel opaque with no animation in every frame of the first 600 ms (the old busy pulse on the panel was the wash), rows from the session cache with no skeleton, "&" in a title escaped once, share icon and New chip inside the drawer padding.
+- `node scripts/wishlist-ui-check.mjs` (105): recs backfill after a save, row stays until 0 remain, no arrows when nothing scrolls, excluded piece never shown, guest card without footer row (round trash top-right, same card heights, tooltip = app pill).
+- `node scripts/launch-check.mjs` (155): guest toast "Saved to your wishlist · View", the Second Opinion prompt waits for the save toast, toast hides after 4 s (6 s with a link).
+- Live: as a guest in a fresh private window save two pieces on a collection page: one toast at a time, gone in 4-6 s, not shown on the next page.

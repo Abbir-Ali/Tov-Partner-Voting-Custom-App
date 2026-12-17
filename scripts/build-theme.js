@@ -43,12 +43,12 @@ const bundles = [
   { entry: 'entry-plp.js', output: 'pvb-plp.js', limit: 6050 },
   // Lazy on first use (approved H12c3): list picker and toast
   { entry: 'entry-picker.js', output: 'pvb-list-picker.js', limit: 7200 },
-  { entry: 'entry-toast.js', output: 'pvb-toast.js', limit: 2700 },
+  { entry: 'entry-toast.js', output: 'pvb-toast.js', limit: 2800 },
   // Smart Save: lazy, product pages only, when on in Settings (H13)
   { entry: 'entry-smart.js', output: 'pvb-smart.js', limit: 2050 },
   // Second Opinion launch: header heart, New badge, intro triggers (eager) and its sheets (lazy)
   { entry: 'entry-hearts.js', output: 'pvb-hearts.js', limit: 2900 },
-  { entry: 'entry-launch.js', output: 'pvb-launch.js', limit: 6700 },
+  { entry: 'entry-launch.js', output: 'pvb-launch.js', limit: 6800 },
   { entry: 'entry-launch-ui.js', output: 'pvb-launch-ui.js', limit: 6000 },
   // Lazy server-mode chunk: picker wiring, guest merge, share claim (H12c3b)
   { entry: 'entry-server-lazy.js', output: 'pvb-server-lazy.js', limit: 8750 }
