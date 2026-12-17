@@ -108,7 +108,7 @@
   function example(pvb) {
     var cards = {};
     try { cards = JSON.parse(sessionStorage.getItem('pvb:cards:v1') || '{}').cards || {}; } catch (e) { /* placeholders */ }
-    var items = pvb.getShownItems().slice(0, 5);
+    var items = pvb.getItems().slice(0, 5);
     var tiles = '';
     for (var i = 0; i < 5; i++) {
       var c = items[i] && cards[pvb.toNumericId(items[i].variantId)];

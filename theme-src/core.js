@@ -512,7 +512,6 @@
     tapHeart: tapHeart, toast: toast, loadAsset: loadAsset, openPicker: openPicker, wishlistUrl: wishlistUrl, warm: warm, cartChanged: cartChanged,
     isSavedForYou: isSavedForYou,
     // Pieces in the main lists (Saved for You pieces are shown apart)
-    getShownItems: function () { return getItems().filter(function (i) { return !(i.smart || i.saveType === 'smart'); }); },
     isLoggedIn: function () { return storageMode === 'server'; },
     swapVariant: swapVariant,
     // For server module init

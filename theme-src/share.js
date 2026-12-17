@@ -249,13 +249,13 @@
   }
 
   // ---- Step 1: pick the pieces ----
-  function flat() { return pvb.getShownItems(); }
+  function flat() { return pvb.getItems(); }
 
-  // Pieces of the chosen list. Saved for You (smart) pieces never appear here.
+  // Pieces of the chosen list (Saved for You pieces count like any other)
   function srcItems() {
     var l = S.lists.filter(function (x) { return x.id === S.listId; })[0];
     var items = (S.listId === 'all' || !l ? flat() : l.items).filter(function (it) {
-      return !(it.smart || it.saveType === 'smart') && !pvb.isExcluded(it.handle);
+      return !pvb.isExcluded(it.handle);
     });
     (S.pre || []).forEach(function (p) {
       if (!items.some(function (i) { return nid(i.variantId) === nid(p.variantId); })) items = items.concat([p]);
@@ -510,7 +510,7 @@
       .then(function (r) { return r.json(); })
       .then(function (d) {
         if (!sheetIsOpen || !d || !d.ok || !d.data || !Array.isArray(d.data.lists)) return;
-        S.lists = d.data.lists.filter(function (l) { return !l.sys; }).map(function (l) {
+        S.lists = d.data.lists.filter(function (l) { return !l.sys || (l.items || []).length; }).map(function (l) {
           return { id: l.id, name: l.name, ref: l.ref || null, items: l.items || [] };
         });
         // Product page: start on the list that holds the piece

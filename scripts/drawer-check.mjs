@@ -73,14 +73,14 @@ const browser = await chromium.launch();
 for (const [tag, viewport] of [["d", { width: 1440, height: 900 }], ["m", { width: 390, height: 844 }]]) {
   const { ctx, page } = await open(browser, { viewport, logged: true });
   try {
-    ok((await text(page, ".pvb-pill-badge")) === "4", tag + " header badge counts 4 (Saved for You not counted)");
+    ok((await text(page, ".pvb-pill-badge")) === "6", tag + " header badge counts all 6 (Saved for You included)");
     await page.click(".pvb-pill");
     await page.waitForSelector(".pvb-drawer-items .pvb-item");
     await page.waitForTimeout(500);
     ok((await text(page, ".pvb-drawer-eyebrow")) === "Saved pieces", tag + " eyebrow");
     ok((await text(page, ".pvb-drawer-title")) === "Your Wishlist", tag + " title");
     ok(!(await page.locator("body").textContent()).includes("TOV Wishlist"), tag + " no TOV Wishlist text");
-    ok((await text(page, ".pvb-subline-count")) === "4 pieces", tag + " drawer count 4: " + (await text(page, ".pvb-subline-count")));
+    ok((await text(page, ".pvb-subline-count")) === "6 pieces", tag + " drawer count 6: " + (await text(page, ".pvb-subline-count")));
     ok((await text(page, ".pvb-drawer-wl")) === "View Wishlist", tag + " View Wishlist link");
     ok((await page.locator(".pvb-drawer-items .pvb-item").count()) === 6, tag + " six rows incl. Saved for You");
     ok((await page.locator(".pvb-sv").count()) === 2, tag + " two sparkle badges");
@@ -97,7 +97,7 @@ for (const [tag, viewport] of [["d", { width: 1440, height: 900 }], ["m", { widt
     ok((await page.locator(".pvb-share-btn").evaluate((e) => getComputedStyle(e).color)) === "rgb(255, 255, 255)", tag + " share button white text on rose");
     ok((await page.locator(".pvb-cart-btn").isVisible()) && (await page.locator(".pvb-cart-btn").evaluate((e) => getComputedStyle(e).backgroundColor)) === "rgba(0, 0, 0, 0)", tag + " Add All to Cart is an outline pill");
     ok(!/opacity/.test(await page.locator(".pvb-item-image").first().evaluate((e) => getComputedStyle(e).transitionProperty)), tag + " no image fade");
-    await page.screenshot({ path: join(SHOTS, `t87-${tag}-drawer.png`) });
+    await page.screenshot({ path: join(SHOTS, `t88-${tag}-drawer.png`) });
     // reopen: same rows, no redraw
     await page.locator(".pvb-drawer-items .pvb-item").first().evaluate((e) => { e.dataset.mark = "1"; });
     await page.click(".pvb-drawer-close");
@@ -109,7 +109,7 @@ for (const [tag, viewport] of [["d", { width: 1440, height: 900 }], ["m", { widt
     await page.click(".pvb-share-btn");
     await page.waitForSelector('.pvb-share-overlay[data-open="true"]');
     await page.waitForTimeout(400);
-    ok((await text(page, "#pvb-pcs-n")) === "4 of 4", tag + " share default 4 of 4 = badge = drawer: " + (await text(page, "#pvb-pcs-n")));
+    ok((await text(page, "#pvb-pcs-n")) === "6 of 6", tag + " share default 6 of 6 = badge = drawer: " + (await text(page, "#pvb-pcs-n")));
     ok((await text(page, ".pvb-sh-eyebrow")) === "Step 1 of 3", tag + " flow opens at step 1");
   } catch (e) { ok(false, tag + " drawer flow threw: " + e.message.split("\n").slice(0, 3).join(" | ")); }
   await ctx.close();
@@ -191,15 +191,15 @@ for (const [tag, viewport] of [["d", { width: 1440, height: 900 }], ["m", { widt
     ok((await page.locator(".pvb-item:not(.pvb-sk):not(.pvb-item-gone)").count()) === 4 && (await page.locator(".pvb-sk").count()) === 2, "partial cache: 4 cached cards drawn at once, skeleton only for the 2 new pieces");
     await page.waitForFunction(() => !document.querySelector(".pvb-sk"), null, { timeout: 6000 });
     ok((await page.locator(".pvb-sk").count()) === 0, "skeletons gone once the new cards arrive");
-    ok((await page.locator(".pvb-sec h3").textContent()) === "Saved for you \u00B7 2" && /Not counted/.test(await page.locator(".pvb-sec p").textContent()), "Saved for you section heading and helper");
-    const order = await page.locator(".pvb-drawer-items > li").evaluateAll((n) => n.map((x) => x.classList.contains("pvb-sec") ? "S" : x.querySelector(".pvb-sv") ? "v" : "o").join(""));
-    ok(order === "ooooSvv", "own pieces first, then the section, then Saved for You: " + order);
+    ok((await page.locator(".pvb-sec").count()) === 0, "no separate Saved for you section");
+    const order = await page.locator(".pvb-drawer-items > li").evaluateAll((n) => n.map((x) => x.querySelector(".pvb-sv") ? "v" : "o").join(""));
+    ok(order === "vvoooo", "one grid, newest first, Saved for You where its date puts it: " + order);
     const sv = await page.locator(".pvb-sv").first().evaluate((e) => { const c = getComputedStyle(e); const s = e.querySelector("svg").getBoundingClientRect(); return [c.width, c.height, c.borderTopWidth, c.borderTopColor, Math.round(s.width), c.backgroundColor].join("|"); });
     ok(sv === "26px|26px|1px|rgb(242, 196, 198)|15|rgb(255, 255, 255)", "sparkle badge 26px, blush border, 15px icon: " + sv);
     const off = await page.evaluate(() => { const i = document.querySelector(".pvb-sv").closest(".pvb-item-image-wrap").getBoundingClientRect(), b = document.querySelector(".pvb-sv").getBoundingClientRect(); return [Math.round(b.left - i.left), Math.round(b.top - i.top)].join(); });
     ok(off === "8,8", "badge 8px from the image corner: " + off);
     ok((await page.locator(".pvb-sv").first().evaluate((e) => !!e.closest(".pvb-item").querySelector(".pvb-item-heart svg"))), "Saved for You card keeps the usual heart");
-    await page.screenshot({ path: join(SHOTS, "t87d-drawer-d.png") });
+    await page.screenshot({ path: join(SHOTS, "t88-drawer-mixed-d.png") });
   } catch (e) { ok(false, "saved for you drawer: " + e.message.split("\n")[0]); }
   await ctx.close();
 }

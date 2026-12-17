@@ -181,7 +181,7 @@ for (const [tag, viewport] of [["d", { width: 1440, height: 900 }], ["m", { widt
   ok(await page.evaluate(() => window.__pvb.isExcluded("Portia-Lamp") && !window.__pvb.isExcluded("moon-twin-bed")), "isExcluded matches the handle, any case");
   const n = await page.evaluate(async () => {
     await window.__pvb.exReady;
-    return window.__pvb.getShownItems().length;
+    return window.__pvb.getItems().length;
   });
   ok(n === 0, "no pieces shown when nothing is saved");
   await ctx.close();
