@@ -45,7 +45,7 @@ import CSS from "./wishlist-recs.css";
       var c = JSON.parse(sessionStorage.getItem(key) || "null");
       if (c && Date.now() - c.ts < TTL) return Promise.resolve(c.p);
     } catch (e) { /* fetch below */ }
-    return getJson(W.shopRoot + "recommendations/products.json?product_id=" + pid + "&limit=12&intent=" + intent).then(function (d) {
+    return getJson(W.shopRoot + "recommendations/products.json?product_id=" + pid + "&limit=16&intent=" + intent).then(function (d) {
       var list = (d && d.products || []).map(function (p) {
         return {
           id: String(p.id), h: p.handle, t: p.title, u: p.url || "", a: !!p.available, p: p.price, c: p.compare_at_price || 0,
@@ -81,7 +81,7 @@ import CSS from "./wishlist-recs.css";
 
   // The theme's own cards, fetched as a section; null when the section is missing or empty
   function themeCards(pid, intent, section, ok) {
-    var url = W.shopRoot + "recommendations/products?product_id=" + pid + "&limit=12&intent=" + intent + "&section_id=" + encodeURIComponent(section);
+    var url = W.shopRoot + "recommendations/products?product_id=" + pid + "&limit=16&intent=" + intent + "&section_id=" + encodeURIComponent(section);
     return fetch(url).then(function (r) { return r.ok ? r.text() : ""; }, function () { return ""; }).then(function (html) {
       if (!html) return null;
       var doc = new DOMParser().parseFromString(html, "text/html");
@@ -129,19 +129,22 @@ import CSS from "./wishlist-recs.css";
     if (window.__pvb && window.__pvb.publishEvent) window.__pvb.publishEvent(name, data);
   }
 
-  function carousel(box, cards, theme, total) {
+  function carousel(box, all, theme, total, max) {
     var tr = box.querySelector(".wl-rc-tr");
     var ar = box.querySelector(".wl-rc-ar");
     tr.innerHTML = "";
-    cards.forEach(function (n) {
+    // The rest wait in spare and fill the row as pieces are saved
+    var spare = all.slice(max);
+    function mk(n) {
       var li = document.createElement("div");
       li.className = "wl-rc-i";
       li.setAttribute("role", "listitem");
       if (theme) li.appendChild(n); else li.innerHTML = n;
       var pid = (li.querySelector("[data-product-id]") || li).getAttribute("data-product-id") || (li.firstChild && li.firstChild.getAttribute && li.firstChild.getAttribute("data-product-id"));
       if (pid) li.setAttribute("data-pid", pid);
-      tr.appendChild(li);
-    });
+      return li;
+    }
+    all.slice(0, max).forEach(function (n) { tr.appendChild(mk(n)); });
     // Arrows only when there is more to scroll in that direction (never on phones: swipe)
     function arrows() {
       var max = tr.scrollWidth - tr.clientWidth;
@@ -181,7 +184,18 @@ import CSS from "./wishlist-recs.css";
       li.classList.add("is-out");
       setTimeout(function () {
         li.remove();
-        if (tr.children.length < 2) box.remove(); else arrows();
+        // Backfill from the candidates that are still free to show
+        var ex = window.__pvb && window.__pvb.isExcluded;
+        while (spare.length) {
+          var nl = mk(spare.shift());
+          var sp = total[nl.getAttribute("data-pid")];
+          if (sp && ((ex && ex(sp.h)) || W.lists().some(function (l) { return l.items.some(function (it) { return String(it.productId) === sp.id; }); }))) continue;
+          nl.classList.add("is-in");
+          tr.appendChild(nl);
+          requestAnimationFrame(function () { nl.classList.remove("is-in"); });
+          break;
+        }
+        if (!tr.children.length) { box.classList.add("is-out"); setTimeout(function () { box.remove(); }, 260); } else arrows();
       }, 260);
     };
     window.addEventListener("pvb:saved", onSaved);
@@ -209,13 +223,15 @@ import CSS from "./wishlist-recs.css";
     var other = c.intent === "related" ? "complementary" : "related";
     var pid = String(p.id);
 
-    load(pid, c.intent).then(function (a) {
+    // The excluded list must be known before anything is picked
+    var ready = (window.__pvb && window.__pvb.exReady) || Promise.resolve();
+    ready.then(function () { return load(pid, c.intent); }).then(function (a) {
       var first = keep(a, pid);
       if (first.length >= 2) return { intent: c.intent, list: first, all: a };
       return load(pid, other).then(function (b) { return { intent: other, list: keep(b, pid), all: b }; });
     }).then(function (r) {
       if (!box.isConnected) return;
-      var list = r.list.slice(0, c.max);
+      var list = r.list;
       if (list.length < 2) { box.remove(); return; }
       var total = {};
       list.forEach(function (x) { total[x.id] = x; });
@@ -223,13 +239,13 @@ import CSS from "./wishlist-recs.css";
       list.forEach(function (x) { okIds[x.id] = 1; });
       var done = function (cards, theme) {
         if (!box.isConnected) return;
-        carousel(box, cards, theme, total);
-        ev("rec_shown", { count: cards.length });
+        carousel(box, cards, theme, total, c.max);
+        ev("rec_shown", { count: Math.min(cards.length, c.max) });
       };
       var own = function () { done(list.map(ownCard), false); };
       if (!c.section) return own();
       themeCards(pid, r.intent, c.section, okIds).then(function (t) {
-        if (t && t.items.length >= 2) { addAssets(t.doc); done(t.items.slice(0, c.max), true); } else own();
+        if (t && t.items.length >= 2) { addAssets(t.doc); done(t.items, true); } else own();
       }).catch(own);
     }).catch(function () { box.remove(); });
   }

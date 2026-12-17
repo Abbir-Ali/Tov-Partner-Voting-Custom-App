@@ -373,6 +373,7 @@ import { wlCard, wlViewShell } from "../shared/skeleton.js";
     p: "M12 2c.7 5.5 4.5 9.3 10 10-5.5.7-9.3 4.5-10 10-.7-5.5-4.5-9.3-10-10 5.5-.7 9.3-4.5 10-10z",
     x: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"
   };
+  function rmi() { return '<button type="button" class="wl-rm wl-rmi" data-remove aria-label="Remove from wishlist">' + ic("x") + "</button>"; }
   function ic(k) {
     return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + ICONS[k] + '"/></svg>';
   }
@@ -407,7 +408,7 @@ import { wlCard, wlViewShell } from "../shared/skeleton.js";
         "<p>Share a private link so they can vote Love, Maybe or Pass. No account needed. <button class=\"wl-how\" data-pvb-how>How It Works</button></p></div>" + opinion + "</div>") +
         '<div class="pvb-wl-grid">' + list.items.map(function (it, i) {
           return wlCard(' data-smart="' + (it.saveType === "smart" ? 1 : 0) + '" data-i="' + i + '" data-vid="' + esc(it.variantId) + '" data-handle="' + esc(it.handle) + '"', it.saveType === "smart",
-            (loggedIn ? '<span class="wl-sl"><span class="wl-sv">Saved in</span><button class="wl-lchip" data-lists aria-label="Move to another list, now in ' + esc(list.name) + '"><span>' + esc(list.name) + "</span>" + CHEV + "</button></span>" : "<span></span>") + '<button class="wl-rm" data-remove aria-label="Remove">' + ic("x") + "</button>");
+            (loggedIn ? '<span class="wl-sl"><span class="wl-sv">Saved in</span><button class="wl-lchip" data-lists aria-label="Move to another list, now in ' + esc(list.name) + '"><span>' + esc(list.name) + "</span>" + CHEV + "</button></span>" + '<button class="wl-rm" data-remove aria-label="Remove">' + ic("x") + "</button>" : null));
         }).join("") + "</div>" +
         '<div class="wl-more" data-morebox' + (list.items.length > lim ? "" : " hidden") + '><p class="pvb-wl-muted" role="status" data-showing></p><button class="pvb-wl-btn wl-ghost" data-more>Load More</button></div>' +
         '<div class="wl-sticky"><span data-total>' + pieces(list.items.length) + '</span>' + (sys ? "" : opinion) + "</div>";
@@ -472,13 +473,14 @@ import { wlCard, wlViewShell } from "../shared/skeleton.js";
       card.querySelector(".pvb-wl-var").innerHTML = '<span class="wl-na">This piece is no longer available.</span>';
       card.setAttribute("data-ok", "0");
       btn.textContent = "Out of Stock";
+      if (!loggedIn) card.querySelector(".pvb-wl-img").innerHTML = rmi();
       return;
     }
     var src = imgUrl(p, v);
     var url = shopRoot + "products/" + p.handle + (v ? "?variant=" + v.id : "");
     var smart = card.getAttribute("data-smart") === "1";
     var sale = (v ? v.compare_at_price : p.compare_at_price) > (v ? v.price : p.price);
-    card.querySelector(".pvb-wl-img").innerHTML = (src ? '<a data-view href="' + esc(url) + '"><img src="' + esc(src) + '" srcset="' + esc(imgSet(p, v, [320, 640, 960])) + '" sizes="(min-width:1000px) 330px, 50vw" alt="' + esc(p.title) + '" loading="lazy"></a>' : "") + (smart ? '<span class="wl-sfy" tabindex="0" role="img" aria-label="Saved for you"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c.7 5.5 4.5 9.3 10 10-5.5.7-9.3 4.5-10 10-.7-5.5-4.5-9.3-10-10 5.5-.7 9.3-4.5 10-10z"/></svg><span class="wl-svt" aria-hidden="true">Saved for you</span></span>' : "") + (sale ? '<span class="wl-badge' + (smart ? " wl-bn" : "") + '">Sale</span>' : "");
+    card.querySelector(".pvb-wl-img").innerHTML = (src ? '<a data-view href="' + esc(url) + '"><img src="' + esc(src) + '" srcset="' + esc(imgSet(p, v, [320, 640, 960])) + '" sizes="(min-width:1000px) 330px, 50vw" alt="' + esc(p.title) + '" loading="lazy"></a>' : "") + (smart ? '<span class="wl-sfy" tabindex="0" role="img" aria-label="Saved for you"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c.7 5.5 4.5 9.3 10 10-5.5.7-9.3 4.5-10 10-.7-5.5-4.5-9.3-10-10 5.5-.7 9.3-4.5 10-10z"/></svg><span class="wl-svt" aria-hidden="true">Saved for you</span></span>' : "") + (sale ? '<span class="wl-badge' + (smart ? " wl-bn" : "") + '">Sale</span>' : "") + (loggedIn ? "" : rmi());
     card.querySelector(".pvb-wl-ptitle").innerHTML = '<a data-view href="' + esc(url) + '">' + esc(p.title) + "</a>";
     var multi = p.variants.length > 1;
     var on = p.options || [];

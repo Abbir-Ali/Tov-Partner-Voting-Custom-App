@@ -207,7 +207,12 @@
       if (seen.indexOf(String(vid)) < 0) { seen.push(String(vid)); store('saves', seen.slice(-5).join(',')); }
       if (seen.length < 2 || seen.length > 3) return;
       store('moment', '1');
-      setTimeout(function () { ui(function (u) { u.open('moment', api); }); }, 1400);
+      // Never next to the save toast: wait for it to close
+      var tries = 0;
+      setTimeout(function wait() {
+        if (document.querySelector('.pvb-ts.is-on')) { if (++tries < 16) setTimeout(wait, 500);return; }
+        ui(function (u) { u.open('moment', api); });
+      }, 1400);
     });
   }
 

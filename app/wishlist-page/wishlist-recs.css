@@ -6,7 +6,7 @@
 .wl-rc-ar button:hover{border-color:var(--b,#82736C)}.wl-rc-ar svg{width:18px;height:18px}
 .wl-rc-tr{display:flex;gap:var(--x4);overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding-bottom:var(--x1)}.wl-rc-tr::-webkit-scrollbar{display:none}
 .wl-rc-i,.wl-rc-c{flex:0 0 calc((100% - 48px)/4);min-width:0;scroll-snap-align:start;position:relative;transition:opacity .25s,transform .25s}
-.wl-rc-i.is-out{opacity:0;transform:scale(.96)}
+.wl-rc-i.is-out{opacity:0;transform:scale(.96)}.wl-rc-i.is-in{opacity:0}.wl-rc.is-out{opacity:0;transition:opacity .25s}
 .wl-rc-i>*{width:100%}
 @media (max-width:749px){.wl-rc-i,.wl-rc-c{flex-basis:44%}.wl-rc-ar{display:none}.wl-rc-hd h2{font-size:var(--f22)}}
 /* The app's own card */

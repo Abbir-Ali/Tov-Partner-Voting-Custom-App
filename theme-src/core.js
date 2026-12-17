@@ -368,10 +368,6 @@
     return loadAsset('toast').then(function () { return window.__pvbToast.cart(); }, function () { /* optional */ });
   }
 
-  function loginUrl() {
-    return getShopifyRoot() + 'account/login?return_url=' + encodeURIComponent(location.pathname + location.search);
-  }
-
   // Back or Forward restored this page from memory: reload so removed pieces never show again
   window.addEventListener('pageshow', function (e) { if (e.persisted) location.reload(); });
 
@@ -430,7 +426,7 @@
       } } });
     } else if (r.ok) {
       // Guest: one list; offer a login for more
-      toast('Added to 1 list', 'default', { action: { label: 'Log In to Make Lists', fn: function () { location.href = loginUrl(); } } });
+      toast('Saved to your wishlist', 'default', { variant: 'view' });
     }
     return Promise.resolve(r);
   }

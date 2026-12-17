@@ -34,6 +34,7 @@ const card = (p, v, n, o) => ({ v: String(v.id), h: p.handle, t: p.title, vt: v.
 const CARDS = [card(MOON, MOON.variants[0], 2, ["Color"]), card(PERO, PERO.variants[0], 1, ["Title"]), card(SOFA, SOFA.variants[0], 2, ["Color", "Size"])];
 const it = (v, p) => ({ variantId: String(v.id), productId: String(p.id), handle: p.handle });
 let SFY = false;
+let GUEST = false;
 const LISTS = () => [
   ...(SFY ? [{ id: "saved-for-you", name: "Saved for You", sys: true, items: [{ ...it(PERO.variants[0], PERO), saveType: "smart" }] }] : []),
   { id: "default", name: "My Wishlist", items: [it(MOON.variants[0], MOON), it(PERO.variants[0], PERO), it(SOFA.variants[0], SOFA)] },
@@ -44,17 +45,18 @@ const b64 = (o) => Buffer.from(JSON.stringify(o), "utf8").toString("base64");
 const pageHtml = (drawerAttrs = "") => `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fx.test/a/pvb-board.css"><style>${WISHLIST_CSS}</style></head><body style="margin:0">
 <div class="pvb-wl" data-first-name="Sam" data-shop="TOV" data-country="US" data-multi=""></div>
-<script type="application/json" id="pvb-wl-data" data-encoding="base64">${b64({ loggedIn: true, shopName: "TOV", lists: LISTS(), cards: CARDS, img: {}, so: [], maxLists: 10, extraV: "1", shareV: "1" })}</script>
+<script type="application/json" id="pvb-wl-data" data-encoding="base64">${b64({ loggedIn: !GUEST, shopName: "TOV", lists: LISTS(), cards: CARDS, img: {}, so: [], maxLists: 10, extraV: "1", shareV: "1" })}</script>
 <div class="pvb-drawer" data-pvb-drawer${drawerAttrs}></div><div id="pvb-assets" hidden data-picker="https://fx.test/a/pvb-list-picker.js" data-toast="https://fx.test/a/pvb-toast.js" data-lazy="https://fx.test/a/pvb-server-lazy.js"></div>
-<script type="application/json" id="pvb-wishlist-data">{"loggedIn":true,"maxItems":200,"maxLists":10}</script>
+<script type="application/json" id="pvb-wishlist-data">{"loggedIn":${!GUEST},"maxItems":200,"maxLists":10}</script>
 <script type="application/json" id="pvb-wishlist-items">[]</script>
 <script>window.Shopify={routes:{root:"/"},analytics:{publish:function(){}},currency:{active:"USD"}};</script>
 <script src="https://fx.test/a/pvb-core.js"></script><script src="https://fx.test/a/pvb-server.js"></script>
 <script>${WISHLIST_JS}</script></body></html>`;
 
-async function open(browser, { url = "/apps/board/wishlist?list=default", viewport = { width: 1440, height: 900 }, drawerAttrs = "", recs = RECS } = {}) {
+async function open(browser, { url = "/apps/board/wishlist?list=default", viewport = { width: 1440, height: 900 }, drawerAttrs = "", recs = RECS, init = null } = {}) {
   const ctx = await browser.newContext({ viewport });
   const page = await ctx.newPage();
+  if (init) await page.addInitScript(init);
   const calls = [];
   const state = LISTS();
   page.on("pageerror", (e) => ok(false, "page error: " + e.message));
@@ -305,6 +307,71 @@ async function recsRow(attrs, recs) {
     ok((await d.page.locator(".wl-sop ~ ul, .wl-sop + .wl-mm").count()) === 0, "pill has no dropdown");
   } catch (e) { ok(false, "pill: " + String(e.message).split("\n")[0]); }
   await d.ctx.close();
+}
+
+// T87c: recs backfill and excluded pieces, guest cards
+{
+  const own = ' data-recs-section="" data-recs-max="4"';
+  const saveRec = (page, n) => page.evaluate((v) => window.dispatchEvent(new CustomEvent("pvb:saved", { detail: { variantId: String(v), count: 4 } })), 8800000000 + n);
+  const a = await recsRow(own, [RP(1), RP(2), RP(4), RP(5), RP(8), RP(9), RP(10)]);
+  try {
+    ok((await a.page.locator(".wl-rc-i").count()) === 4, "recs backfill: starts with 4");
+    await saveRec(a.page, 1);
+    await a.page.waitForTimeout(700);
+    ok((await a.page.locator(".wl-rc-i").count()) === 4, "recs backfill: a save is filled from the remaining pieces");
+    const ids = await a.page.locator(".wl-rc-i").evaluateAll((n) => n.map((x) => x.getAttribute("data-pid")));
+    ok(!ids.includes("8700000001") && ids.includes("8700000008"), "recs backfill: the new card is the next candidate: " + ids.join());
+  } catch (e) { ok(false, "recs backfill: " + String(e.message).split("\n")[0]); }
+  await a.ctx.close();
+  const b = await recsRow(own, [RP(1), RP(2), RP(4)]);
+  try {
+    await saveRec(b.page, 1);
+    await b.page.waitForTimeout(700);
+    ok((await b.page.locator(".wl-rc").count()) === 1 && (await b.page.locator(".wl-rc-i").count()) === 2, "recs: row stays after a save with 2 left");
+    await saveRec(b.page, 2);
+    await saveRec(b.page, 4);
+    await b.page.waitForTimeout(900);
+    ok((await b.page.locator(".wl-rc").count()) === 0, "recs: row hides only when none are left");
+    ok((await b.page.locator(".wl-rc-ar").count()) === 0, "recs: no arrows once gone");
+  } catch (e) { ok(false, "recs after save: " + String(e.message).split("\n")[0]); }
+  await b.ctx.close();
+  const c = await recsRow(own, [RP(1), RP(2)]);
+  ok(!(await c.page.locator(".wl-rc-ar").isVisible()), "recs: arrows hidden when nothing scrolls");
+  await c.ctx.close();
+  // Excluded handles never show, even before the excluded list is cached
+  const g = await recsRow(own, [RP(1), RP(2), RP(7), RP(4)]);
+  const gids = await g.page.locator(".wl-rc-i").evaluateAll((n) => n.map((x) => x.getAttribute("data-pid")));
+  ok(!gids.includes("8700000007") && gids.length === 3, "recs: excluded piece never shown: " + gids.join());
+  await g.ctx.close();
+  GUEST = true;
+  for (const [tag, viewport] of [["d", { width: 1440, height: 900 }], ["m", { width: 390, height: 844 }]]) {
+    const guestItems = LISTS()[0].items.map((x) => ({ variantId: x.variantId, productId: x.productId, handle: x.handle }));
+    const { ctx, page } = await open(browser, { viewport, url: "/apps/board/wishlist", init: `localStorage.setItem("pvb:board:v1", ${JSON.stringify(JSON.stringify({ items: guestItems }))})` });
+    try {
+      await page.waitForSelector(".wl-add", { timeout: 8000 });
+      ok((await page.locator(".wl-foot").count()) === 0, tag + " guest card: no footer row");
+      const rm = page.locator(".pvb-wl-img .wl-rmi").first();
+      const ib = await page.locator(".pvb-wl-img").first().boundingBox();
+      const bb = await rm.boundingBox();
+      ok(bb.width === 36 && bb.height === 36 && ib.x + ib.width - (bb.x + bb.width) <= 10 && bb.y - ib.y <= 10, tag + " guest card: round trash at the image top-right");
+      const hs = await page.locator(".pvb-wl-item").evaluateAll((n) => n.map((x) => Math.round(x.getBoundingClientRect().height)));
+      ok(hs.every((h) => Math.abs(h - hs[0]) <= 2), tag + " guest cards keep one height: " + hs.join());
+      await rm.hover();
+      await page.waitForTimeout(250);
+      const tip = await rm.evaluate((e) => { const c = getComputedStyle(e, "::after"); return [c.opacity, c.backgroundColor, c.borderTopLeftRadius, c.lineHeight, c.fontSize].join("|"); });
+      const ref = await page.evaluate(() => { const d = document.createElement("span"); d.className = "wl-svt"; document.querySelector(".pvb-wl").appendChild(d); const c = getComputedStyle(d); const r = [c.backgroundColor, c.borderTopLeftRadius, c.lineHeight, c.fontSize].join("|"); d.remove(); return r; });
+      ok(tip.startsWith("1|") && tip.slice(2) === ref, tag + " trash tooltip matches the app pill: " + tip + " vs " + ref);
+      await page.screenshot({ path: join(SHOTS, `t87c-guest-cards-${tag}.png`) });
+    } catch (e) { ok(false, tag + " guest cards: " + String(e.message).split("\n")[0]); }
+    await ctx.close();
+  }
+  GUEST = false;
+  for (const [tag, viewport] of [["d", { width: 1440, height: 900 }], ["m", { width: 390, height: 844 }]]) {
+    const { ctx, page } = await open(browser, { viewport });
+    await page.waitForSelector(".wl-add", { timeout: 8000 });
+    await page.screenshot({ path: join(SHOTS, `t87c-member-list-${tag}.png`), fullPage: true });
+    await ctx.close();
+  }
 }
 
 // Share List (view-only link) modal: link icon, one modal, copy on open, inline reset

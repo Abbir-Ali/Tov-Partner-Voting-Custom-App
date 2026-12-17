@@ -1,7 +1,7 @@
 /**
  * PVB toast (lazy). One status card at a time: icon badge, text, optional
  * "View List" link or action button (Undo), and a close button.
- * Auto-hides after 4 s (8 s with an action), pauses on hover or focus.
+ * Auto-hides after 4 s (6 s with a link or action), pauses on hover or focus.
  * Styles live in pvb-board.css (.pvb-ts*).
  */
 (function () {
@@ -10,6 +10,7 @@
   if (window.__pvbToast) return;
 
   var HIDE_MS = 4000;
+  var LINK_MS = 6000;
   var ICONS = {
     ok: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
     removed: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>',
@@ -55,12 +56,15 @@
     var v = ICONS[variant] ? variant : 'ok';
     t.textContent = '';
     t.dataset.v = v;
-    hideMs = action ? HIDE_MS * 2 : HIDE_MS;
+    hideMs = action || href ? LINK_MS : HIDE_MS;
+    // One notice at a time: the newer one replaces the Second Opinion prompt
+    var mo = document.querySelector('.pvb-so-mo');
+    if (mo) mo.remove();
     var ic = add(t, 'span', 'pvb-ts-i');
     ic.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICONS[v] + '</svg>';
     var m = add(t, 'span', 'pvb-ts-m', text);
     // The dot stays with its link, so a wrapped line never starts with a lone dot
-    if (href) add(add(m, 'span', 'pvb-ts-w', ' \u00B7 '), 'a', '', variant === 'smart' ? 'View' : 'View List').href = href;
+    if (href) add(add(m, 'span', 'pvb-ts-w', ' \u00B7 '), 'a', '', variant === 'smart' || variant === 'view' ? 'View' : 'View List').href = href;
     if (action) {
       var b = add(add(m, 'span', 'pvb-ts-w', ' \u00B7 '), 'button', '', action.label);
       b.type = 'button';
