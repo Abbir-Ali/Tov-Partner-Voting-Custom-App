@@ -136,7 +136,7 @@ for (const [tag, viewport] of [["d", { width: 1440, height: 900 }], ["m", { widt
     ok((await page.locator(".pvb-sh-eyebrow").textContent()) === "Step 2 of 3", tag + " eyebrow step 2");
     ok((await page.locator(".pvb-share-title").textContent()) === "Who's helping you decide?", tag + " step 2 title");
     ok(await page.locator(".pvb-sh-back").isVisible(), tag + " back chevron on step 2");
-    ok((await page.locator("#pvb-sum").textContent()).includes("15 pieces") && (await page.locator("#pvb-sum .pvb-sum-i").count()) === 4, tag + " summary: 4 thumbs and 15 pieces");
+    ok((await page.locator("#pvb-sum").textContent()).includes("15 pieces") && (await page.locator("#pvb-sum .pvb-sum-i img").count()) === 4, tag + " summary: 4 thumbs and 15 pieces");
     ok((await page.locator("#pvb-note").getAttribute("placeholder")) === "Which one works for the living room?", tag + " note placeholder");
     ok((await page.locator("#pvb-board-name").getAttribute("placeholder")) === "My Wishlist", tag + " title placeholder is the list name");
     ok((await page.locator("label[for=pvb-board-name]").textContent()) === "Title they'll see", tag + " title label");

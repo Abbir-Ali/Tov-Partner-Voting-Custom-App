@@ -298,7 +298,7 @@
       box.firstChild.textContent = opts[0].name;
       return;
     }
-    box.innerHTML = '<label class="pvb-src-l"><span class="pvb-eyebrow">From</span><select class="pvb-input pvb-src-sel" aria-label="List to share from"></select></label>';
+    box.innerHTML = '<label class="pvb-src-l"><span class="pvb-field-label">From</span><select class="pvb-input pvb-src-sel" aria-label="List to share from"></select></label>';
     var sel = box.querySelector('select');
     opts.forEach(function (o) {
       var op = el('option', '', { value: o.id });
@@ -334,8 +334,11 @@
         var u = pvb.safeImageUrl((v && v.featured_image && v.featured_image.src) || p.featured_image);
         if (!u) return;
         var im = el('img');
-        im.src = pvb.sized ? pvb.sized(u, 240) : u;
+        im.src = pvb.sized(u, 240);
+        im.srcset = pvb.imgSet(u, [160, 240, 360]);
+        im.sizes = '(min-width:750px) 130px, 30vw';
         im.alt = '';
+        im.loading = 'lazy';
         b.querySelector('.pvb-pc-img').appendChild(im);
       });
     });
@@ -424,7 +427,8 @@
 
   // Small summary under the fields: a few thumbnails, the count, Edit goes back to step 1
   function renderSummary() {
-    var items = pickedItems();
+    // Same order as step 1
+    var items = ordered().filter(function (it) { return S.picked[nid(it.variantId)]; });
     var box = $('pvb-sum');
     box.innerHTML = '<span class="pvb-sum-t"></span><span class="pvb-sum-n"><span></span> · <button type="button" class="pvb-link">Edit</button></span>';
     box.querySelector('.pvb-sum-n span').textContent = items.length === 1 ? '1 piece' : items.length + ' pieces';
@@ -437,11 +441,16 @@
         var u = p && pvb.safeImageUrl((v && v.featured_image && v.featured_image.src) || p.featured_image);
         if (!u) return;
         var im = el('img');
-        im.src = pvb.sized ? pvb.sized(u, 96) : u;
+        im.src = pvb.sized(u, 96);
         im.alt = '';
         t.appendChild(im);
       });
     });
+    if (items.length > 4) {
+      var more = el('span', 'pvb-sum-i pvb-sum-more');
+      more.textContent = '+' + (items.length - 4);
+      box.querySelector('.pvb-sum-t').appendChild(more);
+    }
     $('pvb-board-name').placeholder = listName();
   }
 

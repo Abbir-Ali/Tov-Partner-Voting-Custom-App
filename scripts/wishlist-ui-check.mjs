@@ -13,6 +13,7 @@ import { readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { WISHLIST_JS, WISHLIST_CSS } from "../app/wishlist-page/dist/wishlist-assets.server.js";
+import { WISHLIST_SHARE_JS } from "../app/wishlist-page/dist/wishlist-share-assets.server.js";
 import { WISHLIST_EXTRA_JS } from "../app/wishlist-page/dist/wishlist-extra-assets.server.js";
 import { WISHLIST_RECS_JS } from "../app/wishlist-page/dist/wishlist-recs-assets.server.js";
 
@@ -65,6 +66,7 @@ async function open(browser, { url = "/apps/board/wishlist?list=default", viewpo
     if (u.hostname !== "fx.test") return route.fulfill({ status: 404, body: "" });
     if (u.pathname === "/apps/board/wishlist") return route.fulfill({ contentType: "text/html", body: pageHtml(drawerAttrs) });
     if (u.pathname === "/apps/board/wishlist/recs.js") return route.fulfill({ contentType: "application/javascript", body: WISHLIST_RECS_JS });
+    if (u.pathname === "/apps/board/wishlist/share.js") return route.fulfill({ contentType: "application/javascript", body: WISHLIST_SHARE_JS });
     if (u.pathname === "/apps/board/wishlist/extra.js") return route.fulfill({ contentType: "application/javascript", body: WISHLIST_EXTRA_JS });
     if (u.pathname === "/apps/board/api/excluded") return json({ ok: true, h: ["rec-7"] });
     if (u.pathname === "/recommendations/products.json") { calls.push({ path: "recs-json", intent: u.searchParams.get("intent") }); return json({ products: u.searchParams.get("intent") === "complementary" ? recs.slice(0, 0) : recs }); }
@@ -75,6 +77,13 @@ async function open(browser, { url = "/apps/board/wishlist?list=default", viewpo
       const b = JSON.parse(req.postData() || "{}");
       calls.push({ path: u.pathname.split("/").pop(), method: req.method(), body: b });
       if (req.method() === "PATCH" && b.newVariantId) state.forEach((l) => l.items.forEach((x) => { if (String(x.variantId) === String(b.variantId)) x.variantId = String(b.newVariantId); }));
+      if (u.pathname.endsWith("/list") && req.method() === "PATCH") {
+        const l = state.find((x) => x.id === b.id);
+        if (b.visibility === "public") l.shareHandle = "tok1";
+        if (b.visibility === "private") l.shareHandle = null;
+        if (b.rotate) l.shareHandle = "tok" + (calls.length + 1);
+        return json({ ok: true, data: { list: { id: l.id, shareHandle: l.shareHandle || null } } });
+      }
       return json({ ok: true, data: { changed: true, added: true, removed: true, count: 1 } });
     }
     if (u.pathname.startsWith("/products/")) { const p = PRODUCTS[u.pathname.split("/").pop().replace(".js", "")]; return p ? json(p) : route.fulfill({ status: 404, body: "" }); }
@@ -156,7 +165,7 @@ for (const [tag, viewport, icons] of [["d", { width: 1440, height: 900 }, true],
     ok((await first.isVisible()) === icons, tag + " icon row " + (icons ? "visible" : "hidden"));
     if (icons) {
       const t = await page.locator(".wl-ia").nth(1).locator(".wl-ib").evaluateAll((bs) => bs.map((b) => b.title));
-      ok(t.join() === "Rename,Share,Make Public,Delete", tag + " tooltips: " + t.join());
+      ok(t.join() === "Rename,Share list · view only,Delete", tag + " tooltips: " + t.join());
       const bb = await first.locator(".wl-ib").first().boundingBox();
       ok(bb.width >= 40 && bb.height >= 40, tag + " icon buttons at least 40px");
     }
@@ -296,6 +305,43 @@ async function recsRow(attrs, recs) {
     ok((await d.page.locator(".wl-sop ~ ul, .wl-sop + .wl-mm").count()) === 0, "pill has no dropdown");
   } catch (e) { ok(false, "pill: " + String(e.message).split("\n")[0]); }
   await d.ctx.close();
+}
+
+// Share List (view-only link) modal: link icon, one modal, copy on open, inline reset
+for (const [tag, viewport] of [["d", { width: 1440, height: 900 }], ["m", { width: 390, height: 844 }]]) {
+  const { ctx, page, calls } = await open(browser, { viewport });
+  try {
+    await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: "https://fx.test" });
+    await page.waitForSelector(".wl-add", { timeout: 8000 });
+    const btn = page.locator('[data-share="list"]').first();
+    ok((await btn.locator("svg path").getAttribute("d")).startsWith("M10 14a4 4"), tag + " header Share List uses the link icon");
+    ok((await page.locator("body").innerText()).indexOf("NEW LINK") < 0 && (await page.locator('[data-share="rotate"]').count()) === 0, tag + " no NEW LINK pill");
+    await btn.click();
+    await page.waitForSelector(".pvb-sl", { timeout: 4000 });
+    const txt = await page.locator("body").innerText();
+    ok(!/Making this list public/.test(txt), tag + " no 'Making this list public' text");
+    ok((await page.locator(".pvb-share-overlay").count()) === 1 && /Share this list/.test(txt) && /View-only link/i.test(txt), tag + " one Share List modal");
+    ok((await page.locator(".pvb-share-panel .pvb-sh-tile").count()) >= 3, tag + " tiles in the modal");
+    await page.waitForSelector(".pvb-ts.is-on", { timeout: 3000 }).catch(() => {});
+    ok(/Link copied to your clipboard/.test(await page.locator(".pvb-ts").innerText().catch(() => "")), tag + " toast after copy on open");
+    ok((await page.evaluate(() => navigator.clipboard.readText())).includes("/apps/board/list/tok1"), tag + " link copied on open");
+    ok(/Public/.test(await page.locator(".pvb-chip-pub").innerText()), tag + " Public chip in the modal");
+    await page.screenshot({ path: join(SHOTS, `t87b-modal-${tag}.png`) });
+    await page.locator("[data-reset]").click();
+    ok(await page.locator("[data-ask]").isVisible() && /Reset the link\? The old one stops working/.test(await page.locator("[data-ask]").innerText()), tag + " Reset link asks inline");
+    await page.screenshot({ path: join(SHOTS, `t87b-reset-${tag}.png`) });
+    await page.locator("[data-sl-go]").click();
+    await page.waitForFunction(() => /tok\d/.test(document.querySelector("[data-url]").textContent) && !/tok1$/.test(document.querySelector("[data-url]").textContent), null, { timeout: 4000 });
+    ok(calls.some((c) => c.body && c.body.rotate === true), tag + " reset sends rotate");
+    await page.locator('.pvb-share-footer [data-x]').click();
+    await page.waitForTimeout(400);
+    ok((await page.locator(".pvb-share-overlay").count()) === 0, tag + " Done closes the modal");
+    await page.screenshot({ path: join(SHOTS, `t87b-header-${tag}.png`) });
+  } catch (e) {
+    ok(false, tag + " share list: " + String(e.message).split("\n")[0]);
+    await page.screenshot({ path: join(SHOTS, `t87b-error-${tag}.png`) }).catch(() => {});
+  }
+  await ctx.close();
 }
 
 await browser.close();

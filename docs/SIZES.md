@@ -178,3 +178,12 @@ pvb-share.js shrank by 2,741 B: one send screen replaces the send, links and sen
 - Share: three steps (pick the pieces, who, send), source switcher, board reuse and expire call.
 - Vote, results, wishlist: every raw px in spacing, radius, font size and offsets became a token alias (`--x4`, `--f13`, `--q2`, `--qp`), which is a few bytes longer than the number.
 - wishlist-share.js shrank because Select mode and its CSS are gone (limit lowered).
+
+## T87b Share List modal
+
+| Bundle | Old limit | New limit | Built |
+|---|---|---|---|
+| pvb-panel.js | 11,000 | 12,300 | 12,272 |
+| pvb-share.js | 29,900 | 30,200 | 30,120 |
+| wishlist JS+CSS | 50,400 | 52,500 | 52,426 |
+| wishlist-share.js | 4,500 | 8,800 | 8,764 |
